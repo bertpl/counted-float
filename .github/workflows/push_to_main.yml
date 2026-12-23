@@ -2,6 +2,9 @@ name: Push to Main
 on:
   push:
     branches: ["main"]
+  # GitHub starts no push run when Dependabot's auto-merge lands a PR, because that merge is made with
+  # GITHUB_TOKEN. A release needs a successful run for main's HEAD, so it can be started by hand.
+  workflow_dispatch:
 
 permissions:
   contents: read
