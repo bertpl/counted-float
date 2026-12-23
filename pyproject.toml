@@ -121,7 +121,7 @@ test = [
 lint = [
     "pre-commit>=4.0",
     "ruff>=0.15.11",
-    "ty>=0.0.56",
+    "ty>=0.0.102",
 ]
 package = [
     "check-wheel-contents>=0.6.2",

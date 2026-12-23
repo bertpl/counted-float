@@ -361,7 +361,7 @@ class CountedFloat(float):
             _create_thread_state().COMP += 1
         return result
 
-    def __round__(  # ty: ignore[invalid-method-override] -- float's stub narrows return per overload; this is the union
+    def __round__(  # ty: ignore[incompatible-method-override] -- float's stub narrows return per overload; this is the union
         self, n: SupportsIndex | None = None
     ) -> int | float:
         """Round to n decimal places, i.e. round(x, n).
@@ -710,7 +710,7 @@ class CountedFloat(float):
         quotient, remainder = result
         return float.__new__(CountedFloat, quotient), float.__new__(CountedFloat, remainder)
 
-    def __pow__(self, other: float) -> CountedFloat:  # ty: ignore[invalid-method-override] -- no `mod` param; float.__pow__'s mod is None-only and unused here
+    def __pow__(self, other: float) -> CountedFloat:  # ty: ignore[incompatible-method-override] -- no `mod` param; float.__pow__'s mod is None-only and unused here
         """x**other.
 
         A constant (non-CountedFloat) exponent enables the strength reduction a compiled port
@@ -744,7 +744,7 @@ class CountedFloat(float):
             count_pow_with_constant_exponent(other)
         return float.__new__(CountedFloat, result)
 
-    def __rpow__(self, other: float) -> CountedFloat:  # ty: ignore[invalid-method-override] -- no `mod` param; float.__rpow__'s mod is None-only and unused here
+    def __rpow__(self, other: float) -> CountedFloat:  # ty: ignore[incompatible-method-override] -- no `mod` param; float.__rpow__'s mod is None-only and unused here
         """other**x.
 
         Strength reduction on the base, as in __pow__: a constant (non-CountedFloat) base 2 or

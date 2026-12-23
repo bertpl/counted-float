@@ -24,7 +24,7 @@ either way, which is the case that matters.
 """
 
 import re
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from enum import StrEnum
 from functools import cache
@@ -65,7 +65,7 @@ class Capability(StrEnum):
         return all(_is_installed(name) for name in self.required_distributions())
 
     @contextmanager
-    def required(self) -> Iterator[None]:
+    def required(self) -> Generator[None]:
         """Refuse to enter the block unless this capability is installed, naming what to install.
 
         A precondition rather than a rescued failure: the block runs only once the extra is known to

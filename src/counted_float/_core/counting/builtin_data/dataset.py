@@ -142,7 +142,7 @@ def _precomputed_flop_weights() -> dict[str, FlopWeights]:
     Stored unrounded so one entry serves every rounding mode, which is applied on top by the caller.
     """
     raw: dict[str, dict[str, float | None]] = json.loads(
-        _precomputed_weights_file().read_text(encoding="utf-8"),  # ty: ignore[unresolved-attribute] -- Path-like
+        _precomputed_weights_file().read_text(encoding="utf-8"),  # ty: ignore[missing-attribute] -- Path-like
     )
     # validate rather than construct: the stored form is JSON, with labels for keys and null for a
     # missing weight, which is exactly what the model's own validators already accept

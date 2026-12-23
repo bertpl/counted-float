@@ -7,7 +7,7 @@ than the CPU's ability to overlap independent work.
 
 import math
 
-import numba  # ty: ignore[unresolved-import] -- numba comes with the benchmarking extra, which this sub-package requires
+import numba  # ty: ignore[import-not-found] -- numba comes with the benchmarking extra, which this sub-package requires
 import numpy as np
 
 from .libm_bindings import libm_cbrt, libm_remainder
