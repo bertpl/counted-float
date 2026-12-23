@@ -150,8 +150,14 @@ jobs:
     needs: [preflight, pre-commit, test, package, pip-audit, codeql, docs]
     runs-on: ubuntu-latest
     steps:
-      - name: Fail if any required job did not succeed
-        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+      # Checking for known bad results instead of `success` would miss any that GitHub does not document,
+      # such as `abandoned` for a job that no runner picked up.
+      - name: Require every needed job to have succeeded
+        env:
+          NEEDED_JOB_RESULTS: ${{ toJSON(needs) }}
         run: |
-          echo "::error::One or more required jobs failed."
-          exit 1
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDED_JOB_RESULTS"
+          if ! jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$NEEDED_JOB_RESULTS" > /dev/null; then
+            echo "::error::One or more needed jobs did not succeed."
+            exit 1
+          fi

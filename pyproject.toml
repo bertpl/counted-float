@@ -93,6 +93,14 @@ cli = [
 # stays what it already is — a source build.
 constraint-dependencies = [
     "llvmlite<0.46; sys_platform == 'darwin' and platform_machine == 'x86_64' and python_full_version < '3.14'",
+    # coverage 7.17.5 removed `Collector.lock_data`, which numba <= 0.68.1 reads when NUMBA_JIT_COVERAGE
+    # is set. The CI test matrix sets that variable, so every test there that compiles a function with
+    # numba would fail.
+    # Remove this limit once both conditions hold:
+    #   - numba has released its fix (numba/numba#11013);
+    #   - the `lowest-direct` jobs no longer set NUMBA_JIT_COVERAGE, because they install older numba
+    #     versions, which will not have the fix.
+    "coverage<7.17.5",
 ]
 
 [dependency-groups]
