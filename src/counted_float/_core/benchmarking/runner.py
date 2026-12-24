@@ -23,12 +23,12 @@ def run_flops_benchmark(
         from .flops import FlopsBenchmarkSuite
 
     with output_quiet(not verbose):
-        benchmark_results = FlopsBenchmarkSuite().run(
+        benchmark_results = FlopsBenchmarkSuite(
             t_slice_target_ms=t_slice_target_ms,
             n_rounds_measure=n_rounds_measure,
             n_rounds_warmup=n_rounds_warmup,
             seed=seed,
-        )
+        ).run()
         console.print()
 
     return benchmark_results
