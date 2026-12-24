@@ -1,8 +1,12 @@
-"""This module lists the modules of the `counting` package that contain the inlined lazy-init idiom.
+"""This module lists the modules of the `counting` package that create a thread's counter on first use.
 
-In that idiom, a counting line has an `except AttributeError` handler that calls `_create_thread_state`,
-for the first counted flop of a thread. So each module that imports `_create_thread_state` is in the
-list. A new module gets there by itself, because nothing would fail if somebody forgot to add it.
+A thread gets its counter on the first access. The code that counts a flop therefore reads the counter
+in a `try` block, and its `except AttributeError` handler calls `_create_thread_state` to create it. The
+list holds each module that imports `_create_thread_state` by name; a module that calls it as
+`thread_counter._create_thread_state()` is not found.
+
+The list is built from the package, not written by hand, because no test would fail if a new module were
+missing from a handwritten list.
 """
 
 import pkgutil

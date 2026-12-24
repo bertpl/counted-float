@@ -288,9 +288,9 @@ def _lazy_init_counts_with_preloaded_state(call: Callable[[], object]) -> dict[s
         except BaseException as exc:  # noqa: BLE001 -- surfaced on the main thread below
             captured["error"] = exc
 
-    # the helper is imported into each counting module's own namespace, so the replacement is
-    # installed in every one of them, since a patch may count through an operator (math.prod
-    # multiplies) and so reach the site in counted_float rather than its own
+    # each counting module imports `_create_thread_state` into its own namespace, so it has to be
+    # replaced in every counting module. The module of the patch alone is not enough: math.pow, for
+    # example, counts a constant exponent in constant_folding
     originals = {m: m._create_thread_state for m in LAZY_INIT_MODULES}
     for m in LAZY_INIT_MODULES:
         m._create_thread_state = lambda: preloaded

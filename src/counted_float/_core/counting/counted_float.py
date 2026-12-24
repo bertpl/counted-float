@@ -502,8 +502,8 @@ class CountedFloat(float):
 
         Python's % is the floored remainder r = x - y*floor(x/y), which a compiled port emits as
         DIV + RND (the floor) + MUL + SUB. Distinct from math.fmod, the truncated C remainder.
-        A constant (non-CountedFloat) divisor enables folds in both the DIV and the MUL — see
-        count_mod_with_constant_divisor.
+        For some constant (non-CountedFloat) divisors, the DIV, or both the DIV and the MUL, become
+        a cheaper operation or count nothing — see count_mod_with_constant_divisor.
         """
         result = float.__mod__(self, other)
         if result is NotImplemented:
@@ -541,7 +541,7 @@ class CountedFloat(float):
 
         Quotient and remainder share the DIV + RND (the floor); the remainder adds MUL + SUB, so
         divmod counts DIV + RND + MUL + SUB — the same as a lone %, since the // part is shared.
-        A constant (non-CountedFloat) divisor enables the same folds as in % — see
+        A constant (non-CountedFloat) divisor counts the same flops as in % — see
         count_mod_with_constant_divisor.
         """
         result = float.__divmod__(self, other)
