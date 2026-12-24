@@ -9,12 +9,7 @@ from typing import Self
 
 from counted_float._core.models import FlopCounts
 
-from .math_patching import (
-    apply_math_patches,
-    apply_uncounted_math_patches,
-    remove_math_patches,
-    remove_uncounted_math_patches,
-)
+from .math_patching import COUNTING_PATCHES, REPORTING_PATCHES
 from .thread_counter import THREAD_COUNTER
 from .verbosity import Verbosity
 
@@ -160,22 +155,34 @@ class FlopCountingContext:
         if self.__owner_ident is not None and threading.get_ident() != self.__owner_ident:
             raise RuntimeError(_CROSS_THREAD_MESSAGE)
 
-    def __enter_reporting_state(self) -> None:
-        """Switch the thread to this context's verbosity level, and start reporting if it was not.
+    def __open(self) -> None:
+        """Start counting on the calling thread, for the outermost with-block of this instance.
 
-        The replacements that surface uncountable `math.*` calls exist only while some thread is
-        reporting, so a context that takes its thread from silent to reporting is what installs
-        them.
+        `math` stays patched until the block closes, also while this context is paused, because pause()
+        and resume() only control whether counts are registered.
         """
-        self.__replaced_verbosity = THREAD_COUNTER.set_verbosity(self.__verbosity)
+        self.__owner_ident = threading.get_ident()
+        COUNTING_PATCHES.add_context(self)
         if self.__starts_reporting():
-            apply_uncounted_math_patches()
+            # these replacements report the `math` calls that can't be counted, so they are needed
+            # only while a thread reports
+            REPORTING_PATCHES.add_context(self)
+        THREAD_COUNTER.set_verbosity(self.__verbosity)
+        self.__activate()
+        self.__depth = 1
 
-    def __leave_reporting_state(self) -> None:
-        """Restore the level this context replaced, and stop reporting if it started."""
-        if self.__starts_reporting():
-            remove_uncounted_math_patches()
+    def __close(self) -> None:
+        """Undo `__open`, as far as it got.
+
+        Every step can run twice, so a second call completes a first one that was interrupted.
+        """
+        self.__deactivate()
         THREAD_COUNTER.set_verbosity(self.__replaced_verbosity)
+        if self.__starts_reporting():
+            REPORTING_PATCHES.remove_context(self)
+        COUNTING_PATCHES.remove_context(self)
+        self.__depth = 0
+        self.__owner_ident = None
 
     def __starts_reporting(self) -> bool:
         """Whether this context is the one taking its thread from silent to reporting.
@@ -189,34 +196,33 @@ class FlopCountingContext:
         """Start attributing the thread's counts to this context, preserving any earlier subtotal."""
         if not self.__active:
             self.__cnt_start_snapshot = THREAD_COUNTER.flop_counts() - self.__cnt_subtotal
+            self.__active = True  # before the subtotal is cleared, so that an interrupt can't lose it
             self.__cnt_subtotal = FlopCounts()
-            self.__active = True
 
     def __deactivate(self) -> None:
         """Freeze the running count into the subtotal and stop attributing the thread's counts."""
         if self.__active:
             self.__cnt_subtotal = self.flop_counts()
+            self.__active = False  # before the snapshot is cleared, because a second call would read the cleared one
             self.__cnt_start_snapshot = FlopCounts()
-            self.__active = False
 
     # --------------------------------------------------------------------------
     #  Context manager interface
     # --------------------------------------------------------------------------
     def __enter__(self) -> Self:
         if self.__depth == 0:
-            self.__owner_ident = threading.get_ident()
+            # Only the outermost with-block reads the level that it replaces, and reads it before anything
+            # changes, because `__close` restores it. A nested block of this instance would read its own level.
+            self.__replaced_verbosity = THREAD_COUNTER.verbosity()
+            try:
+                self.__open()
+            except BaseException:
+                # Python doesn't call __exit__ when __enter__ raises, for example at Ctrl-C
+                self.__close()
+                raise
         else:
             self.__require_owner_thread()  # re-entering an open context from another thread
-        # patching the math module is tied to the with-block lifetime (not to pause()/resume(),
-        # which only control whether counts are registered)
-        apply_math_patches()
-        self.__depth += 1
-        if self.__depth == 1:
-            # only the outermost entry switches the level, and only the matching exit restores it:
-            # re-entering this same context would otherwise overwrite the replaced level with its
-            # own, leaving the final exit to restore that instead of the level from before the block
-            self.__enter_reporting_state()
-            self.__activate()
+            self.__depth += 1
         return self
 
     def __exit__(
@@ -227,12 +233,14 @@ class FlopCountingContext:
     ) -> None:
         self.__require_open("exit")
         self.__require_owner_thread()
-        self.__depth -= 1
-        if self.__depth == 0:
-            self.__deactivate()
-            self.__leave_reporting_state()
-            self.__owner_ident = None
-        remove_math_patches()
+        if self.__depth > 1:
+            self.__depth -= 1
+        else:
+            try:
+                self.__close()
+            except BaseException:
+                self.__close()  # complete what the interrupt stopped, and then pass the interrupt on
+                raise
 
 
 # ==================================================================================================
@@ -285,9 +293,17 @@ class PauseFlopCounting:
             # overwrite the single slot holding the state that block has to restore. Refused
             # before anything is written, so that state survives even if the error is caught
             raise RuntimeError(_PAUSE_REENTRY_MESSAGE)
-        self.__owner_ident = threading.get_ident()
-        self.__was_active = THREAD_COUNTER.is_active()
-        THREAD_COUNTER.pause()
+        try:
+            self.__was_active = THREAD_COUNTER.is_active()
+            THREAD_COUNTER.pause()
+            # Python raises a pending interrupt at the end of a call to a C function, such as get_ident().
+            # Placed last, this call raises an interrupt that arrived during pause() while it can still be
+            # handled here, and not at the start of __exit__, where nothing can.
+            self.__owner_ident = threading.get_ident()
+        except BaseException:
+            # Python doesn't call __exit__ when __enter__ raises, for example at Ctrl-C
+            self.__close()
+            raise
         return self
 
     def __exit__(
@@ -296,8 +312,22 @@ class PauseFlopCounting:
         exc_val: BaseException | None,
         exc_tb: TracebackType | None,
     ) -> None:
-        if threading.get_ident() != self.__owner_ident:
-            raise RuntimeError(_PAUSE_CROSS_THREAD_MESSAGE)
-        self.__owner_ident = None
+        try:
+            if threading.get_ident() != self.__owner_ident:
+                raise RuntimeError(_PAUSE_CROSS_THREAD_MESSAGE)
+            self.__close()
+        except BaseException:
+            # complete what an interrupt stopped; another thread than the owner must change nothing
+            if threading.get_ident() == self.__owner_ident:
+                self.__close()
+            raise
+
+    def __close(self) -> None:
+        """Restore the thread counter's state from before the block.
+
+        Every step can run twice, so a second call completes a first one that was interrupted.
+        """
         if self.__was_active:
             THREAD_COUNTER.resume()
+        self.__was_active = False
+        self.__owner_ident = None

@@ -245,8 +245,6 @@ runtime-evaluated-base-classes = ["pydantic.BaseModel", "counted_float._core.mod
 # The corpus tables keep one probe per line under fmt: off; a table row may exceed the line length.
 "tests/counting/golden/corpus/*" = ["E501"]
 "__init__.py" = ["F401"]                 # re-export modules: naked imports, no `as` alias
-# module-level mutable patching state (original-function snapshots + context refcount) is the design
-"src/counted_float/_core/counting/math_patching.py" = ["PLW0603"]
 # the active weights are 1 value for the whole process, which the setter replaces
 "src/counted_float/_core/weights/active_weights.py" = ["PLW0603"]
 # maintainer tooling, not the shipped library: not a package (INP001), subprocess is fine (S)

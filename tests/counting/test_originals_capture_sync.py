@@ -1,22 +1,26 @@
-"""Every patched `math` function must have a name in `math_originals`, and re-capture must set it again.
+"""Every patched `math` function must have a name in `math_originals`, and opening a context must set it again.
 
 `math_originals` writes out a module-level name per patched function. That leaves the list of names written
 in 2 places: these declarations and the tables of replacements.
 
-When a context opens and no other is open, `_capture_originals` sets the names to the current functions of
-`math`. In this module, that is called the re-capture. It loops over the table of counting replacements, so it
-needs no list of names of its own.
+When a context opens and no other is open, the names are set to the current functions of `math`. The code loops
+over the replacements for that, so it needs no list of names of its own.
 
-The tests here check that the 2 lists agree, and that the re-capture sets every name that the replacements
-read. Static analysis can't check the re-capture, because it sets module attributes by a computed name.
+The tests here check that the 2 lists agree, and that every name that a replacement reads is set again. Static
+analysis can't check that, because the names are set as module attributes by a computed name.
 """
 
 import ast
 import math
 from pathlib import Path
 
-from counted_float._core.counting import math_originals, math_patching
-from counted_float._core.counting.math_patching import _PATCHES
+import pytest
+
+from counted_float import FlopCountingContext, Verbosity
+from counted_float._core.counting import math_originals
+from counted_float._core.counting.math_patching import COUNTING_PATCHES, REPORTING_PATCHES
+
+REPLACED_NAMES = COUNTING_PATCHES.replacements.keys() | REPORTING_PATCHES.replacements.keys()
 
 
 # ==================================================================================================
@@ -52,27 +56,23 @@ def test_the_patch_table_matches_the_declared_originals():
 
     # --- assert -----------------------
     assert declared, "no names found in math_originals -- were the declarations moved?"
-    assert available == set(_PATCHES), (
-        f"declared but not patched: {sorted(available - set(_PATCHES))}; "
-        f"patched with no original to call: {sorted(set(_PATCHES) - available)}"
+    assert available == REPLACED_NAMES, (
+        f"declared but not patched: {sorted(available - REPLACED_NAMES)}; "
+        f"patched with no original to call: {sorted(REPLACED_NAMES - available)}"
     )
 
 
-def test_recapture_rebinds_every_original():
-    """Re-capture must rebind every name in `math_originals` that a counting replacement calls."""
+def test_opening_a_context_sets_every_original_again(monkeypatch: pytest.MonkeyPatch):
+    """Opening a context must set every name in `math_originals` that a replacement calls."""
     # --- arrange ----------------------
-    originals = {name: getattr(math_originals, name) for name in _PATCHES}
-    sentinel = object()
-    for name in originals:
-        setattr(math_originals, name, sentinel)
+    current_functions = {name: getattr(math, name) for name in REPLACED_NAMES}
+    for name in REPLACED_NAMES:
+        monkeypatch.setattr(math_originals, name, None)
 
     # --- act --------------------------
-    try:
-        math_patching._capture_originals()
-        still_sentinel = [name for name in originals if getattr(math_originals, name) is sentinel]
-    finally:
-        for name, original in originals.items():
-            setattr(math_originals, name, original)
+    # at this verbosity, a context installs both groups of replacements
+    with FlopCountingContext(Verbosity.WARNING):
+        originals = {name: getattr(math_originals, name) for name in REPLACED_NAMES}
 
     # --- assert -----------------------
-    assert not still_sentinel, f"never rebound by the re-capture: {sorted(still_sentinel)}"
+    assert originals == current_functions

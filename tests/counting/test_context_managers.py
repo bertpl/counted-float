@@ -9,7 +9,10 @@ from counted_float._core.counting.context_managers import (
     PauseFlopCounting,
 )
 from counted_float._core.counting.counted_float import CountedFloat
-from counted_float._core.counting.thread_counter import THREAD_COUNTER
+from counted_float._core.counting.math_patching import MathPatchSet
+from counted_float._core.counting.thread_counter import THREAD_COUNTER, ThreadLocalFlopCounter
+from counted_float._core.counting.verbosity import Verbosity
+from counted_float._core.models import FlopCounts
 
 
 # ==================================================================================================
@@ -399,3 +402,129 @@ def test_pause_flop_counting_exit_from_another_thread_names_the_confinement():
     # --- assert -----------------------
     (error,) = errors
     assert str(error) == _PAUSE_CROSS_THREAD_MESSAGE
+
+
+# ==================================================================================================
+#  Interrupted opening and closing
+# ==================================================================================================
+# `test_interrupted_contexts.py` interrupts every step. These tests interrupt only chosen calls, but they also
+# run under mutation testing, where that file can't.
+def _interrupt_next_call(monkeypatch: pytest.MonkeyPatch, owner: type, method_name: str) -> None:
+    """Make the next call of a method raise a KeyboardInterrupt, right after the method did its work."""
+    method = getattr(owner, method_name)
+
+    def interrupted_method(*args: object) -> None:
+        monkeypatch.setattr(owner, method_name, method)
+        method(*args)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(owner, method_name, interrupted_method)
+
+
+@pytest.mark.parametrize(
+    ("owner", "method_name"),
+    [
+        (MathPatchSet, "add_context"),
+        (ThreadLocalFlopCounter, "set_verbosity"),
+        (ThreadLocalFlopCounter, "flop_counts"),
+    ],
+)
+def test_flop_counting_context_interrupted_while_opening(
+    monkeypatch: pytest.MonkeyPatch, owner: type, method_name: str
+) -> None:
+    """The interrupt undoes the opening, and the context can count again."""
+    # --- arrange ----------------------
+    x = CountedFloat(4.0)
+    math_functions = vars(math).copy()
+    fcc = FlopCountingContext(Verbosity.WARNING)
+    with fcc:
+        _ = x + 1.0
+
+    # --- act --------------------------
+    _interrupt_next_call(monkeypatch, owner, method_name)
+    with pytest.raises(KeyboardInterrupt), fcc:
+        pytest.fail("the with-block must not start")
+
+    # --- assert -----------------------
+    assert not fcc.is_active()
+    assert vars(math) == math_functions
+    assert THREAD_COUNTER.verbosity() is Verbosity.OFF
+    with fcc:
+        _ = math.sqrt(x)
+    assert fcc.flop_counts() == FlopCounts(ADD=1, SQRT=1)
+
+
+@pytest.mark.parametrize(
+    ("owner", "method_name"),
+    [
+        (MathPatchSet, "remove_context"),
+        (ThreadLocalFlopCounter, "set_verbosity"),
+        (ThreadLocalFlopCounter, "flop_counts"),
+    ],
+)
+def test_flop_counting_context_interrupted_while_closing(
+    monkeypatch: pytest.MonkeyPatch, owner: type, method_name: str
+) -> None:
+    """The interrupt comes out after the closing is complete, and the context keeps its counts."""
+    # --- arrange ----------------------
+    x = CountedFloat(4.0)
+    math_functions = vars(math).copy()
+    fcc = FlopCountingContext(Verbosity.WARNING)
+    fcc.__enter__()
+    _ = math.sqrt(x)
+
+    # --- act --------------------------
+    _interrupt_next_call(monkeypatch, owner, method_name)
+    with pytest.raises(KeyboardInterrupt):
+        fcc.__exit__(None, None, None)
+
+    # --- assert -----------------------
+    assert not fcc.is_active()
+    assert vars(math) == math_functions
+    assert THREAD_COUNTER.verbosity() is Verbosity.OFF
+    assert fcc.flop_counts() == FlopCounts(SQRT=1)
+    with pytest.raises(RuntimeError, match="outside its 'with' block"):
+        fcc.pause()
+
+
+@pytest.mark.parametrize("was_paused", [False, True])
+@pytest.mark.parametrize("method_name", ["is_active", "pause"])
+def test_pause_flop_counting_interrupted_while_opening(
+    monkeypatch: pytest.MonkeyPatch, method_name: str, was_paused: bool
+) -> None:
+    """The interrupt restores the state of the thread counter, and the instance can be used again."""
+    # --- arrange ----------------------
+    pause = PauseFlopCounting()
+    if was_paused:
+        THREAD_COUNTER.pause()
+
+    # --- act --------------------------
+    try:
+        _interrupt_next_call(monkeypatch, ThreadLocalFlopCounter, method_name)
+        with pytest.raises(KeyboardInterrupt), pause:
+            pytest.fail("the with-block must not start")
+        is_paused_after = not THREAD_COUNTER.is_active()
+        with pause:
+            is_paused_inside = not THREAD_COUNTER.is_active()
+    finally:
+        THREAD_COUNTER.resume()
+
+    # --- assert -----------------------
+    assert is_paused_after is was_paused
+    assert is_paused_inside
+
+
+def test_pause_flop_counting_interrupted_while_closing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The interrupt comes out after counting is resumed, and the instance can be used again."""
+    # --- arrange ----------------------
+    pause = PauseFlopCounting()
+
+    # --- act --------------------------
+    with pytest.raises(KeyboardInterrupt), pause:
+        _interrupt_next_call(monkeypatch, ThreadLocalFlopCounter, "resume")
+
+    # --- assert -----------------------
+    assert THREAD_COUNTER.is_active()
+    with pause:
+        assert not THREAD_COUNTER.is_active()
+    assert THREAD_COUNTER.is_active()
