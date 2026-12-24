@@ -14,7 +14,7 @@ from counted_float._core.weights.data_files import (
     PRECOMPUTED_WEIGHTS_FILE,
     _read_json_files,
     read_source_files,
-    read_source_flop_weights,
+    read_source_flop_weights_dict,
 )
 
 _CANONICAL_NAMES = {ft.name for ft in FlopType}
@@ -23,9 +23,8 @@ _CANONICAL_NAMES = {ft.name for ft in FlopType}
 # ==================================================================================================
 #  Shipped files
 # ==================================================================================================
-# These guard the label->name key migration: every serialized FlopType-keyed dict in the source tree
-# and the precomputed aggregate keys on the stable member name, and all of them parse — the reader
-# accepts nothing else (legacy label keys raise; pre-2.0.0 files must be regenerated).
+# Every dict in the shipped files that is keyed by flop type uses the stable member names, because the
+# reader accepts nothing else.
 
 
 def _shipped_flop_type_keyed_dicts() -> list[tuple[str, dict]]:
@@ -49,7 +48,7 @@ def test_shipped_data_files_key_on_stable_names() -> None:
 
 
 def test_every_builtin_benchmark_result_still_parses() -> None:
-    """Sanity: the migrated benchmark files load as FlopsBenchmarkResults with name-keyed latencies."""
+    """Every shipped benchmark file loads as FlopsBenchmarkResults with latencies keyed by flop type."""
     # --- arrange ----------------------
     from counted_float._core.weights import BuiltInData
 
@@ -65,9 +64,9 @@ def test_every_builtin_benchmark_result_still_parses() -> None:
 #  Reading
 # ==================================================================================================
 class _FakeTraversable:
-    """Stand-in for a zip/frozen-backed importlib.resources Traversable.
+    """This class stands in for a zip- or frozen-backed importlib.resources Traversable.
 
-    Exposes only the guaranteed contract (name / is_dir / is_file / iterdir / read_text) and
+    It exposes only the guaranteed contract (name / is_dir / is_file / iterdir / read_text) and
     deliberately no `.stem`, so the loader is pinned to the pathlib-free Traversable surface.
     """
 
@@ -109,15 +108,14 @@ def test_read_json_files_uses_only_the_traversable_contract():
     assert result == {"apple_m4_pro": '{"cpu": "m4"}', "arm.graviton": '{"cpu": "g"}'}
 
 
-def test_read_source_flop_weights_rejects_unknown_json(monkeypatch):
-    # JSON matching none of the supported schemas raises rather than degrading silently, and the
-    # error says what failed in each of them rather than only that nothing matched
+def test_read_source_flop_weights_dict_rejects_unknown_json(monkeypatch):
+    # JSON that matches none of the supported schemas raises an error that says what failed in each of them
     # --- arrange ----------------------
     monkeypatch.setattr(data_files, "read_source_files", lambda: {"my_cpu": '{"not": "a known schema"}'})
 
     # --- act / assert -----------------
     with pytest.raises(ValidationError) as excinfo:
-        read_source_flop_weights()
+        read_source_flop_weights_dict()
 
     assert "FlopsBenchmarkResults" in str(excinfo.value)
     assert "InstructionLatencies" in str(excinfo.value)

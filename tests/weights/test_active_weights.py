@@ -77,7 +77,7 @@ def test_set_active_flop_weights_stores_a_copy():
 
 def test_flop_weights_default_is_computed_lazily_and_cached(monkeypatch):
     # --- arrange ----------------------
-    monkeypatch.setattr(active_weights, "_active_weights", None)  # force the cold path
+    monkeypatch.setattr(active_weights, "_active_weights", None)  # as if no weights were set or requested yet
 
     # --- act --------------------------
     first = get_active_flop_weights()

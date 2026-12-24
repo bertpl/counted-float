@@ -11,47 +11,47 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class FlopWeightsTree:
-    """A node of the hierarchy that the keys of the source files define, with all nodes below it.
+    """A flop weights tree is 1 node of a hierarchy of CPUs and families, with all nodes below it.
+
+    The hierarchy follows the dotted keys of the source files: the key 'x86.intel.my_cpu' stands for
+    the node 'my_cpu' below the node 'intel', which is below the node 'x86'.
 
     A leaf holds the weights of 1 source file. A branch holds the geometric mean of its children's
-    weights, so every child counts equally, however many source files lie below it. Missing weights
-    are imputed at every branch, because a mean over only the known ones would be biased toward the
-    sources with more complete data.
+    weights, so every child counts equally, however many source files lie below it.
+
+    Missing weights are imputed at every branch, because a mean over only the known ones would be
+    biased toward the sources with more complete data.
     """
 
     name: str
     weights: FlopWeights
     children: tuple[FlopWeightsTree, ...] = ()
 
-    @property
-    def is_leaf(self) -> bool:
-        """Return True if this node holds the weights of a single source file."""
-        return not self.children
-
     # --------------------------------------------------------------------------
     #  Factory methods
     # --------------------------------------------------------------------------
     @classmethod
     def from_flat_dict(cls, name: str, weights_by_key: Mapping[str, FlopWeights]) -> FlopWeightsTree:
-        """Build a tree from weights by dotted key, with 1 level per key part.
+        """Build a tree from a mapping of dotted keys to weights, with 1 level per key part.
 
         Children are sorted by name, so the tree does not depend on the order of the keys.
 
         Args:
             name: Name of the root node.
-            weights_by_key: Weights by key relative to the root, at least 1. The key '' stands for the
-                root itself.
+            weights_by_key: Non-empty mapping of keys, relative to the root, to weights. The key ''
+                makes the root a leaf, so it must be the only key. For the same reason, no key may be
+                the parent of another, such as 'a' and 'a.b'.
         """
         if weights_by_key.keys() == {""}:
             return cls(name=name, weights=weights_by_key[""])
         else:
-            weights_by_key_by_child: dict[str, dict[str, FlopWeights]] = {}
+            weights_by_sub_key_by_child: dict[str, dict[str, FlopWeights]] = {}
             for key, weights in weights_by_key.items():
                 child_name, _, sub_key = key.partition(".")
-                weights_by_key_by_child.setdefault(child_name, {})[sub_key] = weights
+                weights_by_sub_key_by_child.setdefault(child_name, {})[sub_key] = weights
             children = tuple(
                 cls.from_flat_dict(child_name, weights_by_sub_key)
-                for child_name, weights_by_sub_key in sorted(weights_by_key_by_child.items())
+                for child_name, weights_by_sub_key in sorted(weights_by_sub_key_by_child.items())
             )
             return cls(
                 name=name,

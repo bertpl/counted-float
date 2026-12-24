@@ -311,12 +311,14 @@ source_paths = ["src/counted_float"]
 # Excluded from mutation -- every surviving mutant here is a false signal, not a real gap:
 #   - callsite.py is pure call-stack introspection, and mutmut runs tests through a trampoline that
 #     becomes the reported call site, so no test can exercise it.
-#   - weights/weights_tree_view.py is a renderer whose meaningful behavior is covered elsewhere: the
-#     plain-text layout byte-for-byte by the docs-drift test (which mutmut can't run -- it regenerates
-#     via a subprocess), and the color styling + integer formatting (which the drift test strips /
-#     never exercises) by tests/weights/test_weights_tree_view.py. What remains is purely
-#     cosmetic (color constants, label and column widths), so pinning it would add churn, not signal.
-#     The averages that it prints are computed in weights_tree.py, which is in scope.
+#   - weights/weights_tree_view.py is a renderer whose meaningful behavior is covered elsewhere:
+#       - The docs-drift test compares the plain-text layout byte for byte. mutmut can't run that
+#         test, because it regenerates the docs via a subprocess.
+#       - tests/weights/test_weights_tree_view.py covers the color styling and the integer
+#         formatting, which the drift test doesn't check.
+#     What remains is purely cosmetic (color constants, label and column widths): a test for it would
+#     have to change with every restyling, and would catch no wrong result. The printed averages are
+#     computed in weights_tree.py, which is in scope.
 #   - flops_probes.py holds the hardware-timed loops, which only ever execute compiled under numba.
 #     A mutant there changes what is measured rather than whether anything is correct, and no test
 #     can observe it -- the probes are vouched for by the machine-code drift test instead.

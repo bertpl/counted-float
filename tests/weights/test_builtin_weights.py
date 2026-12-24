@@ -11,11 +11,19 @@ from counted_float._core.weights import (
     get_default_consensus_flop_weights,
 )
 from counted_float._core.weights.builtin_weights import aggregate_flop_weights_from_sources
-from counted_float._core.weights.data_files import read_precomputed_flop_weights
+from counted_float._core.weights.data_files import read_precomputed_flop_weights_dict
 
 # far below any real drift (a data change moves weights by ~1e-2), far above float noise across
 # platforms (~1e-13 on weights of order 1-100), so this separates "stale" from "different runner"
 DRIFT_TOLERANCE = 1e-10
+
+
+class _OneCpu(BuiltInData):
+    """This subclass replaces the shipped entries by 1 of its own."""
+
+    @classmethod
+    def get_flop_weights_dict(cls, key_filter=""):
+        return {"my_cpu": FlopWeights(weights={FlopType.ADD: 1.0})}
 
 
 # ==================================================================================================
@@ -101,25 +109,25 @@ def test_get_flop_weights_averages_what_get_flop_weights_dict_returns(monkeypatc
     assert weights.weights[FlopType.ADD] == pytest.approx(4.0)
 
 
+def test_get_flop_weights_ignores_the_get_flop_weights_dict_of_a_subclass():
+    # --- act / assert -----------------
+    assert _OneCpu.get_flop_weights("intel") == BuiltInData.get_flop_weights("intel")
+
+
 # ==================================================================================================
 #  Visualization
 # ==================================================================================================
 def test_built_in_data_show(capsys):
     # minimalistic test: no exceptions, and the tree renders under its "ALL" root label
+    # --- act / assert -----------------
     BuiltInData.show()
     assert re.search(r"\bALL\b", capsys.readouterr().out)
     BuiltInData.show(key_filter="amd")
 
 
 def test_show_prints_what_the_get_flop_weights_dict_of_a_subclass_returns(capsys):
-    # --- arrange ----------------------
-    class OneCpu(BuiltInData):
-        @classmethod
-        def get_flop_weights_dict(cls, key_filter=""):
-            return {"my_cpu": FlopWeights(weights={FlopType.ADD: 1.0})}
-
     # --- act --------------------------
-    OneCpu.show()
+    _OneCpu.show()
 
     # --- assert -----------------------
     labels = [line.split()[0] for line in capsys.readouterr().out.splitlines() if line.strip()]
@@ -138,7 +146,7 @@ def test_default_flop_weights(rounding_mode: str | None):
     # --- assert -----------------------
     assert isinstance(flop_weights, FlopWeights)
     assert all(isinstance(v, int | float) for v in flop_weights.weights.values())
-    # the re-collected dataset ships a real weight for every measured flop type
+    # the built-in data has a real weight for every flop type
     assert not any(math.isnan(w) for w in flop_weights.weights.values())
 
 
@@ -189,14 +197,14 @@ def test_builtin_flop_weight_getters_return_defensive_copies(getter):
 # ==================================================================================================
 #  Precomputed weights
 # ==================================================================================================
-@pytest.mark.parametrize("key_filter", ["", "arm", "x86"])
+@pytest.mark.parametrize("key_filter", sorted(read_precomputed_flop_weights_dict()))
 def test_precomputed_aggregate_matches_the_derived_one(key_filter: str):
-    """Fails when the source data changed and `make precompute-weights` was not re-run."""
+    """This test fails when the source data changed and `make precompute-weights` was not re-run."""
     # --- arrange ----------------------
-    precomputed = read_precomputed_flop_weights()[key_filter]
+    precomputed = read_precomputed_flop_weights_dict()[key_filter]
 
     # --- act --------------------------
-    derived = aggregate_flop_weights_from_sources(key_filter)  # straight from the source tree
+    derived = aggregate_flop_weights_from_sources(key_filter)
 
     # --- assert -----------------------
     for flop_type in FlopType:
@@ -210,11 +218,11 @@ def test_precomputed_aggregate_matches_the_derived_one(key_filter: str):
 
 
 def test_aggregating_the_sources_needs_no_precomputed_file(monkeypatch):
-    """The script that writes the precomputed file would otherwise copy the file that it has to replace."""
+    """Averaging the source files doesn't read the precomputed file, which is generated from that average."""
     # --- arrange ----------------------
     expected = aggregate_flop_weights_from_sources("")
     monkeypatch.setattr(data_files, "PRECOMPUTED_WEIGHTS_FILE", "no_such_file.json")
-    read_precomputed_flop_weights.cache_clear()
+    data_files._read_precomputed_flop_weights_dict_cached.cache_clear()
     with pytest.raises(FileNotFoundError):
         BuiltInData.get_flop_weights("")
 
@@ -226,9 +234,9 @@ def test_aggregating_the_sources_needs_no_precomputed_file(monkeypatch):
 
 
 def test_precomputed_aggregates_are_stored_unrounded():
-    """Storing them rounded would pin the cache to one rounding mode; every other mode wants these raw."""
+    """The stored averages are unrounded, because a rounded one would serve only 1 rounding mode."""
     # --- arrange / act ----------------
-    precomputed = read_precomputed_flop_weights()[""]
+    precomputed = read_precomputed_flop_weights_dict()[""]
 
     # --- assert -----------------------
     rounded = precomputed.round(mode="10%")
@@ -253,10 +261,10 @@ def test_every_rounding_mode_is_served_from_the_stored_aggregate(rounding_mode):
 
 
 def test_an_unprecomputed_filter_still_derives():
-    """Filters nobody precomputed must fall through to the source tree, not fail."""
+    """Filters that nobody precomputed must fall through to the source tree, not fail."""
     # --- act --------------------------
     weights = get_builtin_flop_weights("intel", rounding_mode=None)
 
     # --- assert -----------------------
-    assert "intel" not in read_precomputed_flop_weights()
+    assert "intel" not in read_precomputed_flop_weights_dict()
     assert weights.weights[FlopType.ADD] == pytest.approx(1.0, abs=DRIFT_TOLERANCE)

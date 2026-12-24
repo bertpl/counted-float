@@ -3,7 +3,7 @@ from functools import cache
 from counted_float._core.models import FlopsBenchmarkResults, FlopWeights
 from counted_float._core.utils import RoundingMode, require_supported_rounding_mode
 
-from .data_files import read_precomputed_flop_weights, read_source_benchmarks, read_source_flop_weights
+from .data_files import read_precomputed_flop_weights_dict, read_source_benchmarks, read_source_flop_weights_dict
 from .weights_tree import FlopWeightsTree
 from .weights_tree_view import FlopWeightsTreeView
 
@@ -12,7 +12,7 @@ from .weights_tree_view import FlopWeightsTreeView
 #  Built-in data
 # ==================================================================================================
 class BuiltInData:
-    """The benchmark results and spec-sheet latencies that ship with the package.
+    """This class gives access to the benchmark results and published instruction latencies in the package.
 
     Every entry has a key of dot-separated parts, such as 'arm.v8_x.benchmarks.apple_m1_github_actions'
     or 'x86.intel.2023_redwood_cove_ultra_1.other.specs_intel'. A `key_filter` selects all entries whose
@@ -33,16 +33,17 @@ class BuiltInData:
             ValueError: If `key_filter` selects no entry.
         """
         # averaging parses every selected source file, so the most-used filters ship precomputed
-        precomputed = read_precomputed_flop_weights().get(key_filter)
-        if precomputed is not None:
-            return precomputed.model_copy(deep=True)
+        precomputed_weights = read_precomputed_flop_weights_dict().get(key_filter)
+        if precomputed_weights is not None:
+            return precomputed_weights
         else:
+            # this averages the entries of BuiltInData, also for a subclass, as the precomputed file does
             return aggregate_flop_weights_from_sources(key_filter)
 
     @classmethod
     def get_flop_weights_dict(cls, key_filter: str = "") -> dict[str, FlopWeights]:
         """Return the flop weights of each selected entry, by key."""
-        return read_source_flop_weights(key_filter)
+        return read_source_flop_weights_dict(key_filter)
 
     # --------------------------------------------------------------------------
     #  Benchmarks
@@ -84,7 +85,7 @@ def get_default_consensus_flop_weights(rounding_mode: RoundingMode | None = "10%
 
     The weights are the geo-mean of the unrounded empirical and theoretical weights. That geo-mean is then
     rounded according to `rounding_mode` (see `FlopWeights.round`), unless `rounding_mode` is None.
-    Returns a fresh copy; mutating it does not affect later calls.
+    The result is a fresh copy; mutating it does not affect later calls.
 
     Raises:
         ValueError: If `rounding_mode` is neither None nor a supported mode.
@@ -113,7 +114,7 @@ def get_builtin_flop_weights(
         ValueError: If no built-in data matches the given key_filter, or if `rounding_mode` is neither None
             nor a supported mode.
     """
-    # checked here, because `FlopWeights.round` doesn't accept None and wouldn't name it in its message
+    # the mode is checked here, because `FlopWeights.round` doesn't accept None and wouldn't name it in its message
     require_supported_rounding_mode(rounding_mode, allows_none=True)
     return _get_builtin_flop_weights_cached(key_filter, rounding_mode).model_copy(deep=True)
 
@@ -121,8 +122,8 @@ def get_builtin_flop_weights(
 def aggregate_flop_weights_from_sources(key_filter: str) -> FlopWeights:
     """Compute the average weights from the source files, without reading the precomputed file.
 
-    The script that writes the precomputed file and the test that checks it both need this function:
-    `BuiltInData.get_flop_weights` would hand them the contents of that same file.
+    Use this function to write or check the precomputed file, because `BuiltInData.get_flop_weights`
+    returns the contents of that file for every filter that the file covers.
 
     Raises:
         ValueError: If `key_filter` matches no source file.
@@ -138,7 +139,7 @@ def _get_builtin_flop_weights_cached(
     key_filter: str,
     rounding_mode: RoundingMode | None,
 ) -> FlopWeights:
-    """Return the weights as 1 object per combination of arguments, so the caller has to copy it."""
+    """Return the built-in weights; equal arguments return the same object, so the caller has to copy it."""
     weights = BuiltInData.get_flop_weights(key_filter=key_filter)
     if rounding_mode is not None:
         return weights.round(mode=rounding_mode)

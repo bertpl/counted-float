@@ -20,7 +20,7 @@ def test_from_flat_dict_builds_1_level_per_key_part():
     b, e = a.children
     c, d = b.children
     assert [node.name for node in (root, a, b, c, d, e, f)] == ["root", "a", "b", "c", "d", "e", "f"]
-    assert [node.name for node in (root, a, b, c, d, e, f) if node.is_leaf] == ["c", "d", "e", "f"]
+    assert [node.name for node in (root, a, b, c, d, e, f) if not node.children] == ["c", "d", "e", "f"]
 
 
 def test_a_branch_averages_its_children_not_its_leaves():
@@ -52,5 +52,5 @@ def test_a_branch_imputes_missing_weights():
 
     # --- assert -----------------------
     assert root.weights.weights[FlopType.ADD] == pytest.approx(2.0)
-    assert root.weights.weights[FlopType.MUL] == pytest.approx(4.0)  # the mean of 2 and 8
+    assert root.weights.weights[FlopType.MUL] == pytest.approx(4.0)  # the geometric mean of 2 and the imputed 8
     assert math.isnan(root.children[1].weights.weights[FlopType.MUL])

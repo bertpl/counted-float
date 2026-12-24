@@ -1,9 +1,10 @@
 """This module reads the JSON data files that ship with the package.
 
 - The **source files** hold the raw data: 1 file per CPU and origin, with either benchmark results or
-  the instruction latencies of a spec sheet. A source file's key is its path below the source folder,
-  with dots between the parts and without the extension: 'arm.v8_x.benchmarks.apple_m1_github_actions'.
-- The **precomputed file** holds averages that were derived from the source files.
+  published instruction latencies. A source file's key is its path below the source folder, with dots
+  between the parts and without the extension: 'arm.v8_x.benchmarks.apple_m1_github_actions'.
+- The **precomputed file** holds averages that were derived from the source files. After a change to a
+  source file, regenerate it with `make precompute-weights`.
 
 Every JSON file below the source folder is read as a source file, so derived files lie outside it.
 """
@@ -37,7 +38,7 @@ _SOURCE_FILE_ADAPTER: TypeAdapter[FlopsBenchmarkResults | InstructionLatencies] 
 # ==================================================================================================
 #  Source files
 # ==================================================================================================
-def read_source_flop_weights(key_filter: str = "") -> dict[str, FlopWeights]:
+def read_source_flop_weights_dict(key_filter: str = "") -> dict[str, FlopWeights]:
     """Return the flop weights of every source file whose key contains `key_filter`, by key."""
     return {
         key: _SOURCE_FILE_ADAPTER.validate_json(json_str).flop_weights()
@@ -68,7 +69,8 @@ def _read_json_files(folder: Traversable) -> dict[str, str]:
             for sub_key, json_str in _read_json_files(entry).items():
                 json_str_by_key[f"{entry.name}.{sub_key}"] = json_str
         elif entry.is_file() and entry.name.endswith(".json"):
-            # a Traversable has no `stem`, because the package may be installed as a zip file
+            # the package may be installed as a zip file, so `entry` is a Traversable and not always a
+            # pathlib.Path; a Traversable has no `stem`
             json_str_by_key[entry.name.removesuffix(".json")] = entry.read_text(encoding="utf-8")
     return json_str_by_key
 
@@ -76,13 +78,21 @@ def _read_json_files(folder: Traversable) -> dict[str, str]:
 # ==================================================================================================
 #  Precomputed file
 # ==================================================================================================
-@cache
-def read_precomputed_flop_weights() -> dict[str, FlopWeights]:
-    """Return the precomputed weights by the key filter that each was derived for.
+def read_precomputed_flop_weights_dict() -> dict[str, FlopWeights]:
+    """Return the precomputed weights, by key filter.
 
-    They are unrounded, so that 1 stored entry serves every rounding mode. Every call returns the same
-    objects, so copy an entry before handing it to a caller.
+    The weights are unrounded, so that 1 stored entry serves every rounding mode. Every call returns
+    fresh copies, so changing them does not affect later calls.
     """
+    return {
+        key_filter: weights.model_copy(deep=True)
+        for key_filter, weights in _read_precomputed_flop_weights_dict_cached().items()
+    }
+
+
+@cache
+def _read_precomputed_flop_weights_dict_cached() -> dict[str, FlopWeights]:
+    """Return the precomputed weights as the same objects on every call, so the caller has to copy them."""
     path = files(DATA_PACKAGE) / PRECOMPUTED_DIR / PRECOMPUTED_WEIGHTS_FILE
     weights_by_key_filter: dict[str, dict[str, float | None]] = json.loads(path.read_text(encoding="utf-8"))
     # validation, unlike direct construction, turns the stored names into flop types and null into NaN

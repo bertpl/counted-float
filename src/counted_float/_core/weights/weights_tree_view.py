@@ -18,11 +18,11 @@ if TYPE_CHECKING:
 #  Tree view
 # ==================================================================================================
 class FlopWeightsTreeView:
-    """A text table of a flop weights tree, with a row per node and a column per flop type."""
+    """A tree view is a text table of a flop weights tree, with a row per node and a column per flop type."""
 
     # The rich style of a branch row, by depth; deeper branches take the last one. The 2 bright
-    # backgrounds set a dark foreground, because the light default of dark themes is barely legible on
-    # them.
+    # backgrounds set a dark text color, because the light default text color of a dark terminal theme
+    # is barely legible on them.
     _BRANCH_STYLES = (
         "bold on #888888",
         "bold on #7777dd",
@@ -35,7 +35,7 @@ class FlopWeightsTreeView:
     #  Constructor
     # --------------------------------------------------------------------------
     def __init__(self, tree: FlopWeightsTree) -> None:
-        """Lay out the rows and the columns; the cheapest flop types of the root come first."""
+        """Lay out the rows and the columns; the columns are in ascending order of the root's weights."""
         self._rows = list(self._iter_rows(tree))
         self._label_width = 5 + max(len(row.connector + row.node.name) for row in self._rows)
         self._flop_types = tree.weights.get_sorted_flop_types()
@@ -49,7 +49,7 @@ class FlopWeightsTreeView:
         from rich.console import Console
 
         console = Console()
-        for flop_types in self._split_into_blocks(console.width):
+        for flop_types in self._split_flop_types_into_blocks(console.width):
             self._show_block(console, flop_types)
             print()
 
@@ -58,7 +58,7 @@ class FlopWeightsTreeView:
     # --------------------------------------------------------------------------
     @classmethod
     def _iter_rows(
-        cls, node: FlopWeightsTree, depth: int = 0, connector: str = "", child_indent: str = ""
+        cls, node: FlopWeightsTree, *, depth: int = 0, connector: str = "", child_indent: str = ""
     ) -> Iterator[_TreeRow]:
         """Iterate over the rows of a node and all nodes below it, from top to bottom.
 
@@ -66,16 +66,20 @@ class FlopWeightsTreeView:
             node: Node to start from.
             depth: Number of levels between `node` and the root.
             connector: Line-drawing characters in front of the node's own name.
-            child_indent: Characters that the rows of all nodes below it start with.
+            child_indent: Prefix of the rows of all nodes below `node`.
         """
         yield _TreeRow(depth, connector, node)
         for child in node.children:
             if child is node.children[-1]:
-                yield from cls._iter_rows(child, depth + 1, f"{child_indent} └─", f"{child_indent}   ")
+                yield from cls._iter_rows(
+                    child, depth=depth + 1, connector=f"{child_indent} └─", child_indent=f"{child_indent}   "
+                )
             else:
-                yield from cls._iter_rows(child, depth + 1, f"{child_indent} ├─", f"{child_indent} │ ")
+                yield from cls._iter_rows(
+                    child, depth=depth + 1, connector=f"{child_indent} ├─", child_indent=f"{child_indent} │ "
+                )
 
-    def _split_into_blocks(self, console_width: int) -> list[list[FlopType]]:
+    def _split_flop_types_into_blocks(self, console_width: int) -> list[list[FlopType]]:
         """Distribute the flop types over blocks that each fit the console, with at least 1 per block."""
         blocks: list[list[FlopType]] = []
         block_width = 0
@@ -97,7 +101,7 @@ class FlopWeightsTreeView:
             text = row.node.name.ljust(self._label_width - len(row.connector))
             for flop_type in flop_types:
                 text += self._format_weight(row.node.weights.weights[flop_type]).rjust(self._column_width(flop_type))
-            if not row.node.is_leaf:
+            if row.node.children:
                 style = self._BRANCH_STYLES[min(row.depth, len(self._BRANCH_STYLES) - 1)]
                 text = f"[{style}]{text}[/]"
             console.print(row.connector + text, highlight=False)
@@ -123,7 +127,7 @@ class FlopWeightsTreeView:
 # ==================================================================================================
 @dataclass(frozen=True)
 class _TreeRow:
-    """A tree node, with its depth and the line-drawing characters that connect it to its parent's row."""
+    """A tree row holds a node, its depth, and the line-drawing characters that connect it to its parent's row."""
 
     depth: int
     connector: str

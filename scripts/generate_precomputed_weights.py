@@ -25,8 +25,8 @@ PRECOMPUTED_KEY_FILTERS = ["", "arm", "x86"]
 
 def main() -> int:
     """Derive each precomputed aggregate from the source tree and write them out."""
-    # derived straight from the sources, never through the public accessor — that one reads this
-    # file, and would happily regenerate it from itself
+    # Compute the averages from the source files: `BuiltInData.get_flop_weights` would return the
+    # contents of the precomputed file, which this script has to replace.
     aggregates = {key_filter: aggregate_flop_weights_from_sources(key_filter) for key_filter in PRECOMPUTED_KEY_FILTERS}
 
     payload = {
