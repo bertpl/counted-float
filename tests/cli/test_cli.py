@@ -39,6 +39,16 @@ def test_show_data_key_filter_spellings(flag: str, monkeypatch) -> None:
     assert seen == ["arm"]
 
 
+def test_show_data_reports_a_key_filter_without_matches():
+    """`show-data` ends with a 1-line error and exit code 1 when its key filter matches nothing."""
+    # --- act --------------------------
+    result = CliRunner().invoke(show_data, ["--key-filter", "no-such-cpu"])
+
+    # --- assert -----------------------
+    assert result.exit_code == 1
+    assert result.output == "Error: No built-in flop weights found for key_filter='no-such-cpu'\n"
+
+
 def test_evaluate_overhead_invokes_the_evaluation(monkeypatch):
     """`evaluate-overhead` runs the counting-overhead evaluation and shows its result."""
 
