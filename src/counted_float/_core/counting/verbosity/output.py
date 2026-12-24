@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import threading
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 if TYPE_CHECKING:
     from rich.console import Console
@@ -33,10 +32,9 @@ class VerbosityWriter:
     itself, so the color scheme stays decorative: every line reads the same uncolored.
     """
 
-    # one writer per process, so that rich's own output lock serializes the lines logged by
-    # concurrently counting threads instead of letting them interleave mid-line
-    _shared: VerbosityWriter | None = None
-    _shared_lock = threading.Lock()
+    # Holds the one writer per process, so that rich's own output lock serializes the lines logged by
+    # concurrently counting threads instead of letting them interleave mid-line. Empty until first use.
+    _shared: ClassVar[dict[str, VerbosityWriter]] = {}
 
     # --------------------------------------------------------------------------
     #  Constructor
@@ -53,11 +51,16 @@ class VerbosityWriter:
 
     @classmethod
     def shared(cls) -> VerbosityWriter:
-        """Return the process-wide writer, creating it on first use."""
-        with cls._shared_lock:
-            if cls._shared is None:
-                cls._shared = cls()
-            return cls._shared
+        """Return the process-wide writer, creating it on first use.
+
+        No lock guards the creation. Counting contexts call this method while they open and close, and an
+        interrupt that arrives while a lock is acquired can leave that lock held forever. When 2 threads
+        create a writer at the same time, `setdefault` keeps the first one, and both threads get it.
+        """
+        writer = cls._shared.get("writer")
+        if writer is None:
+            writer = cls._shared.setdefault("writer", cls())
+        return writer
 
     # --------------------------------------------------------------------------
     #  Writing events
