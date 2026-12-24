@@ -6,7 +6,8 @@
   uncounted operations; their replacements count nothing.
 
 Import this module only while no counting context is open. Each list comes from comparing `math` outside
-a context with `math` inside one, and an open context would already have replaced the functions.
+a context with `math` inside one. An open context would already have replaced the functions, so the
+comparison would find no difference and the lists would miss them.
 """
 
 import math
@@ -17,7 +18,7 @@ from counted_float import FlopCountingContext, Verbosity
 def _replaced_math_names(verbosity: Verbosity) -> set[str]:
     """Return the names whose function in `math` differs inside a context at this verbosity.
 
-    Call it only while no counting context is open.
+    Call this function only while no counting context is open.
     """
     original_math = {name: getattr(math, name) for name in dir(math)}
     with FlopCountingContext(verbosity=verbosity):
@@ -29,4 +30,4 @@ UNCOUNTED_FUNCTION_NAMES = sorted(_replaced_math_names(Verbosity.WARNING) - set(
 
 # an empty list would only skip the tests that are parametrized with it, not fail them
 assert PATCHED_FUNCTION_NAMES, "no math function is replaced inside a counting context"
-assert UNCOUNTED_FUNCTION_NAMES, "no math function is reported at Verbosity.WARNING"
+assert UNCOUNTED_FUNCTION_NAMES, "no math function is replaced only at Verbosity.WARNING"

@@ -9,7 +9,7 @@ import pytest
 from counted_float._core.micro_benchmarking import InterleavedBenchmarkRunner, MicroBenchmark
 from counted_float._core.models import MicroBenchmarkResult, SingleRunResult
 
-pytest.importorskip("numpy", reason="importing the flops sub-package needs numpy")
+pytest.importorskip("numpy", reason="importing counted_float._core.benchmarking.flops needs numpy")
 
 # patched to prove the timing layer never reaches it; it lives behind the benchmarking extra
 from counted_float._core.benchmarking.flops import cpu_freq as cpu_freq_module

@@ -13,7 +13,7 @@ from counted_float._core.models.flops_benchmark_meta_data import (
     SystemInfo,
 )
 
-pytest.importorskip("numpy", reason="importing the flops sub-package needs numpy")
+pytest.importorskip("numpy", reason="importing counted_float._core.benchmarking.flops needs numpy")
 
 from counted_float._core.benchmarking.flops import cpu_freq
 
