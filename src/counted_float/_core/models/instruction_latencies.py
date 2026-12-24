@@ -68,7 +68,7 @@ class InstructionLatencies_SSE2(JsonReprModel):  # noqa: N801 -- established pub
     SQRTSD: Latency = Latency()  # sqrt(x)
 
     # --------------------------------------------------------------------------
-    #  Helpers
+    #  Main API
     # --------------------------------------------------------------------------
     def flop_weights(self) -> FlopWeights:
         return FlopWeights.from_abs_flop_costs(
@@ -114,7 +114,7 @@ class InstructionLatencies_ARM(JsonReprModel):  # noqa: N801 -- established publ
     FSQRT: Latency = Latency()  # sqrt(x)
 
     # --------------------------------------------------------------------------
-    #  Helpers
+    #  Main API
     # --------------------------------------------------------------------------
     def flop_weights(self) -> FlopWeights:
         return FlopWeights.from_abs_flop_costs(

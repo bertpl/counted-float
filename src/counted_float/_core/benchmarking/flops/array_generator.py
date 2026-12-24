@@ -19,7 +19,7 @@ class ArrayGenerator(ABC):
         raise NotImplementedError
 
     # --------------------------------------------------------------------------
-    #  Factory Methods
+    #  Factory methods
     # --------------------------------------------------------------------------
     @classmethod
     def lin_range(cls, min_value: float, max_value: float) -> ArrayGenerator:

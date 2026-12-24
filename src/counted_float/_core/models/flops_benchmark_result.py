@@ -43,7 +43,7 @@ class FlopsBenchmarkResults(JsonReprModel):
         return serialize_flop_type_keyed_dict(latencies, info)
 
     # --------------------------------------------------------------------------
-    #  Helpers
+    #  Main API
     # --------------------------------------------------------------------------
     def flop_weights(self) -> FlopWeights:
         """Returns normalized weights for each flop type based on the benchmark results."""

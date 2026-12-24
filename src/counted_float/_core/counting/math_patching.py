@@ -104,17 +104,17 @@ _math_signbit_unavailable = _unavailable_stand_in("signbit", "3.15")
 
 
 # ==================================================================================================
-#  original math module functions
-#  (import-time values are only a default; re-captured on every 0->1 patch
-#   application by _capture_originals, see module docstring)
-#
-#  Written out one per line rather than generated, for one reason: the
-#  replacements below call these names directly, and a name conjured at
-#  runtime is a name the type checker cannot resolve. Their *values* are
-#  never maintained here — _capture_originals rebinds every one of them —
-#  so what these lines really declare is which functions exist to delegate
-#  to, which a test holds against the patch table.
+#  Original math module functions
 # ==================================================================================================
+# (import-time values are only a default; re-captured on every 0->1 patch
+#  application by _capture_originals, see module docstring)
+#
+# Written out one per line rather than generated, for one reason: the
+# replacements below call these names directly, and a name conjured at
+# runtime is a name the type checker cannot resolve. Their *values* are
+# never maintained here — _capture_originals rebinds every one of them —
+# so what these lines really declare is which functions exist to delegate
+# to, which a test holds against the patch table.
 _REFERENCE_PREFIX = "original_math_"
 
 original_math_sqrt = math.sqrt
@@ -172,7 +172,7 @@ _NO_BASE = object()
 
 
 # ==================================================================================================
-#  counting replacements
+#  Counting replacements
 # ==================================================================================================
 def math_sqrt(x: float) -> float | CountedFloat:
     if isinstance(x, CountedFloat):
@@ -1035,7 +1035,7 @@ def math_signbit(x: float, /) -> bool:
 
 
 # ==================================================================================================
-#  replacements for what cannot be counted
+#  Replacements for what cannot be counted
 # ==================================================================================================
 # The math functions that meet CountedFloat values without counting them, mapped to what each such
 # call costs the count. Kept in step with the coverage table in the math-patching docs: the
@@ -1094,7 +1094,7 @@ _UNCOUNTED_PATCHES: dict[str, Callable[..., object]] = {
 
 
 # ==================================================================================================
-#  applying / removing the patches
+#  Applying / removing the patches
 # ==================================================================================================
 _PATCHES: dict[str, object] = {
     "sqrt": math_sqrt,
