@@ -1,4 +1,4 @@
-"""MicroBenchmark.run_many's control logic: adaptive sizing, the warmup split, and quantile stats.
+"""ContiguousBenchmarkRunner's control logic: adaptive sizing, the warmup split, and quantile stats.
 
 The subject is a feedback controller — each run rescales n_executions from the previous run's
 Timer reading toward the per-run time target. Timing enters only through time.perf_counter_ns(),
@@ -12,7 +12,7 @@ import time
 
 import pytest
 
-from counted_float._core.micro_benchmarking import MicroBenchmark
+from counted_float._core.micro_benchmarking import ContiguousBenchmarkRunner, MicroBenchmark
 from counted_float._core.micro_benchmarking.output import output_quiet
 from counted_float._core.models import MicroBenchmarkResult
 
@@ -49,14 +49,12 @@ class ClockAdvancingBenchmark(MicroBenchmark):
         self.nsecs_per_execution = nsecs_per_execution
         self.n_executions_per_run: list[int] = []  # doubles as the _prepare_benchmark call log
         self._clock = clock
-        self._n_executions = 1
 
     def _prepare_benchmark(self, n_executions: int):
-        self._n_executions = n_executions
         self.n_executions_per_run.append(n_executions)
 
-    def _run_benchmark(self):
-        self._clock.advance(self.nsecs_per_execution * self._n_executions)
+    def _run_benchmark(self, n_executions: int):
+        self._clock.advance(self.nsecs_per_execution * n_executions)
 
 
 class BusyWaitBenchmark(MicroBenchmark):
@@ -65,27 +63,23 @@ class BusyWaitBenchmark(MicroBenchmark):
     def __init__(self, nsecs_per_execution: float):
         super().__init__(name="busy-wait")
         self.nsecs_per_execution = nsecs_per_execution
-        self._n_executions = 1
 
-    def _prepare_benchmark(self, n_executions: int):
-        self._n_executions = n_executions
-
-    def _run_benchmark(self):
+    def _run_benchmark(self, n_executions: int):
         t_start = time.perf_counter_ns()
-        while (time.perf_counter_ns() - t_start) < self.nsecs_per_execution * self._n_executions:
+        while (time.perf_counter_ns() - t_start) < self.nsecs_per_execution * n_executions:
             pass
 
 
 # ==================================================================================================
 #  Adaptive sizing of n_executions
 # ==================================================================================================
-def test_run_many_ramps_n_executions_to_the_target(fake_clock):
+def test_run_ramps_n_executions_to_the_target(fake_clock):
     """Growth is clamped to MAX_N_EXECUTIONS_FACTOR per step, then holds at the converged size."""
     # --- arrange ----------------------
     benchmark = ClockAdvancingBenchmark(fake_clock, nsecs_per_execution=1_000)
 
     # --- act --------------------------
-    benchmark.run_many(n_runs_total=20, n_runs_warmup=5, n_seconds_per_run_target=0.01)
+    ContiguousBenchmarkRunner(benchmark, n_runs_total=20, n_runs_warmup=5, n_seconds_per_run_target=0.01).run()
 
     # --- assert -----------------------
     # 0.01 s target / 1 us per execution converges at 10_000; the ramp toward it is bounded
@@ -93,7 +87,7 @@ def test_run_many_ramps_n_executions_to_the_target(fake_clock):
     assert benchmark.n_executions_per_run == [1, 10, 100, 1_000] + [10_000] * 16
 
 
-def test_run_many_shrinks_n_executions_when_the_cost_jumps(fake_clock):
+def test_run_shrinks_n_executions_when_the_cost_jumps(fake_clock):
     """A run overshooting the target shrinks the next run, clamped to the same factor."""
 
     # --- arrange ----------------------
@@ -108,7 +102,7 @@ def test_run_many_shrinks_n_executions_when_the_cost_jumps(fake_clock):
     benchmark = CostJumpBenchmark(fake_clock, nsecs_per_execution=1_000)
 
     # --- act --------------------------
-    benchmark.run_many(n_runs_total=12, n_runs_warmup=5, n_seconds_per_run_target=0.01)
+    ContiguousBenchmarkRunner(benchmark, n_runs_total=12, n_runs_warmup=5, n_seconds_per_run_target=0.01).run()
 
     # --- assert -----------------------
     # up-ramp as before; the 1000x cost jump at run 6 overshoots the target 1000x, and the
@@ -116,7 +110,7 @@ def test_run_many_shrinks_n_executions_when_the_cost_jumps(fake_clock):
     assert benchmark.n_executions_per_run == [1, 10, 100, 1_000, 10_000, 10_000, 10_000, 1_000, 100, 10, 10, 10]
 
 
-def test_run_many_flat_runtime_respects_the_cap(fake_clock):
+def test_run_flat_runtime_respects_the_cap(fake_clock):
     """A runtime that stays flat as n_executions grows (dead-code-eliminated probe) drives
     unbounded growth, which must stop at MAX_N_EXECUTIONS."""
 
@@ -124,32 +118,32 @@ def test_run_many_flat_runtime_respects_the_cap(fake_clock):
     class FlatRuntimeBenchmark(ClockAdvancingBenchmark):
         """Takes 1 ns per run regardless of n_executions."""
 
-        def _run_benchmark(self):
+        def _run_benchmark(self, n_executions: int):
             self._clock.advance(1)
 
     benchmark = FlatRuntimeBenchmark(fake_clock, nsecs_per_execution=0)
 
     # --- act --------------------------
-    benchmark.run_many(n_runs_total=15, n_runs_warmup=5, n_seconds_per_run_target=0.1)
+    ContiguousBenchmarkRunner(benchmark, n_runs_total=15, n_runs_warmup=5, n_seconds_per_run_target=0.1).run()
 
     # --- assert -----------------------
     assert benchmark.n_executions_per_run == [10 ** min(i, 12) for i in range(15)]
-    assert max(benchmark.n_executions_per_run) == MicroBenchmark.MAX_N_EXECUTIONS
+    assert max(benchmark.n_executions_per_run) == ContiguousBenchmarkRunner.MAX_N_EXECUTIONS
 
 
-def test_run_many_survives_runs_measuring_zero_elapsed_time(fake_clock):
+def test_run_survives_runs_measuring_zero_elapsed_time(fake_clock):
     """Every run measuring exactly 0 ns (dead-code-eliminated probe on a coarse-resolution clock)
     must still produce a result and a report, not a ZeroDivisionError."""
     # --- arrange ----------------------
     benchmark = ClockAdvancingBenchmark(fake_clock, nsecs_per_execution=0)
 
     # --- act --------------------------
-    results = benchmark.run_many(n_runs_total=15, n_runs_warmup=5, n_seconds_per_run_target=0.1)
+    results = ContiguousBenchmarkRunner(benchmark, n_runs_total=15, n_runs_warmup=5, n_seconds_per_run_target=0.1).run()
 
     # --- assert -----------------------
     assert isinstance(results, MicroBenchmarkResult)
     assert results.summary_stats_nsecs_per_exec().q50 == 0.0
-    assert max(benchmark.n_executions_per_run) == MicroBenchmark.MAX_N_EXECUTIONS  # 1e-9 floor, then capped
+    assert max(benchmark.n_executions_per_run) == ContiguousBenchmarkRunner.MAX_N_EXECUTIONS  # 1e-9 floor, then capped
 
 
 # ==================================================================================================
@@ -163,16 +157,17 @@ def test_run_many_survives_runs_measuring_zero_elapsed_time(fake_clock):
         (10, 3),
     ],
 )
-def test_run_many_splits_warmup_from_benchmark_runs(fake_clock, n_runs_total: int, n_runs_warmup: int):
+def test_run_splits_warmup_from_benchmark_runs(fake_clock, n_runs_total: int, n_runs_warmup: int):
     # --- arrange ----------------------
     benchmark = ClockAdvancingBenchmark(fake_clock, nsecs_per_execution=1_000)
 
     # --- act --------------------------
-    results = benchmark.run_many(
+    results = ContiguousBenchmarkRunner(
+        benchmark,
         n_runs_total=n_runs_total,
         n_runs_warmup=n_runs_warmup,
         n_seconds_per_run_target=0.01,
-    )
+    ).run()
 
     # --- assert -----------------------
     assert isinstance(results, MicroBenchmarkResult)
@@ -184,13 +179,15 @@ def test_run_many_splits_warmup_from_benchmark_runs(fake_clock, n_runs_total: in
     assert [r.n_executions for r in results.benchmark_runs] == benchmark.n_executions_per_run[n_runs_warmup:]
 
 
-def test_run_many_stats_recover_the_cost_per_execution(fake_clock):
+def test_run_stats_recover_the_cost_per_execution(fake_clock):
     # --- arrange ----------------------
     nsecs_per_execution = 1_000
     benchmark = ClockAdvancingBenchmark(fake_clock, nsecs_per_execution=nsecs_per_execution)
 
     # --- act --------------------------
-    results = benchmark.run_many(n_runs_total=20, n_runs_warmup=5, n_seconds_per_run_target=0.01)
+    results = ContiguousBenchmarkRunner(
+        benchmark, n_runs_total=20, n_runs_warmup=5, n_seconds_per_run_target=0.01
+    ).run()
 
     # --- assert -----------------------
     # every run measures exactly nsecs_per_execution per execution, so all quantiles equal it
@@ -201,28 +198,42 @@ def test_run_many_stats_recover_the_cost_per_execution(fake_clock):
 # ==================================================================================================
 #  Console output
 # ==================================================================================================
-def test_run_many_console_verbosity(capsys):
-    """run_many prints per-run progress by default and is fully silent under output_quiet."""
+def test_run_console_verbosity(capsys):
+    """The runner prints per-run progress by default and is fully silent under output_quiet."""
     # --- arrange ----------------------
     benchmark = BusyWaitBenchmark(nsecs_per_execution=1_000)
 
     # --- act / assert -----------------
-    benchmark.run_many(n_runs_total=4, n_runs_warmup=1, n_seconds_per_run_target=0.001)
+    ContiguousBenchmarkRunner(benchmark, n_runs_total=4, n_runs_warmup=1, n_seconds_per_run_target=0.001).run()
     assert capsys.readouterr().out != ""  # baseline: progress reaches stdout (confirms capture works)
 
     with output_quiet(True):
-        benchmark.run_many(n_runs_total=4, n_runs_warmup=1, n_seconds_per_run_target=0.001)
+        ContiguousBenchmarkRunner(benchmark, n_runs_total=4, n_runs_warmup=1, n_seconds_per_run_target=0.001).run()
     assert capsys.readouterr().out == ""  # silenced: nothing reaches stdout
+
+
+def test_run_prints_one_line_per_benchmark(fake_clock, capsys):
+    """The line holds the name, 1 character per run, and the median time with its unit."""
+    # --- arrange ----------------------
+    benchmark = ClockAdvancingBenchmark(fake_clock, nsecs_per_execution=1_000)
+
+    # --- act --------------------------
+    ContiguousBenchmarkRunner(benchmark, n_runs_total=5, n_runs_warmup=2, n_seconds_per_run_target=0.01).run()
+
+    # --- assert -----------------------
+    assert (
+        capsys.readouterr().out == "fake                               : ww...   [   1.00 µs ±  0.0% ]  /  execution\n"
+    )
 
 
 # ==================================================================================================
 #  Against the real clock
 # ==================================================================================================
-def test_run_many_measures_the_real_clock():
+def test_run_measures_the_real_clock():
     """Insurance against the fake clock hiding a benchmark loop that never times anything.
 
     Asserts only a floor: the busy-wait guarantees a minimum of real elapsed time per execution,
-    never a maximum, and how far a loaded runner overshoots is not something run_many promises
+    never a maximum, and how far a loaded runner overshoots is not something the runner promises
     anything about.
     """
     # --- arrange ----------------------
@@ -230,7 +241,9 @@ def test_run_many_measures_the_real_clock():
     benchmark = BusyWaitBenchmark(nsecs_per_execution=nsecs_per_execution)
 
     # --- act --------------------------
-    results = benchmark.run_many(n_runs_total=5, n_runs_warmup=2, n_seconds_per_run_target=0.001)
+    results = ContiguousBenchmarkRunner(
+        benchmark, n_runs_total=5, n_runs_warmup=2, n_seconds_per_run_target=0.001
+    ).run()
 
     # --- assert -----------------------
     assert results.summary_stats_nsecs_per_exec().q25 >= nsecs_per_execution

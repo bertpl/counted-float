@@ -243,12 +243,7 @@ def test_per_flop_type_loop_runs_the_requested_passes():
     loop = PerFlopTypeLoop(name="probe", loop=passes.append, pool=pool, in_counting_context=False)
 
     # --- act / assert -----------------
-    loop._run_benchmark()
-    assert passes == [pool]  # a fresh loop defaults to a single pass
-
-    passes.clear()
-    loop._prepare_benchmark(3)
-    loop._run_benchmark()
+    loop._run_benchmark(3)
     assert passes == [pool, pool, pool]
 
     assert loop.name == "probe"
@@ -265,14 +260,12 @@ def test_per_flop_type_loop_counts_only_in_the_counted_variant():
     loop_float = PerFlopTypeLoop(
         name="ADD [float]", loop=spec.loop, pool=spec.make_pool(False), in_counting_context=False
     )
-    loop_counted._prepare_benchmark(2)
-    loop_float._prepare_benchmark(2)
 
     # --- act --------------------------
     with FlopCountingContext() as ctx:  # outer context: the counted variant's own context nests inside it
-        loop_float._run_benchmark()
+        loop_float._run_benchmark(2)
         counts_after_float = ctx.flop_counts()
-        loop_counted._run_benchmark()
+        loop_counted._run_benchmark(2)
     counts = ctx.flop_counts()
 
     # --- assert -----------------------

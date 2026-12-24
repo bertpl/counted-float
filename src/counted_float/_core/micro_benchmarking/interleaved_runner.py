@@ -48,7 +48,7 @@ class SliceController:
 
     MAX_ADJUST_FACTOR_CALIBRATION = 10.0
     MAX_ADJUST_FACTOR_CALIBRATED = 2.0
-    MAX_N_EXECUTIONS = 10**12  # same overflow backstop as MicroBenchmark.run_many
+    MAX_N_EXECUTIONS = 10**12  # same overflow backstop as ContiguousBenchmarkRunner
     CALIBRATION_TOLERANCE = 0.2
     DEADBAND_LOW = 0.7
     DEADBAND_HIGH = 1.4

@@ -21,12 +21,9 @@ class _TrivialBenchmark(MicroBenchmark):
     def __init__(self) -> None:
         super().__init__(name="trivial", single_execution="x + 1.0")
 
-    def _prepare_benchmark(self, n_executions: int) -> None:
-        self._n = n_executions
-
-    def _run_benchmark(self) -> None:
+    def _run_benchmark(self, n_executions: int) -> None:
         x = 0.0
-        for _ in range(self._n):
+        for _ in range(n_executions):
             x = x + 1.0
 
 

@@ -4,12 +4,12 @@ import pytest
 
 from counted_float._core.counting import CountedFloat, FlopCountingContext
 from counted_float._core.evaluation import (
-    CountedFloatBisection,
+    BisectionWorkload,
     CountingOverheadResults,
     ExcludedFlopType,
-    FloatBisection,
     PerFlopTypeOverhead,
     evaluate_counting_overhead,
+    practical_workload,
 )
 from counted_float._core.evaluation.practical_workload import _zero_function
 from counted_float._core.models import FlopType
@@ -45,12 +45,11 @@ def test_counted_bisection_registers_the_expected_operation_mix():
     # (N+1 checks), and per sign test COMP (N) — so the relations below hold for any N, and the
     # N-range pins that the bracket/tolerance produce a real bisection rather than a degenerate one
     # --- arrange ----------------------
-    benchmark = CountedFloatBisection()
-    benchmark._prepare_benchmark(1)
+    benchmark = BisectionWorkload(in_counting_context=True)
 
     # --- act --------------------------
     with FlopCountingContext() as ctx:
-        benchmark._run_benchmark()
+        benchmark._run_benchmark(1)
     counts = ctx.flop_counts()
     n_iterations = counts.ADD
 
@@ -64,15 +63,51 @@ def test_counted_bisection_registers_the_expected_operation_mix():
 
 def test_float_bisection_registers_nothing():
     # --- arrange ----------------------
-    benchmark = FloatBisection()
-    benchmark._prepare_benchmark(1)
+    benchmark = BisectionWorkload(in_counting_context=False)
 
     # --- act --------------------------
     with FlopCountingContext() as ctx:
-        benchmark._run_benchmark()
+        benchmark._run_benchmark(1)
 
     # --- assert -----------------------
     assert sum(getattr(ctx.flop_counts(), flop_type.name) for flop_type in FlopType) == 0
+
+
+@pytest.mark.parametrize(
+    ("in_counting_context", "expected_name", "expected_type"),
+    [
+        (False, "float", float),
+        (True, "CountedFloat", CountedFloat),
+    ],
+)
+def test_bisection_workload_selects_its_variant(
+    monkeypatch, in_counting_context: bool, expected_name: str, expected_type: type
+):
+    """The flag selects the number type, and each execution runs the whole bisection again.
+
+    The type also shows that the counted variant opens a context of its own: without one, math.lgamma
+    returns a plain float.
+    """
+    # --- arrange ----------------------
+    result_types = []
+
+    def recording_zero_function(x: float) -> float:
+        result = _zero_function(x)
+        result_types.append(type(result))
+        return result
+
+    monkeypatch.setattr(practical_workload, "_zero_function", recording_zero_function)
+    benchmark = BisectionWorkload(in_counting_context=in_counting_context)
+
+    # --- act --------------------------
+    benchmark._run_benchmark(1)
+    n_calls_per_execution = len(result_types)
+    benchmark._run_benchmark(3)
+
+    # --- assert -----------------------
+    assert benchmark.name == expected_name
+    assert set(result_types) == {expected_type}
+    assert len(result_types) == 4 * n_calls_per_execution
 
 
 def test_show_prints_the_full_report(capsys):
