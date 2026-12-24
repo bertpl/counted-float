@@ -36,7 +36,7 @@ from counted_float import CountedFloat, FlopCountingContext, FlopCounts
 from counted_float._core.counting import math_patching
 from counted_float._core.counting.thread_counter import THREAD_COUNTER
 
-from .lazy_init_modules import LAZY_INIT_MODULES
+from .thread_state_creating_modules import THREAD_STATE_CREATING_MODULES
 
 CF = CountedFloat
 _PATCH_NAMES = sorted(math_patching._PATCHES.keys())  # excludes fma/sumprod on interpreters without them
@@ -288,11 +288,11 @@ def _lazy_init_counts_with_preloaded_state(call: Callable[[], object]) -> dict[s
         except BaseException as exc:  # noqa: BLE001 -- surfaced on the main thread below
             captured["error"] = exc
 
-    # each counting module imports `_create_thread_state` into its own namespace, so it has to be
-    # replaced in every counting module. The module of the patch alone is not enough: math.pow, for
-    # example, counts a constant exponent in constant_folding
-    originals = {m: m._create_thread_state for m in LAZY_INIT_MODULES}
-    for m in LAZY_INIT_MODULES:
+    # each counting module imports `_create_thread_state` into its own namespace, so the function has
+    # to be replaced in every counting module. Replacing it only in math_patching is not enough: the
+    # patched math.pow, for example, counts a constant exponent in constant_folding
+    originals = {m: m._create_thread_state for m in THREAD_STATE_CREATING_MODULES}
+    for m in THREAD_STATE_CREATING_MODULES:
         m._create_thread_state = lambda: preloaded
     try:
         thread = threading.Thread(target=target)

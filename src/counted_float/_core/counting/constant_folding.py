@@ -1,9 +1,13 @@
 """Each function in this module counts the flops of 1 kind of operation with a constant operand.
 
 A constant is any operand that is not a `CountedFloat`. The cost model prices Python code as an imaginary
-C translation of it, the compiled port. The compiled port knows the value of a constant at build time, so
-it can often use a cheaper operation, or none at all: `x ** 2` becomes `x * x`, which counts MUL and not
-POW. docs/cost_model_rules.md and docs/cost_model_interpretations.md hold the rules.
+C translation of it, the compiled port.
+
+The compiled port knows the value of a constant at build time, so it can often use a cheaper operation, or
+none at all: `x ** 2` becomes `x * x`, which counts MUL and not POW.
+
+The rules are in docs/cost_model_rules.md. A citation such as "rule 1 - identity-folds-are-sign-exact" names
+a rule from that page and an entry of docs/cost_model_interpretations.md.
 """
 
 from __future__ import annotations
@@ -23,13 +27,13 @@ def count_pow_with_constant_exponent(exponent: float) -> None:
     Constants are folded by value (an int and an equal-valued plain float compile identically):
       - 0                        -> nothing (IEEE 754 and C99 define pow(x, 0) as 1.0 for every
                                     x, nan and infinities included, so the port contains
-                                    only the constant 1.0 — __pow__ returns it as a plain float)
-      - 1                        -> nothing (the expression folds away to x itself, still counted)
+                                    only the constant 1.0)
+      - 1                        -> nothing (the expression folds away to x itself, still a CountedFloat)
       - 0.5 / -0.5               -> SQRT / SQRT + DIV
       - -1                       -> DIV (reciprocal)
       - integer 2 <= |n| <= 16   -> square-and-multiply MULs (x**3 -> 2 MUL, x**8 -> 3 MUL, ...),
-                                    plus one DIV when negative; exponent-chain-bound in
-                                    docs/cost_model_interpretations.md gives the reason for the bound
+                                    plus one DIV when negative; the entry exponent-chain-bound of
+                                    docs/cost_model_interpretations.md explains why |n| stops at 16
       - anything else            -> POW
     """
     value = float(exponent)
@@ -72,7 +76,7 @@ def count_div_with_constant_divisor(divisor: float) -> None:
     Constants are folded by value (an int and an equal-valued plain float compile identically):
       - 1                                         -> nothing (`x / 1.0` folds away to x itself)
       - -1                                        -> MINUS (`x / -1.0` is exactly `-x`)
-      - other power of two, reciprocal is finite  -> MUL (`x * (1/c)` is bit-identical to `x / c`)
+      - other power of two, reciprocal is finite  -> MUL (`x * (1/divisor)` is bit-identical to `x / divisor`)
       - anything else                             -> DIV
     """
     if divisor == 1.0:
@@ -118,19 +122,21 @@ def count_mul_with_identity_multiplier(multiplier: float) -> None:
 def count_mod_with_constant_divisor(cnt: CountsTarget, divisor: float) -> None:
     """Register the flops that a compiled port would execute for `x % divisor` with a constant divisor.
 
-    `divmod(x, divisor)` counts the same flops, because its quotient is a step of the remainder
-    `x - divisor*floor(x/divisor)`. The constant takes part in the division and the multiplication, so
-    only those 2 can fold to something cheaper:
+    `divmod(x, divisor)` counts the same flops, because computing the remainder
+    `x - divisor*floor(x/divisor)` already computes the quotient `floor(x/divisor)`.
+
+    The constant takes part in the division and the multiplication, so only those 2 can fold to something
+    cheaper:
       - the division folds as in a bare `/` (rule 1 - reciprocal-exactness-bound);
       - the multiplication counts MUL, because the floor is only known at runtime. Only a divisor of 1.0
-        or -1.0 folds it: 1.0 counts nothing, and -1.0 counts MINUS
+        or -1.0 folds the multiplication: 1.0 counts nothing, and -1.0 counts MINUS
         (rule 1 - identity-folds-are-sign-exact);
       - the floor and the subtraction don't involve the constant, so they always count RND and SUB.
 
     Args:
-        cnt: The calling thread's `_TLS.flop_counts`. Another object would get only part of the flops,
-            because the functions called here for the division and for a divisor of 1.0 or -1.0 look up
-            the thread's object themselves.
+        cnt: The calling thread's `_TLS.flop_counts`, which the callers have already looked up. Don't pass
+            another object: `count_div_with_constant_divisor` and `count_mul_with_identity_multiplier`
+            always count on `_TLS.flop_counts`, so the other object would miss their flops.
         divisor: The constant divisor.
     """
     # At Verbosity.INFO, each increment prints a line, so the order of the increments is visible to
@@ -147,11 +153,13 @@ def count_mod_with_constant_divisor(cnt: CountsTarget, divisor: float) -> None:
 def count_pow_with_constant_base(base: float) -> None:
     """Register the flops that a compiled port would execute for `base ** x` with a constant base.
 
-    Constants are folded by value: base 2 -> EXP2, base 10 -> EXP10, anything else -> POW.
+    Constants are folded by value:
+      - 2              -> EXP2
+      - 10             -> EXP10
+      - anything else  -> POW
 
     Callers never pass base 1: IEEE 754 and C99 make pow(1, y) 1.0 for every y (nan included),
-    so the callers return that constant as a plain float without counting, the way __pow__
-    handles a constant exponent of 0.
+    so the callers return that constant as a plain float without counting.
     """
     value = float(base)
     try:
