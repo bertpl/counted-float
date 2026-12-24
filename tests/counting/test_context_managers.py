@@ -368,7 +368,7 @@ def test_flop_counting_context_exit_without_an_open_block_raises_and_changes_not
             pass
 
     # --- act --------------------------
-    with FlopCountingContext() as other:
+    with FlopCountingContext() as other_fcc:
         with pytest.raises(RuntimeError, match=r"^cannot exit\(\) a FlopCountingContext outside its 'with' block$"):
             fcc.__exit__(None, None, None)
         math.sqrt(CountedFloat(2.0))
@@ -376,7 +376,7 @@ def test_flop_counting_context_exit_without_an_open_block_raises_and_changes_not
         math.sqrt(CountedFloat(2.0))
 
     # --- assert -----------------------
-    assert other.flop_counts().SQRT == 1  # the other open context still counts `math` functions
+    assert other_fcc.flop_counts().SQRT == 1  # the other open context still counts `math` functions
     assert fcc.flop_counts().SQRT == 1  # a later block of `fcc` still counts them too
 
 

@@ -164,7 +164,8 @@ def test_round_rejects_an_unknown_mode(mode: str | None):
     None means "no rounding" in `round_number`, so a caller who passes it here must not get rounded weights.
     """
     # --- arrange ----------------------
-    flop_weights = FlopWeights(weights={})  # no weight is known, so only the check of the mode can raise
+    # every weight is missing, so nothing gets rounded and only the mode check can raise
+    flop_weights = FlopWeights(weights={})
 
     # --- act / assert -----------------
     with pytest.raises(ValueError, match="unknown rounding mode"):

@@ -136,9 +136,10 @@ class FlopCountingContext:
 
         Outside the block the math module is no longer patched, so registering counts there
         would silently blend instrumented operator semantics with un-instrumented `math.*`
-        ones into a single count. An exit without an open block could remove the `math`
-        patches while other contexts are still open, and their `math.*` calls would no longer be
-        counted.
+        ones into a single count.
+
+        An exit outside the block could remove the `math` patches while other contexts are still
+        open, and those contexts would then no longer count `math.*` calls.
 
         Args:
             action: Name of the attempted operation, used in the error message.

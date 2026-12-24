@@ -42,7 +42,7 @@ def require_supported_rounding_mode(mode: RoundingMode) -> None:
     """Check that `mode` is a supported rounding mode.
 
     Raises:
-        ValueError: If `mode` is any other value, None included.
+        ValueError: If `mode` is not a supported rounding mode. None is not supported either.
     """
     supported_modes = get_args(RoundingMode)
     if mode not in supported_modes:

@@ -118,7 +118,7 @@ class BuiltInData:
         Raises:
             ValueError: If no built-in data matches the given key_filter.
         """
-        fw_nested_dict = _flat_to_nested_dict(_select_flop_weights_dict(key_filter))
+        fw_nested_dict = _flat_to_nested_dict(_get_nonempty_flop_weights_dict(key_filter))
         tree_view = FlopWeightsTreeView.from_nested_dict(name="ALL", nested_dict=fw_nested_dict)
         tree_view.show()
 
@@ -126,8 +126,8 @@ class BuiltInData:
 # =================================================================================================
 #  Utilities
 # =================================================================================================
-def _select_flop_weights_dict(key_filter: str) -> dict[str, FlopWeights]:
-    """Return the flop weights of the matching source files, and raise a ValueError if there are none."""
+def _get_nonempty_flop_weights_dict(key_filter: str) -> dict[str, FlopWeights]:
+    """Return the flop weights whose source keys contain key_filter, or raise a ValueError if no key does."""
     flat_flop_weights_dict = BuiltInData.get_flop_weights_dict(key_filter)
     if not flat_flop_weights_dict:
         raise ValueError(f"No built-in flop weights found for key_filter='{key_filter}'")
@@ -141,7 +141,7 @@ def _aggregate_flop_weights_from_sources(key_filter: str = "") -> FlopWeights:
     generator that writes that cache and the test that checks it both come through here, so neither
     can be fooled by a stale file.
     """
-    return _compute_nested_average_flop_weights(_flat_to_nested_dict(_select_flop_weights_dict(key_filter)))
+    return _compute_nested_average_flop_weights(_flat_to_nested_dict(_get_nonempty_flop_weights_dict(key_filter)))
 
 
 @cache
