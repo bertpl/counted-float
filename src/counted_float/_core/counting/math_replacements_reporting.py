@@ -58,7 +58,7 @@ def _make_uncounted_wrapper(name: str, consequence: str) -> Callable[..., object
         # Keyword values are scanned too: math.isclose takes its tolerances by keyword, and a
         # CountedFloat there is as unseen by the count as one in a positional slot.
         level = thread_reporting_level()
-        if level is not Verbosity.OFF and any(isinstance(arg, CountedFloat) for arg in (*args, *kwargs.values())):
+        if level is not Verbosity.OFF and any(type(arg) is CountedFloat for arg in (*args, *kwargs.values())):
             report_uncounted_operation(level, name, consequence)
         return _uncounted_originals[name](*args, **kwargs)
 

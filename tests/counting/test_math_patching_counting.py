@@ -94,6 +94,25 @@ def test_math_isclose_negative_tolerance_counts_nothing(thread_counter):
     assert thread_counter.total_count() == 0  # compute-first contract: a raised call counts nothing
 
 
+def test_math_function_does_not_count_an_object_that_fakes_its_class(thread_counter):
+    """Like the operators, a patched function counts only a real `CountedFloat`, not a stand-in for one."""
+
+    # --- arrange ----------------------
+    class FakeCountedFloat:
+        __class__ = CountedFloat
+
+        def __float__(self) -> float:
+            return 4.0
+
+    # --- act --------------------------
+    result = math.sqrt(FakeCountedFloat())
+
+    # --- assert -----------------------
+    assert result == 2.0
+    assert type(result) is float
+    assert thread_counter.total_count() == 0
+
+
 # ==================================================================================================
 #  Patched math functions - version-gated registration
 # ==================================================================================================

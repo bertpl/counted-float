@@ -8,6 +8,10 @@ Otherwise it does 3 things:
    finds these counts, because a shared helper would slow down every counted call; see `thread_counter`.
 3. It returns the result, as a `CountedFloat` when it is a float.
 
+Each function tests `type(x) is CountedFloat`, because `isinstance` is slower for a plain float.
+`CountedFloat` can't be subclassed, so the 2 tests differ only for an object that fakes its `__class__`. Such
+an object isn't counted.
+
 `FIXED_COUNT_REPLACEMENTS` lists the replacements, and `math_patching` puts them into `math`.
 """
 
@@ -30,7 +34,7 @@ if TYPE_CHECKING:
 #  Replacements
 # ==================================================================================================
 def math_sqrt(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.sqrt(x)  # compute first: domain error (x < 0) raises before counting
         try:
             _TLS.flop_counts.SQRT += 1
@@ -42,7 +46,7 @@ def math_sqrt(x: float) -> float | CountedFloat:
 
 
 def math_cbrt(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.cbrt(x)
         try:
             _TLS.flop_counts.CBRT += 1
@@ -54,7 +58,7 @@ def math_cbrt(x: float) -> float | CountedFloat:
 
 
 def math_log2(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.log2(x)  # compute first: domain error (x <= 0) raises before counting
         try:
             _TLS.flop_counts.LOG2 += 1
@@ -66,7 +70,7 @@ def math_log2(x: float) -> float | CountedFloat:
 
 
 def math_log10(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.log10(x)  # compute first: domain error (x <= 0) raises before counting
         try:
             _TLS.flop_counts.LOG10 += 1
@@ -78,7 +82,7 @@ def math_log10(x: float) -> float | CountedFloat:
 
 
 def math_exp(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.exp(x)  # compute first: exp overflows (OverflowError) before counting
         try:
             _TLS.flop_counts.EXP += 1
@@ -90,7 +94,7 @@ def math_exp(x: float) -> float | CountedFloat:
 
 
 def math_exp2(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.exp2(x)  # compute first: exp2 overflows (OverflowError) before counting
         try:
             _TLS.flop_counts.EXP2 += 1
@@ -102,7 +106,7 @@ def math_exp2(x: float) -> float | CountedFloat:
 
 
 def math_sin(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.sin(x)  # compute first: sin(±inf) raises (ValueError) before counting
         try:
             _TLS.flop_counts.SIN += 1
@@ -114,7 +118,7 @@ def math_sin(x: float) -> float | CountedFloat:
 
 
 def math_cos(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.cos(x)  # compute first: cos(±inf) raises (ValueError) before counting
         try:
             _TLS.flop_counts.COS += 1
@@ -126,7 +130,7 @@ def math_cos(x: float) -> float | CountedFloat:
 
 
 def math_tan(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.tan(x)  # compute first: tan(±inf) raises (ValueError) before counting
         try:
             _TLS.flop_counts.TAN += 1
@@ -138,7 +142,7 @@ def math_tan(x: float) -> float | CountedFloat:
 
 
 def math_asin(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.asin(x)  # compute first: domain errors raise before anything is counted
         try:
             _TLS.flop_counts.ASIN += 1
@@ -150,7 +154,7 @@ def math_asin(x: float) -> float | CountedFloat:
 
 
 def math_acos(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.acos(x)  # compute first: domain errors raise before anything is counted
         try:
             _TLS.flop_counts.ACOS += 1
@@ -162,7 +166,7 @@ def math_acos(x: float) -> float | CountedFloat:
 
 
 def math_atan(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.atan(x)
         try:
             _TLS.flop_counts.ATAN += 1
@@ -174,7 +178,7 @@ def math_atan(x: float) -> float | CountedFloat:
 
 
 def math_atan2(y: float, x: float) -> float | CountedFloat:
-    if isinstance(y, CountedFloat) or isinstance(x, CountedFloat):
+    if type(y) is CountedFloat or type(x) is CountedFloat:
         result = math_originals.atan2(y, x)
         try:
             _TLS.flop_counts.ATAN2 += 1
@@ -186,7 +190,7 @@ def math_atan2(y: float, x: float) -> float | CountedFloat:
 
 
 def math_expm1(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.expm1(x)  # compute first: expm1 overflows (OverflowError) before counting
         try:
             _TLS.flop_counts.EXPM1 += 1
@@ -198,7 +202,7 @@ def math_expm1(x: float) -> float | CountedFloat:
 
 
 def math_log1p(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.log1p(x)  # compute first: domain error (x <= -1) raises before counting
         try:
             _TLS.flop_counts.LOG1P += 1
@@ -210,7 +214,7 @@ def math_log1p(x: float) -> float | CountedFloat:
 
 
 def math_fmod(x: float, y: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat) or isinstance(y, CountedFloat):
+    if type(x) is CountedFloat or type(y) is CountedFloat:
         result = math_originals.fmod(x, y)  # compute first: fmod(x, 0) raises before anything is counted
         try:
             _TLS.flop_counts.FMOD += 1
@@ -222,7 +226,7 @@ def math_fmod(x: float, y: float) -> float | CountedFloat:
 
 
 def math_remainder(x: float, y: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat) or isinstance(y, CountedFloat):
+    if type(x) is CountedFloat or type(y) is CountedFloat:
         result = math_originals.remainder(x, y)  # compute first: remainder(x, 0) raises before anything is counted
         try:
             _TLS.flop_counts.REMAINDER += 1
@@ -234,7 +238,7 @@ def math_remainder(x: float, y: float) -> float | CountedFloat:
 
 
 def math_fabs(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.fabs(x)
         try:
             _TLS.flop_counts.ABS += 1  # same FABS/ANDPD instruction as abs(); reuses FlopType.ABS
@@ -246,7 +250,7 @@ def math_fabs(x: float) -> float | CountedFloat:
 
 
 def math_sinh(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.sinh(x)  # compute first: sinh overflows (OverflowError) before counting
         try:
             _TLS.flop_counts.SINH += 1
@@ -258,7 +262,7 @@ def math_sinh(x: float) -> float | CountedFloat:
 
 
 def math_cosh(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.cosh(x)  # compute first: cosh overflows (OverflowError) before counting
         try:
             _TLS.flop_counts.COSH += 1
@@ -270,7 +274,7 @@ def math_cosh(x: float) -> float | CountedFloat:
 
 
 def math_tanh(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.tanh(x)
         try:
             _TLS.flop_counts.TANH += 1
@@ -282,7 +286,7 @@ def math_tanh(x: float) -> float | CountedFloat:
 
 
 def math_asinh(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.asinh(x)
         try:
             _TLS.flop_counts.ASINH += 1
@@ -294,7 +298,7 @@ def math_asinh(x: float) -> float | CountedFloat:
 
 
 def math_acosh(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.acosh(x)  # compute first: domain error (x < 1) raises before counting
         try:
             _TLS.flop_counts.ACOSH += 1
@@ -306,7 +310,7 @@ def math_acosh(x: float) -> float | CountedFloat:
 
 
 def math_atanh(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.atanh(x)  # compute first: domain error (|x| >= 1) raises before counting
         try:
             _TLS.flop_counts.ATANH += 1
@@ -318,7 +322,7 @@ def math_atanh(x: float) -> float | CountedFloat:
 
 
 def math_gamma(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.gamma(
             x
         )  # compute first: gamma's poles (0, -1, -2, ...) and overflow raise before counting
@@ -332,7 +336,7 @@ def math_gamma(x: float) -> float | CountedFloat:
 
 
 def math_lgamma(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.lgamma(x)  # compute first: lgamma's poles raise before counting
         try:
             _TLS.flop_counts.LGAMMA += 1
@@ -344,7 +348,7 @@ def math_lgamma(x: float) -> float | CountedFloat:
 
 
 def math_erf(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.erf(x)
         try:
             _TLS.flop_counts.ERF += 1
@@ -356,7 +360,7 @@ def math_erf(x: float) -> float | CountedFloat:
 
 
 def math_erfc(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.erfc(x)
         try:
             _TLS.flop_counts.ERFC += 1
@@ -368,7 +372,7 @@ def math_erfc(x: float) -> float | CountedFloat:
 
 
 def math_degrees(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.degrees(x)
         try:
             _TLS.flop_counts.MUL += 1  # x * (180/pi), the constant folded at compile time
@@ -380,7 +384,7 @@ def math_degrees(x: float) -> float | CountedFloat:
 
 
 def math_radians(x: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.radians(x)
         try:
             _TLS.flop_counts.MUL += 1  # x * (pi/180), the constant folded at compile time
@@ -392,7 +396,7 @@ def math_radians(x: float) -> float | CountedFloat:
 
 
 def math_copysign(x: float, y: float) -> float | CountedFloat:
-    if isinstance(x, CountedFloat) or isinstance(y, CountedFloat):
+    if type(x) is CountedFloat or type(y) is CountedFloat:
         result = math_originals.copysign(x, y)
         try:
             _TLS.flop_counts.COPYSIGN += 1
@@ -417,7 +421,7 @@ def math_fmax(x: float, y: float, /) -> float | CountedFloat:
     nan-exactness test: `fmax(x, -inf)` is `x` for every x except a NaN, where it is `-inf`,
     and `fmax(x, nan)` leaves a signaling NaN quieted rather than untouched.
     """
-    if isinstance(x, CountedFloat) or isinstance(y, CountedFloat):
+    if type(x) is CountedFloat or type(y) is CountedFloat:
         result = math_originals.fmax(x, y)
         try:
             _TLS.flop_counts.COMP += 1
@@ -434,7 +438,7 @@ def math_fmin(x: float, y: float, /) -> float | CountedFloat:
     The mirror of math_fmax in every respect — same canonical compare-and-select, same
     unpriced NaN guard, same absence of folds.
     """
-    if isinstance(x, CountedFloat) or isinstance(y, CountedFloat):
+    if type(x) is CountedFloat or type(y) is CountedFloat:
         result = math_originals.fmin(x, y)
         try:
             _TLS.flop_counts.COMP += 1
@@ -452,7 +456,7 @@ def math_isnan(x: float) -> bool:
     architectures — exactly the compare-and-select machinery the COMP weight measures, and the
     machine work of the counted spelling `x != x`.
     """
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.isnan(x)
         try:
             _TLS.flop_counts.COMP += 1
@@ -471,7 +475,7 @@ def math_isinf(x: float) -> bool:
     and a value-level FP operation keeps its price whatever bit tricks implement it (the same
     stance as copysign's benchmarked weight).
     """
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.isinf(x)
         try:
             cnt: CountsTarget = _TLS.flop_counts
@@ -490,7 +494,7 @@ def math_isfinite(x: float) -> bool:
     Same pricing stance as isinf: the FP-canonical instruction stream, whatever
     integer-domain lowering a particular compiler picks.
     """
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.isfinite(x)
         try:
             cnt: CountsTarget = _TLS.flop_counts
@@ -517,11 +521,7 @@ def math_isclose(a: float, b: float, **kwargs: float) -> bool:
     """
     # computed first: a non-numeric operand or negative tolerance raises before counting
     result = math_originals.isclose(a, b, **kwargs)
-    if (
-        isinstance(a, CountedFloat)
-        or isinstance(b, CountedFloat)
-        or any(isinstance(v, CountedFloat) for v in kwargs.values())
-    ):
+    if type(a) is CountedFloat or type(b) is CountedFloat or any(type(v) is CountedFloat for v in kwargs.values()):
         try:
             cnt: CountsTarget = _TLS.flop_counts
         except AttributeError:  # first counted op on this thread
@@ -543,7 +543,7 @@ def math_isnormal(x: float, /) -> bool:
     the port is branchless, so it over-charges the Python spelling on every input where the
     chained comparison short-circuits (zeros, subnormals and NaN stop after one compare).
     """
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.isnormal(x)
         try:
             cnt: CountsTarget = _TLS.flop_counts
@@ -563,7 +563,7 @@ def math_issubnormal(x: float, /) -> bool:
     bounds, the lower one excluding zero (which is neither normal nor subnormal). Its stated
     gap is isnormal's — fixed per call against a spelling that short-circuits on zeros and NaN.
     """
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.issubnormal(x)
         try:
             cnt: CountsTarget = _TLS.flop_counts
@@ -586,7 +586,7 @@ def math_signbit(x: float, /) -> bool:
     operation does, so it is not priced; what remains is the float-domain exit every classifier
     pays for materializing its bool.
     """
-    if isinstance(x, CountedFloat):
+    if type(x) is CountedFloat:
         result = math_originals.signbit(x)
         try:
             _TLS.flop_counts.COMP += 1

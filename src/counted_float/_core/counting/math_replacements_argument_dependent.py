@@ -57,7 +57,7 @@ def math_log(  # noqa: C901 -- branches mirror the per-log-variant counting rule
     plain float is by definition not part of the core algorithm and/or precomputable.
     """
     if base is _NO_BASE:
-        if isinstance(x, CountedFloat):
+        if type(x) is CountedFloat:
             result = math_originals.log(x)  # compute first: domain error (x <= 0) raises before counting
             try:
                 _TLS.flop_counts.LOG += 1
@@ -68,7 +68,7 @@ def math_log(  # noqa: C901 -- branches mirror the per-log-variant counting rule
             return math_originals.log(x)
     # computed first: raises per stdlib contract before anything is counted
     result = math_originals.log(x, base)
-    if not (isinstance(x, CountedFloat) or isinstance(base, CountedFloat)):
+    if not (type(x) is CountedFloat or type(base) is CountedFloat):
         # settle the uncountable case before touching the counter: fetching it on a thread that
         # counted nothing would allocate that thread's state for no reason
         return result
@@ -76,22 +76,22 @@ def math_log(  # noqa: C901 -- branches mirror the per-log-variant counting rule
         cnt: CountsTarget = _TLS.flop_counts
     except AttributeError:  # first counted op on this thread
         cnt: CountsTarget = _create_thread_state()
-    if isinstance(base, CountedFloat):
+    if type(base) is CountedFloat:
         cnt.note("runtime base -> log(x)/log(base)")
-        if isinstance(x, CountedFloat):
+        if type(x) is CountedFloat:
             cnt.LOG += 1
         cnt.LOG += 1
         cnt.DIV += 1
     elif float(base) == 2.0:
-        if isinstance(x, CountedFloat):
+        if type(x) is CountedFloat:
             cnt.note("const base 2 -> log2")
             cnt.LOG2 += 1
     elif float(base) == 10.0:
-        if isinstance(x, CountedFloat):
+        if type(x) is CountedFloat:
             cnt.note("const base 10 -> log10")
             cnt.LOG10 += 1
     else:
-        if isinstance(x, CountedFloat):
+        if type(x) is CountedFloat:
             # the port precomputes C = 1/log(base) and multiplies by it; a C of exactly +/-1.0
             # identity-folds like any constant multiplier. Computing log(base) here mirrors that
             # compile-time evaluation — as for every fold, the observed value decides
@@ -118,16 +118,16 @@ def math_pow(x: float, y: float) -> float | CountedFloat:
     exponents/bases; int operands are compile-time constants and add no I2F) — see
     CountedFloat.__pow__ / __rpow__.
     """
-    if isinstance(x, CountedFloat) or isinstance(y, CountedFloat):
+    if type(x) is CountedFloat or type(y) is CountedFloat:
         # computed first: math.pow raises ValueError on domain errors (e.g. negative base with
         # fractional exponent) and then nothing should be counted
         result = math_originals.pow(x, y)
-        if isinstance(x, CountedFloat) and isinstance(y, CountedFloat):
+        if type(x) is CountedFloat and type(y) is CountedFloat:
             try:
                 _TLS.flop_counts.POW += 1  # genuinely runtime base and exponent
             except AttributeError:  # first counted op on this thread
                 _create_thread_state().POW += 1
-        elif isinstance(x, CountedFloat):
+        elif type(x) is CountedFloat:
             if float(y) == 0.0:
                 return result  # pow(x, 0) is 1.0 for every x: the port's constant, plain and uncounted
             count_pow_with_constant_exponent(y)
@@ -157,11 +157,11 @@ def math_fma(x: float, y: float, z: float) -> float | CountedFloat:
     Once an fma survives, constant *values* are never inspected: the explicit call is the author
     asking for the fused instruction, and it stays fused.
     """
-    if isinstance(x, CountedFloat) or isinstance(y, CountedFloat) or isinstance(z, CountedFloat):
+    if type(x) is CountedFloat or type(y) is CountedFloat or type(z) is CountedFloat:
         # computed first: math.fma raises ValueError on invalid operand combinations
         # (e.g. fma(inf, 0.0, z)) and then nothing should be counted
         result = math_originals.fma(x, y, z)
-        if isinstance(x, CountedFloat) or isinstance(y, CountedFloat):
+        if type(x) is CountedFloat or type(y) is CountedFloat:
             try:
                 _TLS.flop_counts.FMA += 1
             except AttributeError:  # first counted op on this thread
@@ -191,7 +191,7 @@ def math_hypot(*coordinates: float) -> float | CountedFloat:
     A 2-argument call counts exactly one HYPOT, unchanged from when that was the only
     benchmarked form.
     """
-    if not any(isinstance(c, CountedFloat) for c in coordinates):
+    if not any(type(c) is CountedFloat for c in coordinates):
         return math_originals.hypot(*coordinates)
     result = math_originals.hypot(*coordinates)
     n = len(coordinates)
@@ -223,7 +223,7 @@ def math_dist(p: Iterable[float], q: Iterable[float]) -> float | CountedFloat:
     q_seq = list(q)
     # computed first: raises per stdlib contract (unequal lengths, non-numbers) before counting
     result = math_originals.dist(p_seq, q_seq)
-    if not any(isinstance(c, CountedFloat) for c in (*p_seq, *q_seq)):
+    if not any(type(c) is CountedFloat for c in (*p_seq, *q_seq)):
         return result
     n = len(p_seq)
     try:
@@ -251,17 +251,17 @@ def math_prod(iterable: Iterable[float], /, *, start: float = 1) -> float | Coun
     Inputs without any CountedFloat are delegated wholesale, preserving int-exactness.
     """
     values = list(iterable)
-    if not isinstance(start, CountedFloat) and not any(isinstance(v, CountedFloat) for v in values):
+    if type(start) is not CountedFloat and not any(type(v) is CountedFloat for v in values):
         return math_originals.prod(values, start=start)
     # unboxed first: the original's own multiplications would otherwise register counts of their own
-    plain_values = [float(v) if isinstance(v, CountedFloat) else v for v in values]
-    if isinstance(start, CountedFloat):
+    plain_values = [float(v) if type(v) is CountedFloat else v for v in values]
+    if type(start) is CountedFloat:
         plain_start = float(start)
     else:
         plain_start = start
     # computed first: raises per stdlib contract (non-numeric elements) before anything is counted
     result = math_originals.prod(plain_values, start=plain_start)
-    opens_with_multiply = isinstance(start, CountedFloat) or start != 1
+    opens_with_multiply = type(start) is CountedFloat or start != 1
     if opens_with_multiply:
         n_muls = len(values)
     else:
@@ -286,7 +286,7 @@ def math_fsum(seq: Iterable[float]) -> float | CountedFloat:
     """
     values = list(seq)
     result = math_originals.fsum(values)
-    if not any(isinstance(v, CountedFloat) for v in values):
+    if not any(type(v) is CountedFloat for v in values):
         return result
     try:
         _TLS.flop_counts.ADD += len(values) - 1
@@ -309,10 +309,10 @@ def math_sumprod(p: Iterable[float], q: Iterable[float], /) -> float | CountedFl
     """
     p_values = list(p)
     q_values = list(q)
-    if not any(isinstance(v, CountedFloat) for v in (*p_values, *q_values)):
+    if not any(type(v) is CountedFloat for v in (*p_values, *q_values)):
         return math_originals.sumprod(p_values, q_values)
-    p_plain = [float(v) if isinstance(v, CountedFloat) else v for v in p_values]
-    q_plain = [float(v) if isinstance(v, CountedFloat) else v for v in q_values]
+    p_plain = [float(v) if type(v) is CountedFloat else v for v in p_values]
+    q_plain = [float(v) if type(v) is CountedFloat else v for v in q_values]
     # computed first: raises per stdlib contract (unequal lengths, non-numbers) before counting
     result = math_originals.sumprod(p_plain, q_plain)
     n = len(p_values)
