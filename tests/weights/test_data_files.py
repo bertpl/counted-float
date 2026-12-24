@@ -7,12 +7,12 @@ accepts nothing else (legacy label keys raise; pre-2.0.0 files must be regenerat
 
 import json
 
-from counted_float._core.counting.builtin_data.dataset import (
+from counted_float._core.models import FlopsBenchmarkResults, FlopType
+from counted_float._core.weights.builtin_weights import (
     _data_sources_root,
     _load_json_files_as_dict,
     _precomputed_weights_file,
 )
-from counted_float._core.models import FlopsBenchmarkResults, FlopType
 
 _CANONICAL_NAMES = {ft.name for ft in FlopType}
 
@@ -39,7 +39,7 @@ def test_shipped_data_files_key_on_stable_names() -> None:
 def test_every_builtin_benchmark_result_still_parses() -> None:
     """Sanity: the migrated benchmark files load as FlopsBenchmarkResults with name-keyed latencies."""
     # --- arrange ----------------------
-    from counted_float._core.counting import BuiltInData
+    from counted_float._core.weights import BuiltInData
 
     # --- act / assert -----------------
     results = BuiltInData.benchmarks()

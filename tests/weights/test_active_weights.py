@@ -4,9 +4,9 @@ import textwrap
 
 import pytest
 
-from counted_float._core.counting.config import get_active_flop_weights, set_active_flop_weights
-from counted_float._core.counting.config.state import Config
 from counted_float._core.models import FlopType, FlopWeights
+from counted_float._core.weights import get_active_flop_weights, set_active_flop_weights
+from counted_float._core.weights.active_weights import Config
 
 
 @pytest.fixture(autouse=True)

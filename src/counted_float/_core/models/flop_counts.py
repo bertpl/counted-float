@@ -109,9 +109,9 @@ class FlopCounts:
         """
         if weights is None:
             # get_active_flop_weights is imported lazily here, an accepted upward dependency
-            # (models -> counting.config) confined to the None-weights fallback. Pass `weights`
+            # (models -> weights) confined to the None-weights fallback. Pass `weights`
             # explicitly, as show() does, to keep the call independent of global config.
-            from counted_float._core.counting.config import get_active_flop_weights
+            from counted_float._core.weights import get_active_flop_weights
 
             weights = get_active_flop_weights()
 

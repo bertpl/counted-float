@@ -1,8 +1,8 @@
 # The plain-text layout of the tree is byte-checked by the docs-drift test (via the show-data slice),
 # so it is not re-pinned here. These tests cover what the drift test does NOT: the integer-weight
 # format (every drift block renders float weights) and the ANSI styling (the drift test strips color).
-from counted_float._core.counting.builtin_data.tree_view import FlopWeightsTreeView
 from counted_float._core.models import FlopType, FlopWeights
+from counted_float._core.weights.weights_tree_view import FlopWeightsTreeView
 
 
 def test_tree_view_renders_integer_weights_without_decimals(capsys, monkeypatch):

@@ -1,16 +1,23 @@
+import math
 import re
 
 import pytest
 from pydantic import ValidationError
 
-from counted_float._core.counting.builtin_data.dataset import (
-    BuiltInData,
+from counted_float._core.models import FlopsBenchmarkResults, FlopType, FlopWeights
+from counted_float._core.weights import BuiltInData, get_builtin_flop_weights, get_default_consensus_flop_weights
+from counted_float._core.weights.builtin_weights import (
+    _aggregate_flop_weights_from_sources,
     _construct_flop_weights_from_json_str,
     _flat_to_nested_dict,
     _load_json_files_as_dict,
+    _precomputed_flop_weights,
 )
-from counted_float._core.counting.builtin_data.tree_view import FlopWeightsTreeView
-from counted_float._core.models import FlopsBenchmarkResults, FlopType, FlopWeights
+from counted_float._core.weights.weights_tree_view import FlopWeightsTreeView
+
+# far below any real drift (a data change moves weights by ~1e-2), far above float noise across
+# platforms (~1e-13 on weights of order 1-100), so this separates "stale" from "different runner"
+DRIFT_TOLERANCE = 1e-10
 
 
 # ==================================================================================================
@@ -92,6 +99,125 @@ def test_built_in_data_show(capsys):
     BuiltInData.show()
     assert re.search(r"\bALL\b", capsys.readouterr().out)
     BuiltInData.show(key_filter="amd")
+
+
+# ==================================================================================================
+#  Public accessors
+# ==================================================================================================
+@pytest.mark.parametrize("rounding_mode", [None, "nearest_int", "10%"])
+def test_default_flop_weights(rounding_mode: str | None):
+    # --- act --------------------------
+    flop_weights = get_default_consensus_flop_weights(rounding_mode=rounding_mode)
+
+    # --- assert -----------------------
+    assert isinstance(flop_weights, FlopWeights)
+    assert all(isinstance(v, int | float) for v in flop_weights.weights.values())
+    # the re-collected dataset ships a real weight for every measured flop type
+    assert not any(math.isnan(w) for w in flop_weights.weights.values())
+
+
+@pytest.mark.parametrize("rounding_mode", ["nearest_int", "10%"])
+def test_default_flop_weights_rounding(rounding_mode: str):
+    # --- act --------------------------
+    unrounded = get_default_consensus_flop_weights(rounding_mode=None)
+    rounded = get_default_consensus_flop_weights(rounding_mode=rounding_mode)
+
+    # --- assert -----------------------
+    assert rounded.weights == unrounded.round(rounding_mode).weights
+
+
+@pytest.mark.parametrize("getter", [get_builtin_flop_weights, get_default_consensus_flop_weights])
+def test_default_rounding_mode_is_ten_percent(getter):
+    # the documented public default is "10%"; every other test passes rounding_mode explicitly, so
+    # a changed default would slip through. Pin it: the no-arg result must match the explicit "10%"
+    # result (which also rules out a nearest_int default) and differ from the unrounded (None) one.
+    # --- act --------------------------
+    default = getter()
+    explicit_ten_percent = getter(rounding_mode="10%")
+    unrounded = getter(rounding_mode=None)
+
+    # --- assert -----------------------
+    assert default.weights == explicit_ten_percent.weights  # default rounds the "10%" way...
+    assert default.weights != unrounded.weights  # ...and is not the unrounded default
+
+
+@pytest.mark.parametrize("getter", [get_builtin_flop_weights, get_default_consensus_flop_weights])
+def test_an_unknown_rounding_mode_raises(getter):
+    # --- act / assert -----------------
+    with pytest.raises(
+        ValueError, match=r"unknown rounding mode 'nearest': it must be one of 'nearest_int', '10%', None$"
+    ):
+        getter(rounding_mode="nearest")
+
+
+@pytest.mark.parametrize("getter", [get_builtin_flop_weights, get_default_consensus_flop_weights])
+def test_builtin_flop_weight_getters_return_defensive_copies(getter):
+    # --- act --------------------------
+    flop_weights = getter()
+    flop_weights.weights[FlopType.ADD] = -12345.0  # mutate the returned object
+
+    # --- assert -----------------------
+    assert getter().weights[FlopType.ADD] != -12345.0
+
+
+# ==================================================================================================
+#  Precomputed weights
+# ==================================================================================================
+@pytest.mark.parametrize("key_filter", ["", "arm", "x86"])
+def test_precomputed_aggregate_matches_the_derived_one(key_filter: str):
+    """Fails when the source data changed and `make precompute-weights` was not re-run."""
+    # --- arrange ----------------------
+    precomputed = _precomputed_flop_weights()[key_filter]
+
+    # --- act --------------------------
+    derived = _aggregate_flop_weights_from_sources(key_filter)  # straight from the source tree
+
+    # --- assert -----------------------
+    for flop_type in FlopType:
+        stored, fresh = precomputed.weights[flop_type], derived.weights[flop_type]
+        if math.isnan(fresh):
+            assert math.isnan(stored), f"{key_filter or '<all>'}: {flop_type.name} is missing when derived"
+        else:
+            assert stored == pytest.approx(fresh, abs=DRIFT_TOLERANCE, rel=DRIFT_TOLERANCE), (
+                f"{key_filter or '<all>'}: {flop_type.name} drifted -- re-run `make precompute-weights`"
+            )
+
+
+def test_precomputed_aggregates_are_stored_unrounded():
+    """Storing them rounded would pin the cache to one rounding mode; every other mode wants these raw."""
+    # --- arrange / act ----------------
+    precomputed = _precomputed_flop_weights()[""]
+
+    # --- assert -----------------------
+    rounded = precomputed.round(mode="10%")
+    assert precomputed.weights != rounded.weights, "stored aggregate looks pre-rounded"
+
+
+@pytest.mark.parametrize("rounding_mode", [None, "nearest_int", "10%"])
+def test_every_rounding_mode_is_served_from_the_stored_aggregate(rounding_mode):
+    # --- act --------------------------
+    weights = get_builtin_flop_weights("", rounding_mode)
+
+    # --- assert -----------------------
+    expected = _aggregate_flop_weights_from_sources("")
+    if rounding_mode is not None:
+        expected = expected.round(mode=rounding_mode)
+    for flop_type in FlopType:
+        served, want = weights.weights[flop_type], expected.weights[flop_type]
+        if math.isnan(want):
+            assert math.isnan(served), f"{flop_type.name}: served a value where the aggregate is missing"
+        else:
+            assert served == pytest.approx(want, abs=DRIFT_TOLERANCE, rel=DRIFT_TOLERANCE)
+
+
+def test_an_unprecomputed_filter_still_derives():
+    """Filters nobody precomputed must fall through to the source tree, not fail."""
+    # --- act --------------------------
+    weights = get_builtin_flop_weights("intel", rounding_mode=None)
+
+    # --- assert -----------------------
+    assert "intel" not in _precomputed_flop_weights()
+    assert weights.weights[FlopType.ADD] == pytest.approx(1.0, abs=DRIFT_TOLERANCE)
 
 
 # ==================================================================================================

@@ -4,9 +4,8 @@ import math
 import pytest
 from pydantic import ValidationError
 
-from counted_float._core.counting import BuiltInData
-from counted_float._core.counting.config import get_builtin_flop_weights
 from counted_float._core.models import FlopType, FlopWeights
+from counted_float._core.weights import BuiltInData, get_builtin_flop_weights
 
 
 @pytest.fixture

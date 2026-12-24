@@ -20,6 +20,7 @@ PACKAGES_FROM_LOW_TO_HIGH = [
     "utils",
     "compatibility",
     "models",
+    "weights",
     "counting",
     "micro_benchmarking",
     "benchmarking",
@@ -27,9 +28,9 @@ PACKAGES_FROM_LOW_TO_HIGH = [
 ]
 
 # These imports point upward. Each sits inside a function, so that loading the models doesn't load
-# `counting` or `benchmarking`.
+# `weights` or `benchmarking`.
 ACCEPTED_UPWARD_IMPORTS = {
-    ("models/flop_counts.py", "counting"),
+    ("models/flop_counts.py", "weights"),
     ("models/flops_benchmark_meta_data.py", "benchmarking"),
 }
 
