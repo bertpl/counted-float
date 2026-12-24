@@ -286,6 +286,7 @@ exclude_also = [
 ignore-words-list = "sme,intoto"
 
 [tool.pytest.ini_options]
+testpaths = ["tests"]
 addopts = "-n auto --dist worksteal"
 
 [tool.mutmut]

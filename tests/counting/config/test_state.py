@@ -9,6 +9,14 @@ from counted_float._core.counting.config.state import Config
 from counted_float._core.models import FlopType, FlopWeights
 
 
+@pytest.fixture(autouse=True)
+def restore_active_flop_weights():
+    """Restore the active weights after each test, because they are shared by the whole process."""
+    previous = get_active_flop_weights()
+    yield
+    set_active_flop_weights(previous)
+
+
 @pytest.mark.parametrize(
     ("getter", "setter"),
     [

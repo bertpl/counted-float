@@ -6,8 +6,8 @@ from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 
 from counted_float import CountedFloat, FlopCountingContext
-from counted_float._core.counting import math_patching
 from tests.counting.golden.corpus import ROWS
+from tests.counting.patched_math_names import PATCHED_FUNCTION_NAMES
 
 from .runner import gate_reason
 
@@ -49,7 +49,7 @@ def record_corpus_coverage() -> CorpusCoverage:
 
 def patched_math_names() -> set[str]:
     """Return the `math` names that carry a counting replacement on this interpreter."""
-    return set(math_patching._PATCHES)
+    return set(PATCHED_FUNCTION_NAMES)
 
 
 def reachable_dunders() -> set[str]:

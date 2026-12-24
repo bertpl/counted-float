@@ -8,7 +8,8 @@ from counted_float import FlopCountingContext
 from counted_float._core.counting import math_patching
 from counted_float._core.counting.counted_float import CountedFloat
 
-from .conftest import PATCHED_FUNCTION_NAMES, STDLIB_MATH_FUNCTIONS
+from .conftest import STDLIB_MATH_FUNCTIONS
+from .patched_math_names import PATCHED_FUNCTION_NAMES
 
 
 # =================================================================================================
