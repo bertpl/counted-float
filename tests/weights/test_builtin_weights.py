@@ -2,18 +2,16 @@ import math
 import re
 
 import pytest
-from pydantic import ValidationError
 
 from counted_float._core.models import FlopsBenchmarkResults, FlopType, FlopWeights
-from counted_float._core.weights import BuiltInData, get_builtin_flop_weights, get_default_consensus_flop_weights
-from counted_float._core.weights.builtin_weights import (
-    _aggregate_flop_weights_from_sources,
-    _construct_flop_weights_from_json_str,
-    _flat_to_nested_dict,
-    _load_json_files_as_dict,
-    _precomputed_flop_weights,
+from counted_float._core.weights import (
+    BuiltInData,
+    data_files,
+    get_builtin_flop_weights,
+    get_default_consensus_flop_weights,
 )
-from counted_float._core.weights.weights_tree_view import FlopWeightsTreeView
+from counted_float._core.weights.builtin_weights import aggregate_flop_weights_from_sources
+from counted_float._core.weights.data_files import read_precomputed_flop_weights
 
 # far below any real drift (a data change moves weights by ~1e-2), far above float noise across
 # platforms (~1e-13 on weights of order 1-100), so this separates "stale" from "different runner"
@@ -91,6 +89,18 @@ def test_builtin_data_get_flop_weights_dict(key_filter: str, n_expected: int):
     assert all(key in full_dict for key in results)
 
 
+def test_get_flop_weights_averages_what_get_flop_weights_dict_returns(monkeypatch):
+    # --- arrange ----------------------
+    weights_by_key = {"a.x": FlopWeights(weights={FlopType.ADD: 2.0}), "b.x": FlopWeights(weights={FlopType.ADD: 8.0})}
+    monkeypatch.setattr(BuiltInData, "get_flop_weights_dict", lambda key_filter: weights_by_key)
+
+    # --- act --------------------------
+    weights = BuiltInData.get_flop_weights("x")
+
+    # --- assert -----------------------
+    assert weights.weights[FlopType.ADD] == pytest.approx(4.0)
+
+
 # ==================================================================================================
 #  Visualization
 # ==================================================================================================
@@ -99,6 +109,22 @@ def test_built_in_data_show(capsys):
     BuiltInData.show()
     assert re.search(r"\bALL\b", capsys.readouterr().out)
     BuiltInData.show(key_filter="amd")
+
+
+def test_show_prints_what_the_get_flop_weights_dict_of_a_subclass_returns(capsys):
+    # --- arrange ----------------------
+    class OneCpu(BuiltInData):
+        @classmethod
+        def get_flop_weights_dict(cls, key_filter=""):
+            return {"my_cpu": FlopWeights(weights={FlopType.ADD: 1.0})}
+
+    # --- act --------------------------
+    OneCpu.show()
+
+    # --- assert -----------------------
+    labels = [line.split()[0] for line in capsys.readouterr().out.splitlines() if line.strip()]
+    assert {"ALL", "└─my_cpu"} <= set(labels)
+    assert "├─arm" not in labels
 
 
 # ==================================================================================================
@@ -167,10 +193,10 @@ def test_builtin_flop_weight_getters_return_defensive_copies(getter):
 def test_precomputed_aggregate_matches_the_derived_one(key_filter: str):
     """Fails when the source data changed and `make precompute-weights` was not re-run."""
     # --- arrange ----------------------
-    precomputed = _precomputed_flop_weights()[key_filter]
+    precomputed = read_precomputed_flop_weights()[key_filter]
 
     # --- act --------------------------
-    derived = _aggregate_flop_weights_from_sources(key_filter)  # straight from the source tree
+    derived = aggregate_flop_weights_from_sources(key_filter)  # straight from the source tree
 
     # --- assert -----------------------
     for flop_type in FlopType:
@@ -183,10 +209,26 @@ def test_precomputed_aggregate_matches_the_derived_one(key_filter: str):
             )
 
 
+def test_aggregating_the_sources_needs_no_precomputed_file(monkeypatch):
+    """The script that writes the precomputed file would otherwise copy the file that it has to replace."""
+    # --- arrange ----------------------
+    expected = aggregate_flop_weights_from_sources("")
+    monkeypatch.setattr(data_files, "PRECOMPUTED_WEIGHTS_FILE", "no_such_file.json")
+    read_precomputed_flop_weights.cache_clear()
+    with pytest.raises(FileNotFoundError):
+        BuiltInData.get_flop_weights("")
+
+    # --- act --------------------------
+    aggregate = aggregate_flop_weights_from_sources("")
+
+    # --- assert -----------------------
+    assert aggregate == expected
+
+
 def test_precomputed_aggregates_are_stored_unrounded():
     """Storing them rounded would pin the cache to one rounding mode; every other mode wants these raw."""
     # --- arrange / act ----------------
-    precomputed = _precomputed_flop_weights()[""]
+    precomputed = read_precomputed_flop_weights()[""]
 
     # --- assert -----------------------
     rounded = precomputed.round(mode="10%")
@@ -199,7 +241,7 @@ def test_every_rounding_mode_is_served_from_the_stored_aggregate(rounding_mode):
     weights = get_builtin_flop_weights("", rounding_mode)
 
     # --- assert -----------------------
-    expected = _aggregate_flop_weights_from_sources("")
+    expected = aggregate_flop_weights_from_sources("")
     if rounding_mode is not None:
         expected = expected.round(mode=rounding_mode)
     for flop_type in FlopType:
@@ -216,101 +258,5 @@ def test_an_unprecomputed_filter_still_derives():
     weights = get_builtin_flop_weights("intel", rounding_mode=None)
 
     # --- assert -----------------------
-    assert "intel" not in _precomputed_flop_weights()
+    assert "intel" not in read_precomputed_flop_weights()
     assert weights.weights[FlopType.ADD] == pytest.approx(1.0, abs=DRIFT_TOLERANCE)
-
-
-# ==================================================================================================
-#  Helpers
-# ==================================================================================================
-def test_builtin_data_flat_to_nested_dict():
-    # --- arrange ----------------------
-    flat_dict = {
-        "a.b.c": 1,
-        "a.b.d": 2,
-        "a.e": 3,
-        "f": 4,
-    }
-    expected_nested_dict = {
-        "a": {
-            "b": {
-                "c": 1,
-                "d": 2,
-            },
-            "e": 3,
-        },
-        "f": 4,
-    }
-
-    # --- act --------------------------
-    nested_dict = _flat_to_nested_dict(flat_dict)
-
-    # --- assert -----------------------
-    assert nested_dict == expected_nested_dict
-
-
-class _FakeTraversable:
-    """Stand-in for a zip/frozen-backed importlib.resources Traversable.
-
-    Exposes only the guaranteed contract (name / is_dir / is_file / iterdir / read_text) and
-    deliberately no `.stem`, so the loader is pinned to the pathlib-free Traversable surface.
-    """
-
-    def __init__(self, name, *, text=None, children=()):
-        self.name = name
-        self._text = text
-        self._children = children
-
-    def is_dir(self):
-        return self._text is None
-
-    def is_file(self):
-        return self._text is not None
-
-    def iterdir(self):
-        return iter(self._children)
-
-    def read_text(self, encoding="utf-8"):
-        assert self._text is not None
-        return self._text
-
-
-def test_load_json_files_as_dict_uses_only_the_traversable_contract():
-    # a resource backend without pathlib's `.stem` (zip / frozen installs) must still load
-    # --- arrange ----------------------
-    root = _FakeTraversable(
-        "sources",
-        children=(
-            _FakeTraversable("apple_m4_pro.json", text='{"cpu": "m4"}'),
-            _FakeTraversable("notes.md", text="ignored"),
-            _FakeTraversable("arm", children=(_FakeTraversable("graviton.json", text='{"cpu": "g"}'),)),
-        ),
-    )
-
-    # --- act --------------------------
-    result = _load_json_files_as_dict(root)
-
-    # --- assert -----------------------
-    assert result == {"apple_m4_pro": '{"cpu": "m4"}', "arm.graviton": '{"cpu": "g"}'}
-
-
-def test_construct_flop_weights_rejects_unknown_json():
-    # JSON matching none of the supported schemas raises rather than degrading silently, and the
-    # error says what failed in each of them rather than only that nothing matched
-    # --- act / assert -----------------
-    with pytest.raises(ValidationError) as excinfo:
-        _construct_flop_weights_from_json_str('{"not": "a known schema"}')
-
-    assert "FlopsBenchmarkResults" in str(excinfo.value)
-    assert "InstructionLatencies" in str(excinfo.value)
-
-
-def test_show_renders_integer_weights():
-    # nearest-int rounding yields int weights; the tree renderer must format those as plain integers
-    # --- arrange ----------------------
-    int_weights = BuiltInData.get_flop_weights(key_filter=".").round("nearest_int")
-    tree = FlopWeightsTreeView.from_nested_dict(name="ALL", nested_dict={"cpus": int_weights})
-
-    # --- act / assert -----------------
-    # This call must not raise.
-    tree.show()

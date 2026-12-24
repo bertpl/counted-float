@@ -1,160 +1,130 @@
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from counted_float._core.models import FlopType, FlopWeights
-
 if TYPE_CHECKING:
-    from .builtin_weights import NestedFlopWeights
+    from collections.abc import Iterator
+
+    from rich.console import Console
+
+    from counted_float._core.models import FlopType
+
+    from .weights_tree import FlopWeightsTree
 
 
+# ==================================================================================================
+#  Tree view
+# ==================================================================================================
 class FlopWeightsTreeView:
+    """A text table of a flop weights tree, with a row per node and a column per flop type."""
+
+    # The rich style of a branch row, by depth; deeper branches take the last one. The 2 bright
+    # backgrounds set a dark foreground, because the light default of dark themes is barely legible on
+    # them.
+    _BRANCH_STYLES = (
+        "bold on #888888",
+        "bold on #7777dd",
+        "bold #333333 on #77dd77",
+        "bold #333333 on #ee7777",
+        "bold italic",
+    )
+
     # --------------------------------------------------------------------------
     #  Constructor
     # --------------------------------------------------------------------------
-    def __init__(self, name: str, children: FlopWeights | list[FlopWeightsTreeView]) -> None:
-        # --- init -------------------------------
-        self.lst_indent: list[int] = []
-        self.lst_is_leaf: list[bool] = []
-        self.lst_tree_str: list[str] = []
-        self.lst_flop_weights: list[FlopWeights] = []
-
-        # --- populate ---------------------------
-        if isinstance(children, FlopWeights):
-            # this is a LEAF
-            self.lst_indent = [0]
-            self.lst_is_leaf = [True]
-            self.lst_tree_str = [name]
-            self.lst_flop_weights = [children]
-        else:
-            # this is a BRANCH
-
-            # 1] root node
-            self.lst_indent = [0]
-            self.lst_is_leaf = [False]
-            self.lst_tree_str = [name]
-            self.lst_flop_weights = [
-                FlopWeights.as_geo_mean(
-                    [
-                        child.lst_flop_weights[0]  # = avg of each sub-branch
-                        for child in children
-                    ]
-                )
-            ]
-
-            # 2] child nodes
-            for i_child, child in enumerate(children):
-                for i_line, (indent, is_leaf, tree_str, flop_weights) in enumerate(
-                    zip(
-                        child.lst_indent,
-                        child.lst_is_leaf,
-                        child.lst_tree_str,
-                        child.lst_flop_weights,
-                        strict=True,
-                    )
-                ):
-                    self.lst_indent.append(1 + indent)
-                    self.lst_is_leaf.append(is_leaf)
-                    #
-                    if i_child < len(children) - 1:
-                        if i_line == 0:
-                            self.lst_tree_str.append(f" ├─{tree_str}")
-                        else:
-                            self.lst_tree_str.append(f" │ {tree_str}")
-                    else:
-                        if i_line == 0:
-                            self.lst_tree_str.append(f" └─{tree_str}")
-                        else:
-                            self.lst_tree_str.append(f"   {tree_str}")
-                    self.lst_flop_weights.append(flop_weights)
+    def __init__(self, tree: FlopWeightsTree) -> None:
+        """Lay out the rows and the columns; the cheapest flop types of the root come first."""
+        self._rows = list(self._iter_rows(tree))
+        self._label_width = 5 + max(len(row.connector + row.node.name) for row in self._rows)
+        self._flop_types = tree.weights.get_sorted_flop_types()
 
     # --------------------------------------------------------------------------
-    #  Visualization
+    #  Main API
     # --------------------------------------------------------------------------
     def show(self) -> None:
-        # rich is imported here rather than at module level: this module is reachable from the
-        # counting path, while rendering a tree only ever happens on an explicit show()
+        """Print the table, split into as many blocks of columns as the console width requires."""
+        # rich is imported here, because `import counted_float` loads this module and must stay fast
         from rich.console import Console
 
-        # --- prep -------------------------------
         console = Console()
-        console_width = console.width
-        tree_width = 5 + max([len(line) for line in self.lst_tree_str])
-        sorted_flop_types = self.lst_flop_weights[0].get_sorted_flop_types()
-        # right-aligned cells carry their own inter-column gap in the padding, so a column must be
-        # at least one character wider than its header not to glue onto its left neighbor
-        col_widths = {flop_type: max(10, len(flop_type.name) + 1) for flop_type in sorted_flop_types}
-
-        # greedy packing: a block takes columns while their cumulative width fits the console
-        # (every block gets at least one column, so a too-narrow console still renders)
-        flop_types_per_block: list[list[FlopType]] = []
-        block_width = 0
-        for flop_type in sorted_flop_types:
-            if not flop_types_per_block or block_width + col_widths[flop_type] > console_width - tree_width:
-                flop_types_per_block.append([])
-                block_width = 0
-            flop_types_per_block[-1].append(flop_type)
-            block_width += col_widths[flop_type]
-
-        # --- show data --------------------------
-        for flop_types in flop_types_per_block:
-            # --- legend -------------------------
-            legend = " " * tree_width
-            for flop_type in flop_types:
-                legend += flop_type.name.rjust(col_widths[flop_type])
-            console.print(legend, style="bold")
-
-            # --- actual tree view ---------------
-            for indent, is_leaf, tree_str, flop_weights in zip(
-                self.lst_indent,
-                self.lst_is_leaf,
-                self.lst_tree_str,
-                self.lst_flop_weights,
-                strict=True,
-            ):
-                line = tree_str.ljust(tree_width)
-                for flop_type in flop_types:
-                    w = flop_weights.weights[flop_type]
-                    if math.isnan(w):
-                        line += "/ ".rjust(col_widths[flop_type])
-                    elif isinstance(w, int):
-                        line += str(w).rjust(col_widths[flop_type])
-                    else:
-                        line += f"{w:.2f}".rjust(col_widths[flop_type])
-
-                if is_leaf:
-                    # no special styling
-                    console.print(line, highlight=False)
-                else:
-                    # highlight as bold and with a colored background. The two bright bars pin a
-                    # dark gray foreground instead of leaving it to the terminal default, which on
-                    # dark themes is a light gray they leave barely legible (on the green one it
-                    # all but disappears). The darker bars keep the default, which reads fine on
-                    # them either way.
-                    style_tag = [
-                        "[bold on #888888]",  # indent 0
-                        "[bold on #7777dd]",  # indent 1
-                        "[bold #333333 on #77dd77]",  # indent 2
-                        "[bold #333333 on #ee7777]",  # indent 3
-                        "[bold italic]",  # indent 4+
-                    ][min(indent, 4)]
-                    line = line[: 3 * indent] + style_tag + line[3 * indent :] + "[/]"
-                    console.print(line, highlight=False)
-
+        for flop_types in self._split_into_blocks(console.width):
+            self._show_block(console, flop_types)
             print()
 
     # --------------------------------------------------------------------------
-    #  Factory methods
+    #  Helpers
     # --------------------------------------------------------------------------
     @classmethod
-    def from_nested_dict(cls, name: str, nested_dict: NestedFlopWeights) -> FlopWeightsTreeView:
-        members = []
-        for key in sorted(nested_dict.keys()):
-            value = nested_dict[key]
-            if isinstance(value, FlopWeights):
-                members.append(FlopWeightsTreeView(name=key, children=value))
-            else:
-                members.append(FlopWeightsTreeView.from_nested_dict(name=key, nested_dict=value))
+    def _iter_rows(
+        cls, node: FlopWeightsTree, depth: int = 0, connector: str = "", child_indent: str = ""
+    ) -> Iterator[_TreeRow]:
+        """Iterate over the rows of a node and all nodes below it, from top to bottom.
 
-        return FlopWeightsTreeView(name=name, children=members)
+        Args:
+            node: Node to start from.
+            depth: Number of levels between `node` and the root.
+            connector: Line-drawing characters in front of the node's own name.
+            child_indent: Characters that the rows of all nodes below it start with.
+        """
+        yield _TreeRow(depth, connector, node)
+        for child in node.children:
+            if child is node.children[-1]:
+                yield from cls._iter_rows(child, depth + 1, f"{child_indent} └─", f"{child_indent}   ")
+            else:
+                yield from cls._iter_rows(child, depth + 1, f"{child_indent} ├─", f"{child_indent} │ ")
+
+    def _split_into_blocks(self, console_width: int) -> list[list[FlopType]]:
+        """Distribute the flop types over blocks that each fit the console, with at least 1 per block."""
+        blocks: list[list[FlopType]] = []
+        block_width = 0
+        for flop_type in self._flop_types:
+            column_width = self._column_width(flop_type)
+            if not blocks or self._label_width + block_width + column_width > console_width:
+                blocks.append([])
+                block_width = 0
+            blocks[-1].append(flop_type)
+            block_width += column_width
+        return blocks
+
+    def _show_block(self, console: Console, flop_types: list[FlopType]) -> None:
+        """Print a header and all rows, for the given flop types only."""
+        header = "".join(flop_type.name.rjust(self._column_width(flop_type)) for flop_type in flop_types)
+        console.print(" " * self._label_width + header, style="bold")
+
+        for row in self._rows:
+            text = row.node.name.ljust(self._label_width - len(row.connector))
+            for flop_type in flop_types:
+                text += self._format_weight(row.node.weights.weights[flop_type]).rjust(self._column_width(flop_type))
+            if not row.node.is_leaf:
+                style = self._BRANCH_STYLES[min(row.depth, len(self._BRANCH_STYLES) - 1)]
+                text = f"[{style}]{text}[/]"
+            console.print(row.connector + text, highlight=False)
+
+    @staticmethod
+    def _column_width(flop_type: FlopType) -> int:
+        """Return a width that leaves at least 1 space in front of the right-aligned column name."""
+        return max(10, len(flop_type.name) + 1)
+
+    @staticmethod
+    def _format_weight(weight: float) -> str:
+        """Format a weight for display; a missing one becomes a slash."""
+        if math.isnan(weight):
+            return "/ "
+        elif isinstance(weight, int):
+            return str(weight)
+        else:
+            return f"{weight:.2f}"
+
+
+# ==================================================================================================
+#  Rows
+# ==================================================================================================
+@dataclass(frozen=True)
+class _TreeRow:
+    """A tree node, with its depth and the line-drawing characters that connect it to its parent's row."""
+
+    depth: int
+    connector: str
+    node: FlopWeightsTree
