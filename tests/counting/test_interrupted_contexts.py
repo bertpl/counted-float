@@ -21,6 +21,7 @@ import signal
 import sys
 import textwrap
 import threading
+import time
 import traceback
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -124,28 +125,43 @@ def _interrupt_at_step(step: int, run: Callable[[], None]) -> CallStack | None:
     return call_stack
 
 
+@pytest.fixture
+def restore_signal_handler() -> Iterator[None]:
+    """Restore the handler of timer signals after a test, once no signal can arrive anymore.
+
+    The default handler ends the process, and a signal can still arrive just after its timer was stopped.
+    """
+    previous_handler = signal.getsignal(signal.SIGALRM)
+    yield
+    time.sleep(0.05)
+    signal.signal(signal.SIGALRM, previous_handler)
+
+
 def _interrupt_by_timer(delay_sec: float, run: FunctionType) -> CallStack:
-    """Run a function again and again, until a timer signal interrupts it after the given delay."""
+    """Run a function again and again, until a timer signal interrupts it after the given delay.
+
+    A test that calls this function needs the fixture `restore_signal_handler`.
+    """
     call_stack: CallStack = []
 
     def on_signal(_signum: int, frame: FrameType) -> None:
-        if not (frame.f_code is run.__code__ or frame.f_code.co_filename.startswith(PACKAGE_DIR)):
-            # Try again a moment later. The signal arrived in code that must not be interrupted: that of
-            # another tool, such as coverage, or this handler, which may have interrupted such a tool.
-            signal.setitimer(signal.ITIMER_REAL, 1e-5)
-            return
-        call_stack.extend((active.f_code, line) for active, line in traceback.walk_stack(frame))
-        raise Interrupt
+        # Other signals change nothing: those after the interrupt, and those that arrive in code of another tool,
+        # such as coverage, which must not be interrupted.
+        is_code_under_test = frame.f_code is run.__code__ or frame.f_code.co_filename.startswith(PACKAGE_DIR)
+        if is_code_under_test and not call_stack:
+            call_stack.extend((active.f_code, line) for active, line in traceback.walk_stack(frame))
+            raise Interrupt
 
-    previous_handler = signal.signal(signal.SIGALRM, on_signal)
+    signal.signal(signal.SIGALRM, on_signal)
     try:
-        signal.setitimer(signal.ITIMER_REAL, delay_sec)
+        # the signal repeats, because the first one can arrive in code that must not be interrupted
+        signal.setitimer(signal.ITIMER_REAL, delay_sec, 1e-4)
         while True:
             run()
     except Interrupt:
         pass
     finally:
-        signal.signal(signal.SIGALRM, previous_handler)
+        signal.setitimer(signal.ITIMER_REAL, 0)
     return call_stack
 
 
@@ -173,22 +189,17 @@ def _separate_state(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[MathPatchS
             THREAD_COUNTER.resume()
 
 
-def _is_lock_available(patch_set: MathPatchSet, timeout_sec: float = 0.0) -> bool:
-    """Return whether another thread can get the lock of a patch set.
+def _is_lock_held(patch_set: MathPatchSet) -> bool:
+    """Return whether this thread still holds the lock of a patch set, and release the lock if it does.
 
-    This thread can't check that itself, because an RLock lets its holder acquire it again.
+    Acquiring the lock would show nothing, because an RLock lets its holder acquire it again.
     """
-    results = []
-
-    def try_lock() -> None:
-        results.append(patch_set._lock.acquire(timeout=timeout_sec))
-        if results[0]:
-            patch_set._lock.release()
-
-    thread = threading.Thread(target=try_lock)
-    thread.start()
-    thread.join()
-    return results[0]
+    try:
+        patch_set._lock.release()
+    except RuntimeError:  # an RLock raises this error when the thread doesn't hold it
+        return False
+    else:
+        return True
 
 
 def _count_in_new_context() -> FlopCounts:
@@ -263,7 +274,7 @@ def test_context_interrupted_at_any_step(
             if call_stack is None:
                 break
             if not _is_releasing_the_lock(call_stack):
-                assert all(_is_lock_available(patch_set) for patch_set in patch_sets), where
+                assert not any(_is_lock_held(patch_set) for patch_set in patch_sets), where
             if not _is_unprotected(call_stack, FlopCountingContext):
                 assert not ctx.is_active(), where
                 assert functions_after == functions_inside_outer, where
@@ -289,7 +300,7 @@ def fast_thread_switches() -> Iterator[None]:
 
 
 @pytest.mark.skipif(not hasattr(signal, "setitimer"), reason="needs timer signals, which Windows lacks")
-@pytest.mark.usefixtures("fast_thread_switches")
+@pytest.mark.usefixtures("restore_signal_handler", "fast_thread_switches")
 @pytest.mark.parametrize("has_busy_thread", [False, True])
 def test_context_interrupted_by_a_timer(monkeypatch: pytest.MonkeyPatch, has_busy_thread: bool):
     """After an interrupt, new contexts count right, no lock is held, and closing all blocks restores `math`."""
@@ -322,18 +333,19 @@ def test_context_interrupted_by_a_timer(monkeypatch: pytest.MonkeyPatch, has_bus
                 ctx = FlopCountingContext(Verbosity.WARNING)
                 call_stack = _interrupt_by_timer(rng.uniform(1e-6, 2e-4), open_and_close)
 
-                assert all(_is_lock_available(patch_set, timeout_sec=10) for patch_set in patch_sets), call_stack
                 assert _count_in_new_context() == EXPECTED_IN_NEW_CONTEXT, call_stack
                 if _is_unprotected(call_stack, FlopCountingContext):
                     ctx.__exit__(None, None, None)
                 assert not ctx.is_active(), call_stack
                 assert THREAD_COUNTER.verbosity() is Verbosity.OFF, call_stack
                 if not has_busy_thread:
+                    assert not any(_is_lock_held(patch_set) for patch_set in patch_sets), call_stack
                     assert vars(math) == functions_before, call_stack
         finally:
             must_stop.set()
         if has_busy_thread:
-            thread.join()
+            thread.join(timeout=10)
+            assert not thread.is_alive(), "The busy thread still waits for a lock."
         assert wrong_counts_of_thread == []
         assert vars(math) == functions_before
 
@@ -382,6 +394,7 @@ def test_pause_interrupted_at_any_step(monkeypatch: pytest.MonkeyPatch, verbosit
 
 
 @pytest.mark.skipif(not hasattr(signal, "setitimer"), reason="needs timer signals, which Windows lacks")
+@pytest.mark.usefixtures("restore_signal_handler")
 def test_pause_interrupted_by_a_timer():
     """After a real interrupt, the thread counts again, once a pause that the interrupt left open is closed."""
     # --- arrange ----------------------
