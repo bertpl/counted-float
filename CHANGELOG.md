@@ -9,13 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Add a description to the `--help` output of each CLI command
+
 ### Changed
+
+- **Breaking:** Raise `ValueError` for an unknown rounding mode
+- **Breaking:** Raise `RuntimeError` when `FlopCountingContext.__exit__` is called without a matching `__enter__`
 
 ### Deprecated
 
 ### Removed
 
 ### Fixed
+
+- Fix the error message of `BuiltInData.show()` and `show-data` for a key filter that matches nothing
+- Fix the documentation link that `show-data` prints
 
 ### Security
 

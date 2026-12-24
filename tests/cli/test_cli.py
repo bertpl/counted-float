@@ -20,7 +20,7 @@ def test_show_data_prints_model_relative_footer():
     result = CliRunner().invoke(show_data)
     assert result.exit_code == 0
     assert "model-relative" in result.output
-    assert "counted-float.readthedocs.io/en/latest/cost_model/" in result.output
+    assert "counted-float.readthedocs.io/en/latest/cost_model_rules/" in result.output
 
 
 @pytest.mark.parametrize("flag", ["--key-filter", "--key_filter"])
@@ -90,6 +90,16 @@ def test_a_subcommand_dispatches_through_the_group():
     """Invoking via the group covers the dispatch path a real `counted_float <cmd>` call takes."""
     result = CliRunner().invoke(cli.cli, ["show-data"])
     assert result.exit_code == 0
+
+
+@pytest.mark.parametrize("command", [cli.cli, *cli.cli.commands.values()], ids=lambda command: command.name)
+def test_the_help_of_every_command_starts_with_a_description(command: click.Command):
+    # --- act --------------------------
+    result = CliRunner().invoke(command, ["--help"])
+
+    # --- assert -----------------------
+    first_line_of_description = result.output.split("\n\n")[1]
+    assert first_line_of_description.split() == command.help.split("\n\n")[0].split()
 
 
 def test_the_old_command_name_is_hidden_from_help():

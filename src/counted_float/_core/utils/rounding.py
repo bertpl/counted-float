@@ -1,5 +1,7 @@
 import math
-from typing import Literal
+from typing import Literal, get_args
+
+RoundingMode = Literal["nearest_int", "10%"]
 
 # Values below are used in the "10%" rounding mode and are chosen such...
 #  - they span the range [1.0, 10.0] end-to-end
@@ -36,13 +38,31 @@ __ALLOWED_10PERC_ROUNDING_VALUES = [
 ]
 
 
-def round_number(value: float, mode: Literal["nearest_int", "10%"] | None) -> float:
+def check_rounding_mode(mode: RoundingMode) -> None:
+    """Check that a rounding mode that a caller passed is one of the supported ones.
+
+    Raises:
+        ValueError: If `mode` is anything else, None included.
+    """
+    supported_modes = get_args(RoundingMode)
+    if mode not in supported_modes:
+        raise ValueError(f"unknown rounding mode {mode!r}: it must be one of {', '.join(map(repr, supported_modes))}")
+
+
+def round_number(value: float, mode: RoundingMode | None) -> float:
     """Round a floating point number according to the specified mode.
 
     None            -> no rounding, value is returned as is
     "nearest_int"   -> round to nearest integer
     "10%"           -> round to nearest n*10^m with n in __ALLOWED_10PERC_ROUNDING_VALUES.
+
+    Raises:
+        ValueError: If `mode` is neither None nor a supported rounding mode.
     """
+    if mode is None:
+        return value
+    check_rounding_mode(mode)
+
     match mode:
         case "nearest_int":
             return round(value, 0)
@@ -55,8 +75,6 @@ def round_number(value: float, mode: Literal["nearest_int", "10%"] | None) -> fl
                 return _round_to_log_nearest(value, __ALLOWED_10PERC_ROUNDING_VALUES)
             scale = 10 ** math.floor(math.log10(value))
             return scale * round_number(value / scale, mode)
-        case _:
-            return value
 
 
 def _round_to_log_nearest(value: float, candidate_values: list[float]) -> float:

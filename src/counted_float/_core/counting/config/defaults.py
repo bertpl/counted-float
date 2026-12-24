@@ -1,25 +1,29 @@
 from functools import cache
-from typing import Literal
 
 from counted_float._core.counting.builtin_data import BuiltInData
 from counted_float._core.models import FlopWeights
+from counted_float._core.utils import RoundingMode
 
 
 # =================================================================================================
 #  Public accessors
 # =================================================================================================
-def get_default_consensus_flop_weights(rounding_mode: Literal["nearest_int", "10%"] | None = "10%") -> FlopWeights:
+def get_default_consensus_flop_weights(rounding_mode: RoundingMode | None = "10%") -> FlopWeights:
     """Get the default CONSENSUS flop weights.
 
-    Computed as the geo-mean of the unrounded empirical and theoretical weights, rounded to the nearest integer.
+    Computed as the geo-mean of the unrounded empirical and theoretical weights, and then rounded as `rounding_mode`
+    says: by default to a round number within about 10%.
     Returns a fresh copy; mutating it does not affect later calls.
+
+    Raises:
+        ValueError: If `rounding_mode` is neither None nor a supported mode (see `FlopWeights.round`).
     """
     return get_builtin_flop_weights(key_filter="", rounding_mode=rounding_mode)
 
 
 def get_builtin_flop_weights(
     key_filter: str = "",
-    rounding_mode: Literal["nearest_int", "10%"] | None = "10%",
+    rounding_mode: RoundingMode | None = "10%",
 ) -> FlopWeights:
     """Get built-in flop weights estimated from built-in benchmark results and/or instruction latency analyses.
 
@@ -27,14 +31,16 @@ def get_builtin_flop_weights(
         key_filter: If non-empty, only include entries whose keys contain this substring.
             E.g. "benchmarks" to only include benchmark results, or "x86" to only include
             x86-related flop weights.
-        rounding_mode: Which rounding to apply to the resulting weights.
+        rounding_mode: Which rounding to apply to the resulting weights (see `FlopWeights.round`), or
+            None to leave them unrounded.
 
     Returns:
         A FlopWeights instance computed as the (hierarchical) geo-mean of all matching built-in
         data. A fresh copy on every call; mutating it does not corrupt the underlying cache.
 
     Raises:
-        ValueError: If no built-in data matches the given key_filter.
+        ValueError: If no built-in data matches the given key_filter, or if `rounding_mode` is neither None
+            nor a supported mode.
     """
     return _get_builtin_flop_weights_cached(key_filter, rounding_mode).model_copy(deep=True)
 
@@ -42,7 +48,7 @@ def get_builtin_flop_weights(
 @cache
 def _get_builtin_flop_weights_cached(
     key_filter: str,
-    rounding_mode: Literal["nearest_int", "10%"] | None,
+    rounding_mode: RoundingMode | None,
 ) -> FlopWeights:
     weights = BuiltInData.get_flop_weights(key_filter=key_filter)
     if rounding_mode is not None:

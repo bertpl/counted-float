@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
 
 from pydantic import field_serializer, field_validator
 
-from counted_float._core.utils import geo_mean, impute_missing_data, round_number
+from counted_float._core.utils import RoundingMode, check_rounding_mode, geo_mean, impute_missing_data, round_number
 
 from .base import JsonReprModel
 from .flop_type import FlopType, normalize_flop_type_keyed_dict, serialize_flop_type_keyed_dict
@@ -22,13 +22,17 @@ class FlopWeights(JsonReprModel):
     # -------------------------------------------------------------------------
     #  Helpers
     # -------------------------------------------------------------------------
-    def round(self, mode: Literal["nearest_int", "10%"] = "10%") -> FlopWeights:
+    def round(self, mode: RoundingMode = "10%") -> FlopWeights:
         """Round all weights according to specified mode.
 
         - "10%" (default)   : round to nearest round number with ~10% accuracy and max. 2 significant non-0 digits
                                    (e.g. 1.234 -> 1.2, 12.34 -> 12, 123.4 -> 120)
         - "nearest_int"     : round to nearest int with minimum of 1.
+
+        Raises:
+            ValueError: If `mode` is not one of these 2 modes.
         """
+        check_rounding_mode(mode)
         if mode == "nearest_int":
             return self._map_present_weights(lambda weight: max(1, round(weight)))
         else:

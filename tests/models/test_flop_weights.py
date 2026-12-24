@@ -157,6 +157,17 @@ def test_round_nearest_int_floors_at_one_and_returns_int(weight: float, expected
     assert not isinstance(rounded, float)  # ...never a float (the "10%"/round_number path returns floats)
 
 
+@pytest.mark.parametrize("mode", ["nearest", None])
+def test_round_rejects_an_unsupported_mode(mode: str | None):
+    """None is refused too: it means "no rounding" elsewhere, and rounding by it would be a silent no-op."""
+    # --- arrange ----------------------
+    flop_weights = FlopWeights(weights={})  # without a single known weight, so that the mode itself is checked
+
+    # --- act / assert -----------------
+    with pytest.raises(ValueError, match="unknown rounding mode"):
+        flop_weights.round(mode)
+
+
 def test_round_nearest_int_leaves_missing_weights_missing():
     # a NaN weight marks "unknown"; rounding must skip it, not turn it into a number (and note that
     # round(nan) would itself raise, so a dropped NaN guard blows up here rather than degrading)
