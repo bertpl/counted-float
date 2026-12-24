@@ -8,23 +8,24 @@ _active_weights: FlopWeights | None = None
 
 
 def set_active_flop_weights(weights: FlopWeights) -> None:
-    """Set the flop weights that every weighted flop count uses, unless it is given its own.
+    """Set the active flop weights, which apply to every weighted flop count without weights of its own.
 
-    The package keeps a deep copy, so changing `weights` afterward has no effect on it.
+    The package keeps a deep copy, so changing `weights` afterward has no effect on that copy.
     """
     global _active_weights
     _active_weights = weights.model_copy(deep=True)
 
 
 def get_active_flop_weights() -> FlopWeights:
-    """Get the currently configured flop weights.
+    """Get the flop weights that were set last, or the default consensus weights if none were set.
 
     The returned object is a fresh deep copy, so changing it has no effect on the package. To change
     the active weights, pass the modified copy to set_active_flop_weights().
     """
     global _active_weights
-    # No lock guards this. If 2 threads both find None, they load the same default weights. If another
-    # thread sets weights during that load, the default weights can overwrite them.
+    # The check and the load below run without a lock. If 2 threads both find None, they load the same
+    # default weights. If another thread sets weights in the meantime, the default weights can overwrite
+    # them.
     if _active_weights is None:
         _active_weights = get_default_consensus_flop_weights()
     return _active_weights.model_copy(deep=True)

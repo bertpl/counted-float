@@ -25,9 +25,9 @@ def test_tree_view_renders_integer_weights_without_decimals(capsys, monkeypatch)
 
 
 def test_tree_view_styles_non_leaf_rows_and_leaves_plain(capsys, monkeypatch):
-    # FORCE_COLOR makes rich emit ANSI even into the captured (non-tty) buffer, so the styling —
-    # a bold header, colored non-leaf rows spliced after the 3*depth connector, and plain leaf rows
-    # (no styling, no auto-highlight) — becomes observable.
+    # With FORCE_COLOR set, rich also writes its ANSI codes to the captured output, so this test can
+    # check the styling: the header is bold, a branch row is styled from its name onward, and a leaf
+    # row has no styling.
     # --- arrange ----------------------
     monkeypatch.setenv("COLUMNS", "80")
     monkeypatch.setenv("FORCE_COLOR", "1")

@@ -1,10 +1,10 @@
 """This module reads the JSON data files that ship with the package.
 
-- The **source files** hold the raw data: 1 file per CPU and origin, with either benchmark results or
-  published instruction latencies. A source file's key is its path below the source folder, with dots
-  between the parts and without the extension: 'arm.v8_x.benchmarks.apple_m1_github_actions'.
+- The **source files** hold the raw data. Each file describes 1 CPU, with either benchmark results or
+  the instruction latencies from 1 publisher. A source file's key is its path below the source folder,
+  with dots between the parts and without the extension: 'arm.v8_x.benchmarks.apple_m1_github_actions'.
 - The **precomputed file** holds averages that were derived from the source files. After a change to a
-  source file, regenerate it with `make precompute-weights`.
+  source file, regenerate the precomputed file with `make precompute-weights`.
 
 Every JSON file below the source folder is read as a source file, so derived files lie outside it.
 """
@@ -42,7 +42,7 @@ def read_source_flop_weights_dict(key_filter: str = "") -> dict[str, FlopWeights
     """Return the flop weights of every source file whose key contains `key_filter`, by key."""
     return {
         key: _SOURCE_FILE_ADAPTER.validate_json(json_str).flop_weights()
-        for key, json_str in read_source_files().items()
+        for key, json_str in _read_json_files(files(DATA_PACKAGE) / SOURCES_DIR).items()
         if key_filter in key
     }
 
@@ -51,14 +51,9 @@ def read_source_benchmarks() -> dict[str, FlopsBenchmarkResults]:
     """Return the results in every source file that holds a benchmark, by key."""
     return {
         key: FlopsBenchmarkResults.model_validate_json(json_str)
-        for key, json_str in read_source_files().items()
+        for key, json_str in _read_json_files(files(DATA_PACKAGE) / SOURCES_DIR).items()
         if "benchmark" in key
     }
-
-
-def read_source_files() -> dict[str, str]:
-    """Return the JSON text of every source file, by key."""
-    return _read_json_files(files(DATA_PACKAGE) / SOURCES_DIR)
 
 
 def _read_json_files(folder: Traversable) -> dict[str, str]:
@@ -78,7 +73,7 @@ def _read_json_files(folder: Traversable) -> dict[str, str]:
 # ==================================================================================================
 #  Precomputed file
 # ==================================================================================================
-def read_precomputed_flop_weights_dict() -> dict[str, FlopWeights]:
+def read_precomputed_flop_weights_by_key_filter() -> dict[str, FlopWeights]:
     """Return the precomputed weights, by key filter.
 
     The weights are unrounded, so that 1 stored entry serves every rounding mode. Every call returns
@@ -86,12 +81,12 @@ def read_precomputed_flop_weights_dict() -> dict[str, FlopWeights]:
     """
     return {
         key_filter: weights.model_copy(deep=True)
-        for key_filter, weights in _read_precomputed_flop_weights_dict_cached().items()
+        for key_filter, weights in _read_precomputed_flop_weights_by_key_filter_cached().items()
     }
 
 
 @cache
-def _read_precomputed_flop_weights_dict_cached() -> dict[str, FlopWeights]:
+def _read_precomputed_flop_weights_by_key_filter_cached() -> dict[str, FlopWeights]:
     """Return the precomputed weights as the same objects on every call, so the caller has to copy them."""
     path = files(DATA_PACKAGE) / PRECOMPUTED_DIR / PRECOMPUTED_WEIGHTS_FILE
     weights_by_key_filter: dict[str, dict[str, float | None]] = json.loads(path.read_text(encoding="utf-8"))

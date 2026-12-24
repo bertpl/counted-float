@@ -12,8 +12,8 @@ from counted_float._core.weights.data_files import (
     DATA_PACKAGE,
     PRECOMPUTED_DIR,
     PRECOMPUTED_WEIGHTS_FILE,
+    SOURCES_DIR,
     _read_json_files,
-    read_source_files,
     read_source_flop_weights_dict,
 )
 
@@ -23,14 +23,14 @@ _CANONICAL_NAMES = {ft.name for ft in FlopType}
 # ==================================================================================================
 #  Shipped files
 # ==================================================================================================
-# Every dict in the shipped files that is keyed by flop type uses the stable member names, because the
-# reader accepts nothing else.
+# Every dict in the shipped files that is keyed by flop type uses the names of the `FlopType` members
+# as keys, because the reader accepts nothing else.
 
 
 def _shipped_flop_type_keyed_dicts() -> list[tuple[str, dict]]:
     """Return (source_key, flop-type-keyed dict) for every such dict in the shipped data tree."""
     found: list[tuple[str, dict]] = []
-    for key, json_str in read_source_files().items():
+    for key, json_str in _read_json_files(files(DATA_PACKAGE) / SOURCES_DIR).items():
         data = json.loads(json_str)
         if "estimated_flop_latencies" in data:  # benchmark files; specs key on mnemonics instead
             found.append((key, data["estimated_flop_latencies"]))
@@ -64,10 +64,10 @@ def test_every_builtin_benchmark_result_still_parses() -> None:
 #  Reading
 # ==================================================================================================
 class _FakeTraversable:
-    """This class stands in for a zip- or frozen-backed importlib.resources Traversable.
+    """This class stands in for a file or folder of a package installed as a zip file or frozen executable.
 
-    It exposes only the guaranteed contract (name / is_dir / is_file / iterdir / read_text) and
-    deliberately no `.stem`, so the loader is pinned to the pathlib-free Traversable surface.
+    It has only members that every Traversable guarantees (name / is_dir / is_file / iterdir / read_text).
+    It has no `.stem`, so reading fails if the code uses that pathlib member.
     """
 
     def __init__(self, name, *, text=None, children=()):
@@ -111,7 +111,7 @@ def test_read_json_files_uses_only_the_traversable_contract():
 def test_read_source_flop_weights_dict_rejects_unknown_json(monkeypatch):
     # JSON that matches none of the supported schemas raises an error that says what failed in each of them
     # --- arrange ----------------------
-    monkeypatch.setattr(data_files, "read_source_files", lambda: {"my_cpu": '{"not": "a known schema"}'})
+    monkeypatch.setattr(data_files, "_read_json_files", lambda folder: {"my_cpu": '{"not": "a known schema"}'})
 
     # --- act / assert -----------------
     with pytest.raises(ValidationError) as excinfo:

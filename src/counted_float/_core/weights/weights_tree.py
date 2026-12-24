@@ -11,7 +11,7 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class FlopWeightsTree:
-    """A flop weights tree is 1 node of a hierarchy of CPUs and families, with all nodes below it.
+    """A flop weights tree is 1 node of the hierarchy of source files, with all nodes below it.
 
     The hierarchy follows the dotted keys of the source files: the key 'x86.intel.my_cpu' stands for
     the node 'my_cpu' below the node 'intel', which is below the node 'x86'.
@@ -38,9 +38,10 @@ class FlopWeightsTree:
 
         Args:
             name: Name of the root node.
-            weights_by_key: Non-empty mapping of keys, relative to the root, to weights. The key ''
-                makes the root a leaf, so it must be the only key. For the same reason, no key may be
-                the parent of another, such as 'a' and 'a.b'.
+            weights_by_key: Non-empty mapping from dotted keys to weights. The first part of a key names a
+                child of the root. A node is either a leaf or a branch, so no key may be the parent of
+                another, such as 'a' and 'a.b'. The key '' stands for the root itself, so it is only
+                allowed as the only key.
         """
         if weights_by_key.keys() == {""}:
             return cls(name=name, weights=weights_by_key[""])

@@ -20,10 +20,10 @@ if TYPE_CHECKING:
 class FlopWeightsTreeView:
     """A tree view is a text table of a flop weights tree, with a row per node and a column per flop type."""
 
-    # The rich style of a branch row, by depth; deeper branches take the last one. The 2 bright
+    # These are the rich styles of a branch row, by depth; deeper branches take the last one. The 2 bright
     # backgrounds set a dark text color, because the light default text color of a dark terminal theme
     # is barely legible on them.
-    _BRANCH_STYLES = (
+    _BRANCH_STYLE_BY_DEPTH = (
         "bold on #888888",
         "bold on #7777dd",
         "bold #333333 on #77dd77",
@@ -102,7 +102,7 @@ class FlopWeightsTreeView:
             for flop_type in flop_types:
                 text += self._format_weight(row.node.weights.weights[flop_type]).rjust(self._column_width(flop_type))
             if row.node.children:
-                style = self._BRANCH_STYLES[min(row.depth, len(self._BRANCH_STYLES) - 1)]
+                style = self._BRANCH_STYLE_BY_DEPTH[min(row.depth, len(self._BRANCH_STYLE_BY_DEPTH) - 1)]
                 text = f"[{style}]{text}[/]"
             console.print(row.connector + text, highlight=False)
 

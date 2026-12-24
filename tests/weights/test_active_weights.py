@@ -16,7 +16,7 @@ def restore_active_flop_weights():
     set_active_flop_weights(previous_weights)
 
 
-def test_flop_weight_config():
+def test_get_active_flop_weights_returns_the_last_set_weights():
     # --- arrange ----------------------
     dummy_flop_weights_1 = FlopWeights(weights={flop_type: i for i, flop_type in enumerate(FlopType, start=1)})
     dummy_flop_weights_2 = FlopWeights(weights={flop_type: i for i, flop_type in enumerate(FlopType, start=2)})
@@ -35,7 +35,7 @@ def test_flop_weight_config():
     assert flop_weights_c == dummy_flop_weights_2
 
 
-def test_flop_weight_getters_return_defensive_copies():
+def test_get_active_flop_weights_returns_a_defensive_copy():
     # --- act --------------------------
     flop_weights = get_active_flop_weights()
     flop_weights.weights[FlopType.ADD] = -12345.0  # mutate the returned object

@@ -3,7 +3,11 @@ from functools import cache
 from counted_float._core.models import FlopsBenchmarkResults, FlopWeights
 from counted_float._core.utils import RoundingMode, require_supported_rounding_mode
 
-from .data_files import read_precomputed_flop_weights_dict, read_source_benchmarks, read_source_flop_weights_dict
+from .data_files import (
+    read_precomputed_flop_weights_by_key_filter,
+    read_source_benchmarks,
+    read_source_flop_weights_dict,
+)
 from .weights_tree import FlopWeightsTree
 from .weights_tree_view import FlopWeightsTreeView
 
@@ -26,18 +30,20 @@ class BuiltInData:
     def get_flop_weights(cls, key_filter: str = "") -> FlopWeights:
         """Return the average of all selected entries as 1 unrounded set of flop weights.
 
-        The average is a geometric mean that is taken level by level along the key parts, with
-        missing weights imputed at each level.
+        The selected entries form a tree with 1 level per key part. The weights of each branch are the
+        geometric mean of its children's weights, with missing weights imputed, and this method returns
+        the weights of the root.
 
         Raises:
             ValueError: If `key_filter` selects no entry.
         """
         # averaging parses every selected source file, so the most-used filters ship precomputed
-        precomputed_weights = read_precomputed_flop_weights_dict().get(key_filter)
+        precomputed_weights = read_precomputed_flop_weights_by_key_filter().get(key_filter)
         if precomputed_weights is not None:
             return precomputed_weights
         else:
-            # this averages the entries of BuiltInData, also for a subclass, as the precomputed file does
+            # this function averages the entries of BuiltInData even when `cls` is a subclass, because the
+            # precomputed averages also come from those entries
             return aggregate_flop_weights_from_sources(key_filter)
 
     @classmethod
@@ -108,13 +114,14 @@ def get_builtin_flop_weights(
 
     Returns:
         A FlopWeights instance computed as the (hierarchical) geo-mean of all matching built-in
-        data. A fresh copy on every call; mutating it does not corrupt the underlying cache.
+        data. Every call returns a fresh copy; mutating it does not corrupt the underlying cache.
 
     Raises:
         ValueError: If no built-in data matches the given key_filter, or if `rounding_mode` is neither None
             nor a supported mode.
     """
-    # the mode is checked here, because `FlopWeights.round` doesn't accept None and wouldn't name it in its message
+    # the mode is checked here, because `FlopWeights.round` doesn't accept None, and its error message
+    # wouldn't list None as a supported value
     require_supported_rounding_mode(rounding_mode, allows_none=True)
     return _get_builtin_flop_weights_cached(key_filter, rounding_mode).model_copy(deep=True)
 

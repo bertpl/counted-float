@@ -108,9 +108,9 @@ class FlopCounts:
         When omitted, the active weights will be used (see `counted_float.config.get_active_flop_weights`).
         """
         if weights is None:
-            # get_active_flop_weights is imported lazily here, an accepted upward dependency
-            # (models -> weights) confined to the None-weights fallback. Pass `weights`
-            # explicitly, as show() does, to keep the call independent of global config.
+            # This import sits inside the function, because the `weights` package imports `models`: at
+            # module level, the import would be circular. Pass `weights` explicitly, as show() does, to
+            # keep the call independent of global config.
             from counted_float._core.weights import get_active_flop_weights
 
             weights = get_active_flop_weights()
