@@ -2,13 +2,19 @@ import math
 
 import pytest
 
-from counted_float import FlopCountingContext
+from counted_float import CountedFloat, FlopCountingContext
 from counted_float._core.counting.thread_counter import THREAD_COUNTER, ThreadLocalFlopCounter
 
 from .patched_math_names import PATCHED_FUNCTION_NAMES
 
 # captured at import of this conftest, i.e. with no counting context active anywhere
 STDLIB_MATH_FUNCTIONS = {name: getattr(math, name) for name in PATCHED_FUNCTION_NAMES}
+
+
+class FakeCountedFloat(float):
+    """A plain float that `isinstance` takes for a `CountedFloat`, because it fakes its `__class__`."""
+
+    __class__ = CountedFloat
 
 
 @pytest.fixture
