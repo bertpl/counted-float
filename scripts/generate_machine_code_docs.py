@@ -219,11 +219,6 @@ class MachineCodePage:
         """Return the function name of the probe carrying the extra operation (diff "after" side)."""
         return f"f_{LATENCY_FORMULAS[self.flop_type].probe}"
 
-    @property
-    def probe_span(self) -> int:
-        """Return the number of extra operations, coordinates or elements that the latency difference is divided by."""
-        return LATENCY_FORMULAS[self.flop_type].divisor
-
 
 # The overview page's grouping buckets, in display order, and the cost-model rule each one
 # defaults to (see docs/cost_model_rules.md for the rules' statements).
@@ -442,7 +437,7 @@ def render_page_list_block() -> str:
             continue
         lines.append(f"**{kind}**")
         lines.append("")
-        lines.extend(f"- [{page.doc_name.upper()}]({page.doc_name}.md)" for page in pages)
+        lines.extend(f"- [{page.flop_type}]({page.doc_name}.md)" for page in pages)
         lines.append("")
     return "\n".join(lines).rstrip()
 
@@ -472,9 +467,10 @@ def render_cost_model_table() -> str:
         "|---|---|---|---|",
     ]
     for page in sorted(PAGES, key=lambda entry: entry.doc_name):
-        name_cell = f"[`{page.doc_name.upper()}`](machine_code/{page.doc_name}.md)"
+        name_cell = f"[`{page.flop_type}`](machine_code/{page.doc_name}.md)"
         difference = f"`{page.extended_probe}` − `{page.base_probe}`"
-        measured_cell = difference if page.probe_span == 1 else f"({difference}) / {page.probe_span}"
+        divisor = LATENCY_FORMULAS[page.flop_type].divisor
+        measured_cell = difference if divisor == 1 else f"({difference}) / {divisor}"
         rule_cell = RULE_BY_KIND[page.kind] + (", 4" if page.range_sensitive else "")
         rows.append(
             f"| {name_cell} | {measured_cell} | {rule_cell} | {link_interpretation_citations(page.rationale)} |"
