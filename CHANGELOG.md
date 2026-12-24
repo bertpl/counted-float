@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Breaking:** Raise `ValueError` for an unknown rounding mode
+- **Breaking:** Raise `ValueError` when flop weights are rounded with an unknown rounding mode
 - **Breaking:** Raise `RuntimeError` when `FlopCountingContext.__exit__` is called without a matching `__enter__`
 
 ### Deprecated
