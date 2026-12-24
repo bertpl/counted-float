@@ -60,7 +60,8 @@ import threading
 from math import copysign as _copysign  # the raw builtin: math.copysign is patched inside contexts
 from typing import TYPE_CHECKING, Never
 
-from .counted_float import CountedFloat, count_pow_with_constant_base, count_pow_with_constant_exponent
+from .constant_folding import count_pow_with_constant_base, count_pow_with_constant_exponent
+from .counted_float import CountedFloat
 from .thread_counter import _TLS, _create_thread_state, thread_reporting_level
 from .verbosity import Verbosity, report_uncounted_operation
 

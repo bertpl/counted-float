@@ -33,8 +33,10 @@ from collections.abc import Callable
 import pytest
 
 from counted_float import CountedFloat, FlopCountingContext, FlopCounts
-from counted_float._core.counting import counted_float, math_patching
+from counted_float._core.counting import math_patching
 from counted_float._core.counting.thread_counter import THREAD_COUNTER
+
+from .lazy_init_modules import LAZY_INIT_MODULES
 
 CF = CountedFloat
 _PATCH_NAMES = sorted(math_patching._PATCHES.keys())  # excludes fma/sumprod on interpreters without them
@@ -262,7 +264,6 @@ def test_math_patch_alternate_path_first_op_on_fresh_thread(case_id: str, call: 
 # contract is to ACCUMULATE onto whatever counter the helper hands back, and an assignment there
 # would clobber existing counts the moment that helper returns anything but a zeroed counter. The
 # cases below make the contract observable by handing the site a counter that already holds counts.
-_LAZY_INIT_MODULES = (counted_float, math_patching)
 _PRELOAD = 7
 
 
@@ -288,10 +289,10 @@ def _lazy_init_counts_with_preloaded_state(call: Callable[[], object]) -> dict[s
             captured["error"] = exc
 
     # the helper is imported into each counting module's own namespace, so the replacement is
-    # installed per module — both of them, since a patch may count through an operator (math.prod
+    # installed in every one of them, since a patch may count through an operator (math.prod
     # multiplies) and so reach the site in counted_float rather than its own
-    originals = {m: m._create_thread_state for m in _LAZY_INIT_MODULES}
-    for m in _LAZY_INIT_MODULES:
+    originals = {m: m._create_thread_state for m in LAZY_INIT_MODULES}
+    for m in LAZY_INIT_MODULES:
         m._create_thread_state = lambda: preloaded
     try:
         thread = threading.Thread(target=target)

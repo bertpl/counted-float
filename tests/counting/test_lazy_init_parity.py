@@ -30,9 +30,7 @@ from types import ModuleType
 
 import pytest
 
-from counted_float._core.counting import counted_float, math_patching
-
-_LAZY_INIT_MODULES = [counted_float, math_patching]
+from .lazy_init_modules import LAZY_INIT_MODULES
 
 # mutmut copies the package under this directory before mutating it (see [tool.mutmut] source_paths)
 _MUTATION_SANDBOX_DIR = "mutants"
@@ -103,7 +101,7 @@ def _bound_names(body: list[ast.stmt]) -> list[str]:
 # ==================================================================================================
 #  Tests
 # ==================================================================================================
-@pytest.mark.parametrize("module", _LAZY_INIT_MODULES, ids=_module_id)
+@pytest.mark.parametrize("module", LAZY_INIT_MODULES, ids=_module_id)
 def test_lazy_init_handler_matches_its_try_branch(module: ModuleType):
     # --- arrange ----------------------
     path = Path(module.__file__ or "")
