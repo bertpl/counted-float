@@ -3,12 +3,13 @@
 While a counting context is open, `math.sqrt` is a replacement that counts flops. It calls
 `math_originals.sqrt` to compute the result.
 
-The functions that the names get here, at import, are only defaults. When the first context opens,
-`math_patching` replaces them with the functions that `math` holds at that moment, because another package may
-have patched `math` in the meantime.
+At import, each name only gets a default. When a context opens and no other is open, `math_patching` sets the
+names to the functions that `math` holds at that moment, because another package may have patched `math` in the
+meantime.
 
 The names are written out, because a type checker can't resolve a name that is created at runtime. A test
-checks that they match the tables of replacements.
+checks that they match the tables of replacements. They are not the keys of a dict, because reading a module
+attribute is faster.
 """
 
 from __future__ import annotations
@@ -24,19 +25,21 @@ if TYPE_CHECKING:
 #  Stand-ins for functions that this Python version lacks
 # ==================================================================================================
 def _unavailable_stand_in(name: str, minimum_version: str) -> Callable[..., Never]:
-    """Build the stand-in for a `math` function the running interpreter predates.
+    """Build the stand-in for a `math` function that the running Python version lacks.
 
     No counting context ever calls a stand-in: the tables of replacements list a function only
     where `math` has it. The stand-ins exist so that every name in this module is callable on
     every supported Python version. A `None` would fail type checking where a replacement calls it.
-    Returning `Never` lets 1 builder serve all replacements, whether they return `float` or `bool`.
+
+    A stand-in is declared to return `Never`: a type checker accepts a call that never returns in a
+    replacement that returns `float` and in one that returns `bool`.
 
     Args:
         name: Name of the `math` function that is missing here.
         minimum_version: First Python version providing it, for the raised message.
 
     Returns:
-        A replacement that raises `NotImplementedError` whatever it is passed.
+        A stand-in that raises `NotImplementedError` for any arguments.
     """
 
     def stand_in(*args: object, **kwargs: object) -> Never:

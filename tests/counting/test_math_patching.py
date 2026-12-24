@@ -117,7 +117,7 @@ def test_unbalanced_remove_math_patches_does_not_clobber_a_later_patch():
 
 
 def test_capture_originals_keeps_both_original_tables_in_sync():
-    """Every patched function's entry in `math_originals` must match its restoration entry.
+    """For every patched function, `math_originals` and `_saved_originals` must hold the same original function.
 
     The originals are captured twice over: in `math_originals`, whose functions the counting
     replacements call, and in a dict that is used to restore `math` afterwards. If the 2 differed for

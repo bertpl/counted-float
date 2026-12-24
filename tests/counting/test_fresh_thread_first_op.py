@@ -232,8 +232,9 @@ def test_patch_args_cover_every_registered_patch() -> None:
     assert set(PATCHED_FUNCTION_NAMES) <= set(_PATCH_ARGS)
 
 
-# alternate patch code paths the test above misses (it uses one argument tuple per
-# function): math.log's two-arg runtime-base form, and math.fma's constant-product (z-only) branch
+# alternate patch code paths that test_math_patch_first_op_on_fresh_thread misses (it uses one argument
+# tuple per function): math.log's two-arg runtime-base form, and math.fma's constant-product (z-only)
+# branch
 _ALT_PATCH_CASES: list[tuple[str, Callable[[], object]]] = [
     ("log_runtime_base", lambda: math.log(CF(8.0), CF(2.0))),
 ]
@@ -290,8 +291,9 @@ def _lazy_init_counts_with_preloaded_state(call: Callable[[], object]) -> dict[s
             captured["error"] = exc
 
     # each counting module imports `_create_thread_state` into its own namespace, so the function has
-    # to be replaced in every counting module. Replacing it only in the module of the patched function
-    # is not enough: math.pow, for example, counts a constant exponent in constant_folding
+    # to be replaced in every counting module. Replacing it only in the module that defines the math
+    # replacement is not enough: the replacement of math.pow, for example, counts a constant exponent
+    # in constant_folding
     originals = {m: m._create_thread_state for m in THREAD_STATE_CREATING_MODULES}
     for m in THREAD_STATE_CREATING_MODULES:
         m._create_thread_state = lambda: preloaded

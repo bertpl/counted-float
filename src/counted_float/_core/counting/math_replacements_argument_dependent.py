@@ -1,8 +1,9 @@
 """Each function in this module replaces a `math` function whose flops depend on its arguments.
 
 - `math.log`, `math.pow` and `math.fma` count fewer or cheaper flops for some constant arguments.
-- `math.hypot`, `math.dist`, `math.prod`, `math.fsum` and `math.sumprod` count more flops for more elements.
-  For `math.prod`, the start value matters too.
+- `math.hypot`, `math.dist`, `math.prod`, `math.fsum` and `math.sumprod` count more flops for longer inputs,
+  except that `math.sumprod` counts the same for 1 and 2 elements. `math.prod` counts 1 more multiplication
+  when its `start` argument is a `CountedFloat` or differs from 1.
 
 As in `math_replacements_fixed_count`, a replacement counts only when its arguments include a `CountedFloat`,
 and calls the original function before it counts.
@@ -329,7 +330,7 @@ def math_sumprod(p: Iterable[float], q: Iterable[float], /) -> float | CountedFl
 # ==================================================================================================
 #  Table of the replacements
 # ==================================================================================================
-# holds only functions that this Python version has, so that code that loops over it needs no version check
+# This table holds only functions that this Python version has, so a loop over the table needs no version check.
 ARGUMENT_DEPENDENT_REPLACEMENTS: dict[str, Callable[..., object]] = {
     "log": math_log,
     "pow": math_pow,

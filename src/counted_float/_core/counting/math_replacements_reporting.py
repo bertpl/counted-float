@@ -1,10 +1,11 @@
-"""Each function in this module replaces a `math` function that can't be counted, such as `math.frexp`.
+"""This module builds a replacement for each `math` function that can't be counted, such as `math.frexp`.
 
 A replacement counts nothing. When an argument is a `CountedFloat`, and the calling thread reports uncounted
 operations, the replacement reports the call: as a printed line, or as an exception at `Verbosity.ERROR`.
 
 `REPORTING_REPLACEMENTS` lists the replacements. `math_patching` puts them into `math` only while a context
-with another verbosity than `Verbosity.OFF` is open.
+with another verbosity than `Verbosity.OFF` is open. Otherwise these functions stay untouched, because their
+replacements would have nothing to report.
 """
 
 from __future__ import annotations
@@ -30,9 +31,9 @@ _UNCOUNTED_MATH: dict[str, str] = {
     "nextafter": _BREAKS_CONTAGION,
     "ulp": _BREAKS_CONTAGION,
 }
-# The functions that the replacements below call. `math_patching` fills this dict when it installs the
-# replacements, and never clears it: when the last reporting thread stops, a replacement can still be
-# running on another thread.
+# This dict maps each name to its original function, for the replacements below to call. `math_patching` fills
+# the dict when it installs the replacements, and never clears it: when `math_patching` removes the
+# replacements from `math`, one of them can still be running on another thread.
 _uncounted_originals: dict[str, Callable[..., object]] = {}
 
 
@@ -55,8 +56,8 @@ def _make_uncounted_wrapper(name: str, consequence: str) -> Callable[..., object
         # deliberately uncounted, so they are not reported either) — so those threads skip the report
         # without walking the arguments.
         #
-        # Keyword values are scanned too: math.isclose takes its tolerances by keyword, and a
-        # CountedFloat there is as unseen by the count as one in a positional slot.
+        # Keyword values are scanned too: a CountedFloat passed by keyword is as unseen by the count
+        # as one in a positional slot.
         level = thread_reporting_level()
         if level is not Verbosity.OFF and any(type(arg) is CountedFloat for arg in (*args, *kwargs.values())):
             report_uncounted_operation(level, name, consequence)

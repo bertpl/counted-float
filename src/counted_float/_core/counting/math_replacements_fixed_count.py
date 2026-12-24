@@ -6,7 +6,7 @@ Otherwise it does 3 things:
 1. It calls the original function. This comes before the counting, because a call that raises counts nothing.
 2. It adds the flops to the counts of the calling thread. Each function writes out the `try`/`except` that
    finds these counts, because a shared helper would slow down every counted call; see `thread_counter`.
-3. It returns the result, as a `CountedFloat` when it is a float.
+3. It returns the result, as a `CountedFloat` when the result is a float.
 
 Each function tests `type(x) is CountedFloat`, because `isinstance` is slower for a plain float.
 `CountedFloat` can't be subclassed, so the 2 tests differ only for an object that fakes its `__class__`. Such
@@ -600,7 +600,7 @@ def math_signbit(x: float, /) -> bool:
 # ==================================================================================================
 #  Table of the replacements
 # ==================================================================================================
-# holds only functions that this Python version has, so that code that loops over it needs no version check
+# This table holds only functions that this Python version has, so a loop over the table needs no version check.
 FIXED_COUNT_REPLACEMENTS: dict[str, Callable[..., object]] = {
     "sqrt": math_sqrt,
     "cbrt": math_cbrt,

@@ -321,8 +321,9 @@ _MATH_DECOMPOSED_CELL = (
     "`fsum` → (n−1) ADD; "
     "1-argument `hypot` → ABS; 1-D `dist` → SUB + ABS"
 )
-# registered conditionally by the patch tables, so they are absent from them on an older interpreter
-# while still belonging in the committed table — the note on each says from which version
+# The patch tables hold these functions only where `math` has them, so an older Python version lacks them
+# there. The committed docs table lists them on every version, and the note on each function says from which
+# version it exists.
 _MATH_VERSION_GATED = {"fma", "fmax", "fmin", "isnormal", "issubnormal", "signbit"}
 
 

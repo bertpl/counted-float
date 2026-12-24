@@ -2,7 +2,8 @@
 
 All other public `math` functions have a replacement that counts or reports. A test checks that every
 function is in exactly 1 of these groups, so it fails when a new Python version adds a function to `math` that
-is in none of them.
+is in none of them. The functions are listed by hand, because nothing about a function itself shows whether it
+needs a replacement.
 """
 
 _NOT_PATCHED_DUNDER = "counted already, through the CountedFloat dunder it dispatches to"

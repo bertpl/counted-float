@@ -18,7 +18,7 @@ pytest's monkeypatch:
 - A patch by another package works when it is nested with ours: applied before our replacements and removed
   after they are gone, or applied and removed while they are installed.
 - A patch that is applied inside a context, and not removed before the last context closes, is not supported.
-  It is lost, because we restore the saved functions.
+  It is lost when it patches a function that we replaced, because we restore the saved functions.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ from .math_replacements_reporting import REPORTING_REPLACEMENTS, _uncounted_orig
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-# all counting replacements, by the name of the `math` function that each replaces
+# This table maps the name of each patched `math` function to its counting replacement.
 _PATCHES: dict[str, Callable[..., object]] = {**FIXED_COUNT_REPLACEMENTS, **ARGUMENT_DEPENDENT_REPLACEMENTS}
 
 # the math functions saved at patch time, to be restored at unpatch time
@@ -57,7 +57,7 @@ _patch_lock = threading.Lock()
 def _capture_originals() -> None:
     """Save the current `math` functions, for the replacements to call and for restoring `math` later.
 
-    `_saved_originals` holds the functions to restore, and is cleared after that. `math_originals` holds the
+    `_saved_originals` holds the functions to restore, and is cleared once they are restored. `math_originals` holds the
     functions that the replacements call, and is never cleared: when `math` is restored, a replacement can
     still be running on another thread.
     """
