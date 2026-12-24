@@ -7,15 +7,16 @@ import threading
 from types import TracebackType
 from typing import Self
 
-from counted_float._core.counting.math_patching import (
+from counted_float._core.models import FlopCounts
+
+from .math_patching import (
     apply_math_patches,
     apply_uncounted_math_patches,
     remove_math_patches,
     remove_uncounted_math_patches,
 )
-from counted_float._core.counting.thread_counter import THREAD_COUNTER
-from counted_float._core.counting.verbosity import Verbosity
-from counted_float._core.models import FlopCounts
+from .thread_counter import THREAD_COUNTER
+from .verbosity import Verbosity
 
 _CROSS_THREAD_MESSAGE = (
     "FlopCountingContext is confined to the thread that opened it; open a separate context per thread"

@@ -8,7 +8,7 @@ instead of a raw traceback.
 
 import sys
 
-from counted_float._core.compatibility import Capability, MissingCapabilityError
+from .compatibility import Capability, MissingCapabilityError
 
 
 def main() -> None:
