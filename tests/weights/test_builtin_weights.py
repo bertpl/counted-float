@@ -17,6 +17,8 @@ from counted_float._core.weights.data_files import read_precomputed_flop_weights
 # ~1e-2, while platforms differ by only ~1e-13 on weights of order 1-100.
 DRIFT_TOLERANCE = 1e-10
 
+PRECOMPUTED_KEY_FILTERS = ["", "arm", "x86"]
+
 
 class _OneCpuBuiltInData(BuiltInData):
     """This subclass replaces the shipped entries by 1 of its own."""
@@ -195,7 +197,12 @@ def test_builtin_flop_weight_getters_return_defensive_copies(getter):
 # ==================================================================================================
 #  Precomputed weights
 # ==================================================================================================
-@pytest.mark.parametrize("key_filter", sorted(read_precomputed_flop_weights_by_key_filter()))
+def test_the_precomputed_file_covers_exactly_the_expected_key_filters():
+    # --- act / assert -----------------
+    assert list(read_precomputed_flop_weights_by_key_filter()) == PRECOMPUTED_KEY_FILTERS
+
+
+@pytest.mark.parametrize("key_filter", PRECOMPUTED_KEY_FILTERS)
 def test_precomputed_aggregate_matches_the_derived_one(key_filter: str):
     """This test fails when the source data changed and `make precompute-weights` was not re-run."""
     # --- arrange ----------------------

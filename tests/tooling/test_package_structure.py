@@ -27,8 +27,8 @@ PACKAGES_FROM_LOW_TO_HIGH = [
     "evaluation",
 ]
 
-# These imports point upward. Each sits inside a function, so that loading the models doesn't load the
-# imported package.
+# These imports point upward. Each sits inside a function, because the imported package imports
+# `models` itself: at module level, the import would be circular.
 ACCEPTED_UPWARD_IMPORTS = {
     ("models/flop_counts.py", "weights"),
     ("models/flops_benchmark_meta_data.py", "benchmarking"),

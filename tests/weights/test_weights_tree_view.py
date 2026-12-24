@@ -1,6 +1,6 @@
-# The plain-text layout of the tree is byte-checked by the docs-drift test (via the show-data slice),
-# so it is not re-pinned here. These tests cover what the drift test does NOT: the integer-weight
-# format (every drift block renders float weights) and the ANSI styling (the drift test strips color).
+# The docs-drift test compares the printed tree byte for byte, and its colors too, except on Windows.
+# These tests cover the format of integer weights, which the drift test doesn't check because the docs
+# show only float weights, and which rows are styled, on every platform.
 from counted_float._core.models import FlopType, FlopWeights
 from counted_float._core.weights import BuiltInData
 from counted_float._core.weights.weights_tree import FlopWeightsTree

@@ -312,10 +312,10 @@ source_paths = ["src/counted_float"]
 #   - callsite.py is pure call-stack introspection, and mutmut runs tests through a trampoline that
 #     becomes the reported call site, so no test can exercise it.
 #   - weights/weights_tree_view.py is a renderer whose meaningful behavior is covered elsewhere:
-#       - The docs-drift test compares the plain-text layout byte for byte. mutmut can't run that
-#         test, because it regenerates the docs via a subprocess.
-#       - tests/weights/test_weights_tree_view.py covers the color styling and the integer
-#         formatting, which the drift test doesn't check.
+#       - The docs-drift test compares the layout byte for byte, and the colors too, except on
+#         Windows. mutmut can't run that test, because it regenerates the docs via a subprocess.
+#       - tests/weights/test_weights_tree_view.py covers the integer formatting, which the drift
+#         test doesn't check, and which rows are styled.
 #     What remains is purely cosmetic (color constants, label and column widths): a test for it would
 #     have to change with every restyling, and would catch no wrong result. The printed averages are
 #     computed in weights_tree.py, which is in scope.
