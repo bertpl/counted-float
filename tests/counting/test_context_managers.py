@@ -324,6 +324,24 @@ def test_flop_counting_context_reentrant_keeps_math_patched_until_outermost_exit
     assert fcc.flop_counts().SQRT == 1
 
 
+def test_flop_counting_context_entered_three_times_counts_until_the_outermost_exit() -> None:
+    # --- arrange ----------------------
+    x = CountedFloat(4.0)
+    fcc = FlopCountingContext()
+
+    # --- act --------------------------
+    with fcc:
+        with fcc:
+            with fcc:
+                pass
+            _ = math.sqrt(x)
+        _ = math.sqrt(x)
+    _ = x + 1.0  # after the outermost exit: must not be counted
+
+    # --- assert -----------------------
+    assert fcc.flop_counts() == FlopCounts(SQRT=2)
+
+
 def test_flop_counting_context_sequential_reuse_accumulates_and_excludes_the_gap():
     # --- arrange ----------------------
     cf1 = CountedFloat(1.0)
@@ -488,13 +506,17 @@ def test_flop_counting_context_interrupted_while_closing(
 
 
 @pytest.mark.parametrize("was_paused", [False, True])
+@pytest.mark.parametrize("is_reused", [False, True])
 @pytest.mark.parametrize("method_name", ["is_active", "pause"])
 def test_pause_flop_counting_interrupted_while_opening(
-    monkeypatch: pytest.MonkeyPatch, method_name: str, was_paused: bool
+    monkeypatch: pytest.MonkeyPatch, method_name: str, is_reused: bool, was_paused: bool
 ) -> None:
     """The interrupt restores the state of the thread counter, and the instance can be used again."""
     # --- arrange ----------------------
     pause = PauseFlopCounting()
+    if is_reused:
+        with pause:
+            pass
     if was_paused:
         THREAD_COUNTER.pause()
 

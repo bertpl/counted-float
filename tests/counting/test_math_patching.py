@@ -1,7 +1,9 @@
+import gc
 import math
 import subprocess
 import sys
 import threading
+import weakref
 from collections.abc import Callable
 from types import SimpleNamespace
 
@@ -212,14 +214,35 @@ def test_patch_set_remembers_contexts_by_identity(fake_math: FakeMath, patch_set
     assert _functions_in(fake_math) == ORIGINALS
 
 
+def test_patch_set_keeps_its_contexts_alive(patch_set: MathPatchSet) -> None:
+    """Python could give the id of a deleted context to a new one, and the set would take the 2 for the same."""
+
+    # --- arrange ----------------------
+    class Context:
+        pass
+
+    context = Context()
+    context_ref = weakref.ref(context)
+
+    # --- act --------------------------
+    patch_set.add_context(context)
+    del context
+    gc.collect()
+
+    # --- assert -----------------------
+    assert context_ref() is not None
+
+
+@pytest.mark.parametrize("was_installed_before", [False, True])
 def test_patch_set_changes_nothing_when_a_context_is_removed_while_not_installed(
-    fake_math: FakeMath, patch_set: MathPatchSet
+    fake_math: FakeMath, patch_set: MathPatchSet, was_installed_before: bool
 ) -> None:
     """An unmatched removal must not undo a patch that another package applied in the meantime."""
     # --- arrange ----------------------
     context = object()
-    patch_set.add_context(context)
-    patch_set.remove_context(context)
+    if was_installed_before:
+        patch_set.add_context(context)
+        patch_set.remove_context(context)
     fake_math.sqrt = third_party_function = lambda x: x
 
     # --- act --------------------------
