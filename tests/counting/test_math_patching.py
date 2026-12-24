@@ -120,9 +120,8 @@ def test_capture_originals_keeps_both_original_tables_in_sync():
     """Every patched function's entry in `math_originals` must match its restoration entry.
 
     The originals are captured twice over: in `math_originals`, whose functions the counting
-    replacements call, and in a dict that is used to restore `math` afterwards. If the capture
-    missed `math_originals`, restoring would still work, but the replacements would silently call
-    the functions from import time, so nothing downstream would notice.
+    replacements call, and in a dict that is used to restore `math` afterwards. If the 2 differed for
+    a function, its replacement would call another function than the one that is restored later.
     """
     # --- act --------------------------
     math_patching._capture_originals()
