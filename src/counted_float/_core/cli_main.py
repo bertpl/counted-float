@@ -15,6 +15,7 @@ def main() -> None:
     """Run the click-based CLI, or exit with install guidance when click is missing."""
     try:
         with Capability.CLI.required():
+            # absolute, because a test simulates a failing import by matching this full module name
             from counted_float._core.cli import cli
     except MissingCapabilityError as e:
         # a console script printing a traceback is a worse answer than the message itself
