@@ -11,7 +11,8 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CORE = REPO_ROOT / "src" / "counted_float" / "_core"
 
-# Each package may import only the packages before it.
+# Each package may import only the packages before it in this list; an import of a later package points
+# upward.
 PACKAGES_FROM_LOW_TO_HIGH = [
     "utils",
     "compatibility",
@@ -22,8 +23,8 @@ PACKAGES_FROM_LOW_TO_HIGH = [
     "evaluation",
 ]
 
-# These 2 imports point upward. Both sit inside a function, so that loading the models doesn't load the
-# package above them.
+# These imports point upward. Each sits inside a function, so that loading the models doesn't load
+# `counting` or `benchmarking`.
 ACCEPTED_UPWARD_IMPORTS = {
     ("models/flop_counts.py", "counting"),
     ("models/flops_benchmark_meta_data.py", "benchmarking"),
@@ -33,29 +34,28 @@ ACCEPTED_UPWARD_IMPORTS = {
 # ==================================================================================================
 #  Import direction
 # ==================================================================================================
-def _imported_core_packages(module: Path) -> Iterator[tuple[str, ast.stmt]]:
-    """Yield each package below `_core` that a module imports by its absolute path, with the statement."""
-    for node in ast.walk(ast.parse(module.read_text(encoding="utf-8"))):
+def _imported_core_packages(module: Path) -> Iterator[tuple[str, bool]]:
+    """Yield each package below `_core` that a module imports by its absolute path, and whether at module level."""
+    tree = ast.parse(module.read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom) and node.level == 0:
-            # `from counted_float._core import x` names the package as x, so the names belong to the path
+            # in `from counted_float._core import x`, x is the package, so each path includes the imported name
             paths = [f"{node.module}.{alias.name}" for alias in node.names]
         elif isinstance(node, ast.Import):
             paths = [alias.name for alias in node.names]
         else:
             continue
         for package in {match[1] for path in paths if (match := re.match(r"counted_float\._core\.(\w+)", path))}:
-            yield package, node
+            yield package, node in tree.body
 
 
 def _upward_imports() -> Iterator[tuple[str, str, bool]]:
-    """Yield the module, the imported package and whether the import is at module level, per upward import."""
+    """Yield for each upward import its module, the imported package, and whether it is at module level."""
     for package in PACKAGES_FROM_LOW_TO_HIGH:
         for module in (CORE / package).rglob("*.py"):
-            module_level = ast.parse(module.read_text(encoding="utf-8")).body
-            module_level_lines = {statement.lineno for statement in module_level}
-            for imported, statement in _imported_core_packages(module):
-                if PACKAGES_FROM_LOW_TO_HIGH.index(imported) > PACKAGES_FROM_LOW_TO_HIGH.index(package):
-                    yield module.relative_to(CORE).as_posix(), imported, statement.lineno in module_level_lines
+            for imported_package, is_at_module_level in _imported_core_packages(module):
+                if PACKAGES_FROM_LOW_TO_HIGH.index(imported_package) > PACKAGES_FROM_LOW_TO_HIGH.index(package):
+                    yield module.relative_to(CORE).as_posix(), imported_package, is_at_module_level
 
 
 def test_the_order_names_every_package() -> None:
@@ -71,7 +71,7 @@ def test_packages_import_only_downward() -> None:
     upward_imports = list(_upward_imports())
 
     # --- assert -----------------------
-    assert {(module, imported) for module, imported, _ in upward_imports} == ACCEPTED_UPWARD_IMPORTS
+    assert {(module, imported_package) for module, imported_package, _ in upward_imports} == ACCEPTED_UPWARD_IMPORTS
     assert not any(is_at_module_level for _, _, is_at_module_level in upward_imports)
 
 
@@ -92,7 +92,7 @@ def _strings(value: object) -> Iterator[str]:
 
 
 def _named_paths() -> list[str]:
-    """Return the paths below src, tests and scripts that `pyproject.toml` names, with a test name if it has one."""
+    """Return the src, tests and scripts paths in `pyproject.toml`, including the `::test_name` that some end with."""
     pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     pattern = re.compile(r"(?:^|=)((?:src|tests|scripts)(?:/[^:]*)?(?:::\w+)?)$")
     return sorted({match[1] for text in _strings(pyproject) if (match := pattern.search(text))})
@@ -100,7 +100,7 @@ def _named_paths() -> list[str]:
 
 @pytest.mark.parametrize("named_path", _named_paths())
 def test_pyproject_names_only_paths_and_tests_that_exist(named_path: str) -> None:
-    """A lint exemption or mutation setting for a path that is gone would silently do nothing."""
+    """Each named path or test exists, because a setting for a missing one silently does nothing."""
     # --- act --------------------------
     path, _, test_name = named_path.partition("::")
     matches = list(REPO_ROOT.glob(path))

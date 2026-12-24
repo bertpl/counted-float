@@ -1,8 +1,9 @@
 """These tests check that pickles and JSON written by version 2.8.0 still load, and that JSON is still written the same.
 
-`written_by_2_8_0.json` holds what 2.8.0 wrote for `EXAMPLES`: each pickle as base64 text, per pickle
-protocol, and the JSON text of each model. To add an example, install 2.8.0 and pickle or dump the new
-object there; never write the file with the current version, because that would hide a change.
+`written_by_2_8_0.json` holds what 2.8.0 wrote for `EXAMPLES`: for each example, 1 pickle per stored
+pickle protocol, as base64 text, and for each model also its JSON text. To add an example, install 2.8.0
+and pickle or dump the new object there; never write the file with the current version, because that would
+hide a change.
 """
 
 import base64
@@ -26,7 +27,7 @@ from counted_float import (
 from counted_float.benchmarking import FlopsBenchmarkResults
 from counted_float.evaluation import CountingOverheadResults, ExcludedFlopType, PerFlopTypeOverhead
 
-_SYSTEM = {
+_SYSTEM_INFO = {
     "processor": {
         "description": "Example CPU",
         "architecture": "arm64",
@@ -46,8 +47,13 @@ _SYSTEM = {
         "py_cpuinfo": "9.0.0",
     },
 }
-_OVERHEAD = {"flop_type": "ADD", "expression": "x + y", "float_time_nsec": 1.5, "counted_float_time_nsec": 30.0}
-_EXCLUSION = {"flop_type": "F2I", "reason": "example reason"}
+_PER_FLOP_TYPE_OVERHEAD = {
+    "flop_type": "ADD",
+    "expression": "x + y",
+    "float_time_nsec": 1.5,
+    "counted_float_time_nsec": 30.0,
+}
+_EXCLUDED_FLOP_TYPE = {"flop_type": "F2I", "reason": "example reason"}
 
 EXAMPLES = {
     "CountedFloat": CountedFloat(2.5),
@@ -57,21 +63,21 @@ EXAMPLES = {
     # the other weights are missing, so they are NaN in memory and null in JSON
     "FlopWeights": FlopWeights(weights={FlopType.ADD: 1.0, FlopType.MUL: 1.25, FlopType.DIV: 4.5}),
     "Quantiles": Quantiles(q25=1.0, q50=2.0, q75=3.5),
-    "SystemInfo": SystemInfo.model_validate(_SYSTEM),
+    "SystemInfo": SystemInfo.model_validate(_SYSTEM_INFO),
     "FlopsBenchmarkResults": FlopsBenchmarkResults.model_validate(
         {
-            "system": _SYSTEM,
+            "system": _SYSTEM_INFO,
             "benchmark_settings": {"array_size": 1000, "t_slice_target_ms": 20.0},
             "n_cycles_per_op": {"add": {"q10": 1.0, "q25": 1.25, "q50": 1.5, "q75": 2.0}},
             "estimated_flop_latencies": {"ADD": 2.0, "MUL": 3.0},
         }
     ),
-    "PerFlopTypeOverhead": PerFlopTypeOverhead.model_validate(_OVERHEAD),
-    "ExcludedFlopType": ExcludedFlopType.model_validate(_EXCLUSION),
+    "PerFlopTypeOverhead": PerFlopTypeOverhead.model_validate(_PER_FLOP_TYPE_OVERHEAD),
+    "ExcludedFlopType": ExcludedFlopType.model_validate(_EXCLUDED_FLOP_TYPE),
     "CountingOverheadResults": CountingOverheadResults.model_validate(
         {
-            "per_flop_type": [_OVERHEAD],
-            "excluded_flop_types": [_EXCLUSION],
+            "per_flop_type": [_PER_FLOP_TYPE_OVERHEAD],
+            "excluded_flop_types": [_EXCLUDED_FLOP_TYPE],
             "practical_workload_label": "example workload",
             "float_time_nsec": 100.0,
             "counted_float_time_nsec": 2500.0,
@@ -83,8 +89,8 @@ EXAMPLES = {
 WRITTEN_BY_2_8_0 = json.loads(Path(__file__).with_name("written_by_2_8_0.json").read_text(encoding="utf-8"))
 
 
-def _state(example: object) -> object:
-    """Return what makes 2 examples equal, because NaN weights and exceptions never compare equal."""
+def _comparable_value(example: object) -> object:
+    """Return a value that can be compared with `==`, because NaN weights and exceptions never compare equal."""
     if isinstance(example, FlopWeights):
         return {flop_type: None if math.isnan(weight) else weight for flop_type, weight in example.weights.items()}
     elif isinstance(example, UncountedOperationError):
@@ -106,7 +112,7 @@ def test_a_pickle_written_by_2_8_0_still_loads(name: str, protocol: str) -> None
 
     # --- assert -----------------------
     assert type(loaded) is type(EXAMPLES[name])
-    assert _state(loaded) == _state(EXAMPLES[name])
+    assert _comparable_value(loaded) == _comparable_value(EXAMPLES[name])
 
 
 @pytest.mark.parametrize("name", WRITTEN_BY_2_8_0["json"])
@@ -115,12 +121,12 @@ def test_json_written_by_2_8_0_still_loads(name: str) -> None:
     loaded = type(EXAMPLES[name]).model_validate_json(WRITTEN_BY_2_8_0["json"][name])
 
     # --- assert -----------------------
-    assert _state(loaded) == _state(EXAMPLES[name])
+    assert _comparable_value(loaded) == _comparable_value(EXAMPLES[name])
 
 
 @pytest.mark.parametrize("name", WRITTEN_BY_2_8_0["json"])
 def test_a_model_writes_the_same_json_as_2_8_0(name: str) -> None:
-    """Missing weights are written as null, and flop types by name."""
+    """The JSON text is the same as in 2.8.0, with missing weights as null and flop types by name."""
     assert EXAMPLES[name].model_dump_json(indent=4) == WRITTEN_BY_2_8_0["json"][name]
 
 

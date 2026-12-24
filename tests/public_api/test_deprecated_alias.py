@@ -7,7 +7,8 @@ from counted_float import benchmarking
 
 def test_the_deprecation_warning_points_at_the_line_that_uses_the_alias(monkeypatch) -> None:
     # --- arrange ----------------------
-    # the module binds the alias at its first use and then warns no more, so an earlier binding has to go
+    # the module stores the alias as an attribute at its first use and warns only then; deleting that
+    # attribute makes it warn again, even if an earlier test used the alias
     monkeypatch.delitem(vars(benchmarking), "run_counted_float_benchmark", raising=False)
 
     # --- act --------------------------

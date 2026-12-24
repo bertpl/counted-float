@@ -65,31 +65,8 @@ def test_evaluate_overhead_invokes_the_evaluation(monkeypatch):
     assert "fake evaluation shown" in result.output  # and rendered its result via .show()
 
 
-def test_the_old_command_name_still_runs_and_warns(monkeypatch):
-    """`benchmark-counted-float` still does the work, but says what to move to."""
-
-    # --- arrange -----------------------------------------
-    class _FakeResult:
-        def show(self) -> None:
-            click.echo("fake evaluation shown")
-
-    def _fake_evaluation() -> _FakeResult:
-        return _FakeResult()
-
-    monkeypatch.setattr(cli, "evaluate_counting_overhead", _fake_evaluation)
-
-    # --- act ---------------------------------------------
-    result = CliRunner().invoke(benchmark_counted_float)
-
-    # --- assert ------------------------------------------
-    assert result.exit_code == 0
-    assert "fake evaluation shown" in result.output  # the alias still does the work
-    assert "deprecated" in result.output
-    assert "evaluate-overhead" in result.output  # and names its replacement
-
-
-def test_the_old_command_name_warns_on_stderr(monkeypatch, capsys):
-    """The notice stays out of stdout, so that it can't end up in a redirected report."""
+def test_the_old_command_name_still_runs_and_warns(monkeypatch, capsys):
+    """`benchmark-counted-float` still does the work, and says on stderr what to move to."""
 
     # --- arrange -----------------------------------------
     class _FakeResult:
@@ -104,8 +81,9 @@ def test_the_old_command_name_warns_on_stderr(monkeypatch, capsys):
 
     # --- assert ------------------------------------------
     captured = capsys.readouterr()
-    assert captured.out == "fake evaluation shown\n"
+    assert captured.out == "fake evaluation shown\n"  # the alias still does the work, without a notice in the report
     assert "deprecated" in captured.err
+    assert "evaluate-overhead" in captured.err  # and names its replacement
 
 
 def test_a_subcommand_dispatches_through_the_group():

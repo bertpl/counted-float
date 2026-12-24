@@ -1,4 +1,4 @@
-"""These tests pin the names that each public module exports."""
+"""These tests pin the exported names of each public module."""
 
 import importlib
 

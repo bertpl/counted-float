@@ -332,7 +332,8 @@ do_not_mutate = [
 # -n 0 runs the suite serially (mutmut parallelizes across mutants itself); it overrides the
 # addopts `-n auto` -- `-p no:xdist` would instead make `-n` unrecognized and pytest refuse to start.
 # The --deselect entries drop the tests that assert on the *real* call-site filename, which the
-# trampoline reports as `trampoline.py` (they pass under a normal `make test`). The --ignore
+# trampoline reports as `trampoline.py` (they pass under a normal `make test`). One more dropped
+# test lists the public methods of each class, where mutmut adds a method per mutant. The --ignore
 # entries drop whole folders the sandbox cannot run:
 #   - tests/docs/ reads docs/ and scripts/ files mutmut does not copy into the sandbox.
 #   - tests/tooling/ tests the scripts/ files themselves, equally uncopied -- and mutation scope
@@ -348,6 +349,7 @@ pytest_add_cli_args = [
     "--deselect=tests/counting/verbosity/test_uncounted_warnings.py::test_each_call_site_is_reported_separately",
     "--deselect=tests/counting/verbosity/test_uncounted_errors.py::test_the_error_locates_the_calling_line",
     "--deselect=tests/public_api/test_deprecated_alias.py::test_the_deprecation_warning_points_at_the_line_that_uses_the_alias",
+    "--deselect=tests/public_api/test_signatures.py::test_every_public_callable_has_a_pinned_signature",
 ]
 # The whole suite, minus what the sandbox genuinely cannot run (see --ignore above). Exclusion, not
 # inclusion, for the reason given at only_mutate's old home: a listed set of directories stops being

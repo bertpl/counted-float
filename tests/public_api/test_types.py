@@ -1,6 +1,7 @@
 """These tests pin the members, base classes, fields and copy behavior of the public types."""
 
 import math
+from enum import Enum
 
 import pytest
 from pydantic import BaseModel
@@ -74,29 +75,23 @@ FLOP_TYPE_NAMES = [
 # ==================================================================================================
 #  Enums
 # ==================================================================================================
-def test_flop_type_members_values_and_order() -> None:
-    """A member's value is its name, and both serve as keys in weight files."""
-    assert [(flop_type.name, flop_type.value) for flop_type in FlopType] == [(name, name) for name in FLOP_TYPE_NAMES]
-
-
-def test_verbosity_members_values_and_order() -> None:
-    assert [(level.name, level.value) for level in Verbosity] == [
-        ("OFF", "off"),
-        ("WARNING", "warning"),
-        ("INFO", "info"),
-        ("ERROR", "error"),
-    ]
+@pytest.mark.parametrize(
+    ("enum", "members"),
+    [
+        (FlopType, [(name, name) for name in FLOP_TYPE_NAMES]),
+        (Verbosity, [("OFF", "off"), ("WARNING", "warning"), ("INFO", "info"), ("ERROR", "error")]),
+    ],
+)
+def test_the_members_values_and_order_of_a_public_enum(enum: type[Enum], members: list[tuple[str, str]]) -> None:
+    assert [(member.name, member.value) for member in enum] == members
 
 
 # ==================================================================================================
 #  Classes
 # ==================================================================================================
-def test_the_uncounted_operation_error_is_a_runtime_error() -> None:
-    assert UncountedOperationError.__bases__ == (RuntimeError,)
-
-
-def test_a_counted_float_is_a_float() -> None:
-    assert CountedFloat.__bases__ == (float,)
+@pytest.mark.parametrize(("public_type", "base"), [(UncountedOperationError, RuntimeError), (CountedFloat, float)])
+def test_the_only_base_class_of_a_public_type(public_type: type, base: type) -> None:
+    assert public_type.__bases__ == (base,)
 
 
 @pytest.mark.parametrize(
@@ -142,7 +137,7 @@ def test_the_fields_of_a_public_model(model: type[BaseModel], fields: list[str])
     ],
 )
 def test_the_module_that_a_pickle_records_for_a_public_type(public_type: type, module_name: str) -> None:
-    """A pickle finds a class by this path, so a moved class could no longer be read by older versions."""
+    """The module path stays the same, because older versions could not load a pickle of a class that has moved."""
     assert public_type.__module__ == module_name
 
 

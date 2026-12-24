@@ -2,14 +2,16 @@
 
 import pytest
 
+from counted_float._core.benchmarking.flops import FlopsBenchmarkSuite
 from counted_float._core.micro_benchmarking import InterleavedBenchmarkRunner
 from counted_float._core.models import FlopsBenchmarkType, FlopType, MicroBenchmarkResult, SingleRunResult
 from counted_float.benchmarking import run_flops_benchmark
 
-ARRAY_SIZE = 1000  # the array size of the suite: a probe's cycle count is divided by it
+ARRAY_SIZE = 1000  # this is the array size by which the benchmark suite divides a probe's cycle count
 
-# Each probe gets another timing, 12% longer than the previous one, so that a formula with a wrong probe
-# gives another latency. The growth keeps every difference above the minimum that the suite imposes.
+# Each probe gets a longer timing than the previous one, so that a formula with a wrong probe gives a
+# different latency. The growth keeps every latency above the benchmark suite's minimum, which is a
+# fraction of the ADD latency.
 CYCLES_PER_ELEMENT = {benchmark_type: 1.12**i for i, benchmark_type in enumerate(FlopsBenchmarkType)}
 
 # The latencies in cycles that follow from those timings, in the order of the JSON output. F2I and I2F
@@ -64,8 +66,8 @@ EXPECTED_LATENCIES = {
 }
 
 
-def _run_with_fixed_timings(runner: InterleavedBenchmarkRunner) -> dict[FlopsBenchmarkType, MicroBenchmarkResult]:
-    """Return 1 run per benchmark that took the fixed timing, instead of measuring."""
+def _build_fixed_timing_results(runner: InterleavedBenchmarkRunner) -> dict[FlopsBenchmarkType, MicroBenchmarkResult]:
+    """Return 1 run per benchmark, each with its fixed timing."""
     return {
         benchmark_type: MicroBenchmarkResult(
             warmup_runs=[],
@@ -79,7 +81,7 @@ def _run_with_fixed_timings(runner: InterleavedBenchmarkRunner) -> dict[FlopsBen
 
 def test_each_latency_is_computed_from_the_right_probes(monkeypatch: pytest.MonkeyPatch) -> None:
     # --- arrange ----------------------
-    monkeypatch.setattr(InterleavedBenchmarkRunner, "run", _run_with_fixed_timings)
+    monkeypatch.setattr(InterleavedBenchmarkRunner, "run", _build_fixed_timing_results)
 
     # --- act --------------------------
     latencies = run_flops_benchmark(verbose=False).estimated_flop_latencies
@@ -89,6 +91,9 @@ def test_each_latency_is_computed_from_the_right_probes(monkeypatch: pytest.Monk
     assert latencies == pytest.approx(EXPECTED_LATENCIES, rel=1e-8)
 
 
-def test_no_expected_latency_is_the_minimum_that_the_suite_imposes() -> None:
-    """A latency at the minimum of 10% of the ADD latency would hide a wrong formula."""
-    assert min(EXPECTED_LATENCIES.values()) > 0.1 * EXPECTED_LATENCIES[FlopType.ADD]
+def test_every_expected_latency_lies_above_the_minimum() -> None:
+    """Every expected latency lies above the benchmark suite's minimum, which would hide a wrong formula."""
+    assert (
+        min(EXPECTED_LATENCIES.values())
+        > FlopsBenchmarkSuite.MIN_LATENCY_ADD_FRACTION * EXPECTED_LATENCIES[FlopType.ADD]
+    )

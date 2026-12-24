@@ -1,12 +1,15 @@
 """These tests pin how each public function, constructor and method is called.
 
 Signatures are compared without annotations, because the text of an annotation differs between Python
-versions. The type hints are only checked to resolve, so that tools which read them keep working.
+versions. Of the type hints, the tests check only that `typing.get_type_hints` can resolve them,
+so that tools that read them keep working.
 """
 
+import enum
 import inspect
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from operator import attrgetter
 from typing import get_type_hints
 
 import pytest
@@ -87,15 +90,41 @@ if sys.version_info >= (3, 14):  # float.from_number is new there
     SIGNATURES[counted_float]["CountedFloat.from_number"] = "(number)"
 
 # the hints of these methods name types that are imported for type checkers only
-_HINTS_THAT_DO_NOT_RESOLVE = {"FlopCounts.show", "FlopCounts.total_weighted_cost", "FlopWeights.as_geo_mean"}
+_CALLABLES_WITH_UNRESOLVABLE_HINTS = {"FlopCounts.show", "FlopCounts.total_weighted_cost", "FlopWeights.as_geo_mean"}
 
 
-def _resolve(module: object, path: str) -> Callable:
-    """Return the callable at a dotted path inside a module."""
-    target = module
-    for name in path.split("."):
-        target = getattr(target, name)
-    return target
+# FlopCounts has its own test below. The others are enums, a class without a constructor of its own, a
+# deprecated alias, and methods that only the package itself or pydantic calls.
+_CALLABLES_WITHOUT_A_PINNED_SIGNATURE = {
+    "BuiltInData",
+    "FlopCounts",
+    "FlopCounts.note",
+    "FlopType",
+    "FlopWeights.ensure_all_flop_types_present",
+    "FlopWeights.normalize_keys_and_missing_weights",
+    "FlopWeights.serialize_weights",
+    "FlopsBenchmarkResults.normalize_latency_keys",
+    "FlopsBenchmarkResults.serialize_latencies",
+    "SystemInfo",  # its signature is empty, although its 4 fields are required
+    "Verbosity",
+    "run_counted_float_benchmark",
+}
+
+
+def _public_callables(module: object) -> Iterator[str]:
+    """Yield the path of each exported callable of a module, and of the methods that an exported class defines."""
+    for name in module.__all__:
+        if name == "run_counted_float_benchmark":  # reading the deprecated alias would warn
+            yield name
+            continue
+        exported = getattr(module, name)
+        if callable(exported):
+            yield name
+        if isinstance(exported, type):
+            for attribute in vars(exported):
+                value = getattr(exported, attribute)
+                if not attribute.startswith("_") and callable(value) and not isinstance(value, enum.Enum):
+                    yield f"{name}.{attribute}"
 
 
 def _signature_without_annotations(function: Callable) -> str:
@@ -106,23 +135,32 @@ def _signature_without_annotations(function: Callable) -> str:
 
 
 @pytest.mark.parametrize(
-    ("module", "path", "expected"),
+    ("module", "path", "expected_signature"),
     [
-        pytest.param(module, path, expected, id=f"{module.__name__}.{path}")
+        pytest.param(module, path, expected_signature, id=f"{module.__name__}.{path}")
         for module, signatures in SIGNATURES.items()
-        for path, expected in signatures.items()
+        for path, expected_signature in signatures.items()
     ],
 )
-def test_a_public_callable_keeps_its_parameters(module: object, path: str, expected: str) -> None:
-    assert _signature_without_annotations(_resolve(module, path)) == expected
+def test_a_public_callable_keeps_its_parameters(module: object, path: str, expected_signature: str) -> None:
+    assert _signature_without_annotations(attrgetter(path)(module)) == expected_signature
+
+
+@pytest.mark.parametrize("module", SIGNATURES, ids=lambda module: module.__name__)
+def test_every_public_callable_has_a_pinned_signature(module: object) -> None:
+    # --- act --------------------------
+    unpinned = set(_public_callables(module)) - set(SIGNATURES[module]) - _CALLABLES_WITHOUT_A_PINNED_SIGNATURE
+
+    # --- assert -----------------------
+    assert unpinned == set()
 
 
 def test_flop_counts_takes_1_count_per_flop_type_in_enum_order() -> None:
     # --- arrange ----------------------
-    expected = ", ".join(f"{flop_type.name}=0" for flop_type in FlopType)
+    expected_parameters = ", ".join(f"{flop_type.name}=0" for flop_type in FlopType)
 
     # --- act / assert -----------------
-    assert _signature_without_annotations(FlopCounts) == f"({expected})"
+    assert _signature_without_annotations(FlopCounts) == f"({expected_parameters})"
 
 
 @pytest.mark.parametrize(
@@ -131,14 +169,14 @@ def test_flop_counts_takes_1_count_per_flop_type_in_enum_order() -> None:
         pytest.param(module, path, id=f"{module.__name__}.{path}")
         for module, signatures in SIGNATURES.items()
         for path in signatures
-        if path not in _HINTS_THAT_DO_NOT_RESOLVE
+        if path not in _CALLABLES_WITH_UNRESOLVABLE_HINTS
     ],
 )
 def test_the_type_hints_of_a_public_callable_resolve(module: object, path: str) -> None:
     # --- arrange ----------------------
-    target = _resolve(module, path)
+    target = attrgetter(path)(module)
     if isinstance(target, type):
         target = target.__init__
 
     # --- act / assert -----------------
-    get_type_hints(target)  # raises NameError for a hint that names an unknown type
+    get_type_hints(target)  # a hint that names an unknown type raises NameError
