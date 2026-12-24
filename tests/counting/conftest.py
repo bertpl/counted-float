@@ -12,7 +12,7 @@ STDLIB_MATH_FUNCTIONS = {name: getattr(math, name) for name in PATCHED_FUNCTION_
 
 
 class FakeCountedFloat(float):
-    """A plain float that `isinstance` takes for a `CountedFloat`, because it fakes its `__class__`."""
+    """An instance is a plain float that `isinstance` takes for a `CountedFloat`, because it fakes its `__class__`."""
 
     __class__ = CountedFloat
 

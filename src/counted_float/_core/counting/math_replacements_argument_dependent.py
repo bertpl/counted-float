@@ -1,12 +1,13 @@
 """Each function in this module replaces a `math` function whose flops depend on its arguments.
 
-- `math.log`, `math.pow` and `math.fma` count fewer or cheaper flops for some constant arguments.
-- `math.hypot`, `math.dist`, `math.prod`, `math.fsum` and `math.sumprod` count more flops for longer inputs,
-  except that `math.sumprod` counts the same for 1 and 2 elements. `math.prod` counts 1 more multiplication
-  when its `start` argument is a `CountedFloat` or differs from 1.
+- `math.log`, `math.pow` and `math.fma` count fewer or cheaper flops for some constant arguments. A
+  constant argument is one that is not a `CountedFloat`.
+- `math.hypot`, `math.dist`, `math.prod`, `math.fsum` and `math.sumprod` count flops by the length of their
+  inputs.
 
 As in `math_replacements_fixed_count`, a replacement counts only when its arguments include a `CountedFloat`,
-and calls the original function before it counts.
+tests this with `type(x) is CountedFloat`, and calls the original function before it counts. That module gives
+the reasons.
 
 `ARGUMENT_DEPENDENT_REPLACEMENTS` lists the replacements, and `math_patching` puts them into `math`.
 """
@@ -189,8 +190,6 @@ def math_hypot(*coordinates: float) -> float | CountedFloat:
       - 2+ coordinates -> HYPOT + (n-2) HYPOT_XARG: the benchmarked 2-argument base cost plus
                           the measured per-extra-coordinate slope of the scaled algorithm
       - 1 coordinate   -> ABS: it computes |x|, and a port emits fabs
-    A 2-argument call counts exactly one HYPOT, unchanged from when that was the only
-    benchmarked form.
     """
     if not any(type(c) is CountedFloat for c in coordinates):
         return math_originals.hypot(*coordinates)

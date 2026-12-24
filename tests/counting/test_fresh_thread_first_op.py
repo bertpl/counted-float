@@ -232,9 +232,9 @@ def test_patch_args_cover_every_registered_patch() -> None:
     assert set(PATCHED_FUNCTION_NAMES) <= set(_PATCH_ARGS)
 
 
-# alternate patch code paths that test_math_patch_first_op_on_fresh_thread misses (it uses one argument
-# tuple per function): math.log's two-arg runtime-base form, and math.fma's constant-product (z-only)
-# branch
+# These cases cover the patch code paths that test_math_patch_first_op_on_fresh_thread misses, because it
+# uses one argument tuple per function: math.log's 2-argument runtime-base form, and math.fma's
+# constant-product (z-only) branch.
 _ALT_PATCH_CASES: list[tuple[str, Callable[[], object]]] = [
     ("log_runtime_base", lambda: math.log(CF(8.0), CF(2.0))),
 ]

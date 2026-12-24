@@ -48,7 +48,7 @@ def make_probe_wrapper(monkeypatch):
 
         monkeypatch.setitem(math_replacements_reporting._uncounted_originals, name, original)
         probe_names.append(name)
-        return math_replacements_reporting._make_uncounted_wrapper(name, f"{name} consequence")
+        return math_replacements_reporting._make_reporting_replacement(name, f"{name} consequence")
 
     yield make
     for name in probe_names:

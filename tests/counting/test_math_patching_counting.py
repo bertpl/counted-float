@@ -97,7 +97,7 @@ def test_math_isclose_negative_tolerance_counts_nothing(thread_counter):
 
 _FAKE = FakeCountedFloat(0.5)
 _FAKE_PAIR = [_FAKE, _FAKE]
-# the arguments of the functions that need another call than f(_FAKE)
+# The test below calls a function with 1 argument, _FAKE, unless this dict gives other arguments.
 _FAKE_ARGS = {
     "acosh": (FakeCountedFloat(2.0),),
     "fma": (_FAKE, _FAKE, _FAKE),
@@ -136,13 +136,15 @@ def test_math_function_does_not_count_an_object_that_fakes_its_class(thread_coun
 @pytest.mark.parametrize(
     "call",
     [
-        pytest.param(lambda constant: math.log(CountedFloat(8.0), constant(2.0)), id="log base"),
-        pytest.param(lambda constant: math.log(constant(8.0), CountedFloat(2.0)), id="log operand"),
-        pytest.param(lambda constant: math.pow(CountedFloat(3.0), constant(2.0)), id="pow exponent"),
-        pytest.param(lambda constant: math.pow(constant(2.0), CountedFloat(3.0)), id="pow base"),
-        pytest.param(lambda constant: math.prod([CountedFloat(3.0)] * 2, start=constant(1.0)), id="prod start"),
+        pytest.param(lambda constant_type: math.log(CountedFloat(8.0), constant_type(2.0)), id="log base"),
+        pytest.param(lambda constant_type: math.log(constant_type(8.0), CountedFloat(2.0)), id="log operand"),
+        pytest.param(lambda constant_type: math.pow(CountedFloat(3.0), constant_type(2.0)), id="pow exponent"),
+        pytest.param(lambda constant_type: math.pow(constant_type(2.0), CountedFloat(3.0)), id="pow base"),
         pytest.param(
-            lambda constant: math.fma(constant(2.0), constant(3.0), CountedFloat(4.0)),
+            lambda constant_type: math.prod([CountedFloat(3.0)] * 2, start=constant_type(1.0)), id="prod start"
+        ),
+        pytest.param(
+            lambda constant_type: math.fma(constant_type(2.0), constant_type(3.0), CountedFloat(4.0)),
             id="fma factors",
             marks=pytest.mark.skipif(not hasattr(math, "fma"), reason="math.fma exists from Python 3.13"),
         ),

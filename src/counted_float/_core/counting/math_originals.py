@@ -3,12 +3,13 @@
 While a counting context is open, `math.sqrt` is a replacement that counts flops. It calls
 `math_originals.sqrt` to compute the result.
 
-At import, each name only gets a default. When a context opens and no other is open, `math_patching` sets the
-names to the functions that `math` holds at that moment, because another package may have patched `math` in the
-meantime.
+At import, each name gets the function that `math` holds at that moment, or a stand-in when this Python version
+lacks the function. When a context opens and no other is open, `math_patching` sets the names again, because
+another package may have patched `math` in the meantime.
 
 The names are written out, because a type checker can't resolve a name that is created at runtime. A test
-checks that they match the tables of replacements. They are not the keys of a dict, because reading a module
+checks that they match the tables of replacements in `math_replacements_fixed_count` and
+`math_replacements_argument_dependent`. The functions are not stored in a dict, because reading a module
 attribute is faster.
 """
 
@@ -31,8 +32,8 @@ def _unavailable_stand_in(name: str, minimum_version: str) -> Callable[..., Neve
     where `math` has it. The stand-ins exist so that every name in this module is callable on
     every supported Python version. A `None` would fail type checking where a replacement calls it.
 
-    A stand-in is declared to return `Never`: a type checker accepts a call that never returns in a
-    replacement that returns `float` and in one that returns `bool`.
+    A stand-in is declared to return `Never`, because a type checker accepts a `Never` value both
+    where a replacement returns `float` and where one returns `bool`.
 
     Args:
         name: Name of the `math` function that is missing here.

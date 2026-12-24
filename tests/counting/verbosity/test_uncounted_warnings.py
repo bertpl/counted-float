@@ -372,7 +372,7 @@ def test_uncounted_functions_exist_in_math(function_name):
 # ==================================================================================================
 #  The wrapper factory itself
 # ==================================================================================================
-# Direct tests of _make_uncounted_wrapper: the module-level REPORTING_REPLACEMENTS table is built at
+# Direct tests of _make_reporting_replacement: the module-level REPORTING_REPLACEMENTS table is built at
 # import time, so only a factory call made inside a test exercises the closure where mutation
 # attribution can see it.
 def test_a_wrapper_delegates_untouched_when_nobody_reports(make_probe_wrapper, logged_lines):

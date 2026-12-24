@@ -3,9 +3,7 @@
 A replacement counts nothing. When an argument is a `CountedFloat`, and the calling thread reports uncounted
 operations, the replacement reports the call: as a printed line, or as an exception at `Verbosity.ERROR`.
 
-`REPORTING_REPLACEMENTS` lists the replacements. `math_patching` puts them into `math` only while a context
-with another verbosity than `Verbosity.OFF` is open. Otherwise these functions stay untouched, because their
-replacements would have nothing to report.
+`REPORTING_REPLACEMENTS` lists the replacements, and `math_patching` puts them into `math`.
 """
 
 from __future__ import annotations
@@ -19,10 +17,9 @@ from .verbosity import Verbosity, report_uncounted_operation
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-# The math functions that meet CountedFloat values without counting them, mapped to what each such
-# call costs the count. Kept in step with the coverage table in the math-patching docs: the
-# not-instrumented functions hand back plain floats, which stops counting downstream. Their
-# replacements only report — the results are the originals', untouched.
+# This dict maps each `math` function that is not counted to the consequence of calling it with a
+# `CountedFloat`. The functions return plain floats, so later operations on their results are not counted
+# either. The coverage table in the math-patching docs takes these functions from this dict.
 _BREAKS_CONTAGION = "uncounted; result is a plain float"
 _UNCOUNTED_MATH: dict[str, str] = {
     "frexp": _BREAKS_CONTAGION,
@@ -37,7 +34,7 @@ _UNCOUNTED_MATH: dict[str, str] = {
 _uncounted_originals: dict[str, Callable[..., object]] = {}
 
 
-def _make_uncounted_wrapper(name: str, consequence: str) -> Callable[..., object]:
+def _make_reporting_replacement(name: str, consequence: str) -> Callable[..., object]:
     """Build the report-and-delegate replacement for one uninstrumented math function.
 
     Args:
@@ -56,8 +53,7 @@ def _make_uncounted_wrapper(name: str, consequence: str) -> Callable[..., object
         # deliberately uncounted, so they are not reported either) — so those threads skip the report
         # without walking the arguments.
         #
-        # Keyword values are scanned too: a CountedFloat passed by keyword is as unseen by the count
-        # as one in a positional slot.
+        # Keyword values are scanned too, because a CountedFloat passed by keyword is not counted either.
         level = thread_reporting_level()
         if level is not Verbosity.OFF and any(type(arg) is CountedFloat for arg in (*args, *kwargs.values())):
             report_uncounted_operation(level, name, consequence)
@@ -67,5 +63,5 @@ def _make_uncounted_wrapper(name: str, consequence: str) -> Callable[..., object
 
 
 REPORTING_REPLACEMENTS: dict[str, Callable[..., object]] = {
-    name: _make_uncounted_wrapper(name, consequence) for name, consequence in _UNCOUNTED_MATH.items()
+    name: _make_reporting_replacement(name, consequence) for name, consequence in _UNCOUNTED_MATH.items()
 }

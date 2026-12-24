@@ -271,7 +271,7 @@ def generate_builtin_data_table() -> str:
 # ==================================================================================================
 #  math-coverage table
 # ==================================================================================================
-# Membership comes from the patch tables in the library; what follows is only how each function is
+# Membership comes from the tables of replacements in the library; what follows is only how each function is
 # presented and in what order. Every currently patched function must appear in one of the two
 # instrumented buckets, so patching something new breaks this generator until its row is decided —
 # which is what keeps the table from drifting behind the code.
@@ -321,9 +321,9 @@ _MATH_DECOMPOSED_CELL = (
     "`fsum` → (n−1) ADD; "
     "1-argument `hypot` → ABS; 1-D `dist` → SUB + ABS"
 )
-# The patch tables hold these functions only where `math` has them, so an older Python version lacks them
-# there. The committed docs table lists them on every version, and the note on each function says from which
-# version it exists.
+# On an older Python version, `math` lacks these functions, so the tables of replacements don't list them. The
+# committed docs table lists them on every version, and the note on each function says from which version it
+# exists.
 _MATH_VERSION_GATED = {"fma", "fmax", "fmin", "isnormal", "issubnormal", "signbit"}
 
 
@@ -335,11 +335,11 @@ def _math_names_by_reason(reason: str) -> list[str]:
 def generate_math_coverage_table() -> str:
     """The `math`-coverage table in the patching docs, derived from the classification tables."""
     presented_as_instrumented = set(_MATH_INSTRUMENTED_ORDER) | set(_MATH_DECOMPOSED)
-    patched = FIXED_COUNT_REPLACEMENTS.keys() | ARGUMENT_DEPENDENT_REPLACEMENTS.keys()
-    if unpresented := patched - presented_as_instrumented:
+    patched_names = FIXED_COUNT_REPLACEMENTS.keys() | ARGUMENT_DEPENDENT_REPLACEMENTS.keys()
+    if unpresented := patched_names - presented_as_instrumented:
         raise ValueError(f"patched but missing from the coverage table: {sorted(unpresented)}")
-    if fictional := presented_as_instrumented - patched - _MATH_VERSION_GATED:
-        raise ValueError(f"presented as patched but not in the patch tables: {sorted(fictional)}")
+    if fictional := presented_as_instrumented - patched_names - _MATH_VERSION_GATED:
+        raise ValueError(f"presented as patched but not in the tables of replacements: {sorted(fictional)}")
 
     instrumented = ", ".join(
         f"`{name}`" + (f" {note}" if (note := _MATH_INSTRUMENTED_NOTES.get(name)) else "")

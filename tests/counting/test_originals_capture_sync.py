@@ -1,14 +1,14 @@
-"""Every patched `math` function must have a name in `math_originals`, and re-capture must rebind it.
+"""Every patched `math` function must have a name in `math_originals`, and re-capture must set it again.
 
-`math_originals` declares a module-level name per patched function, because the replacements call
-`math_originals.<name>`, and a type checker can't resolve a name that is created at runtime. That
-leaves the list of names written in 2 places: these declarations and the tables of replacements.
+`math_originals` writes out a module-level name per patched function. That leaves the list of names written
+in 2 places: these declarations and the tables of replacements.
 
-Everything downstream of the declarations is derived. Re-capture rebinds them in a loop over the
-patch table rather than name by name, so there is no third or fourth copy to drift. The 2 tests
-here cover exactly what remains: that the 2 lists agree, and that the loop really does move the
-names that the replacements read — the one thing no amount of reading the source can confirm,
-since setting a module attribute by a computed name is invisible to static analysis.
+When a context opens and no other is open, `_capture_originals` sets the names to the current functions of
+`math`. In this module, that is called the re-capture. It loops over the table of counting replacements, so it
+needs no list of names of its own.
+
+The tests here check that the 2 lists agree, and that the re-capture sets every name that the replacements
+read. Static analysis can't check the re-capture, because it sets module attributes by a computed name.
 """
 
 import ast
@@ -40,9 +40,9 @@ def _declared_original_names() -> set[str]:
 def test_the_patch_table_matches_the_declared_originals():
     """Every patched function has a name in `math_originals`, and vice versa.
 
-    Compared over the functions this interpreter actually has: the names are declared
-    unconditionally (with a stand-in where the function is absent), while the patch table registers
-    the version-gated ones only when they exist.
+    The test compares only the functions that this interpreter has. `math_originals` declares every name (with
+    a stand-in where the function is absent), while the table of counting replacements registers the
+    version-gated functions only when they exist.
     """
     # --- arrange ----------------------
     declared = _declared_original_names()

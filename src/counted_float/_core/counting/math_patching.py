@@ -4,8 +4,10 @@ It handles 2 sets of replacements:
 
 - The **counting** replacements are installed while at least 1 `FlopCountingContext` is open. They come from
   `math_replacements_fixed_count` and `math_replacements_argument_dependent`.
-- The **reporting** replacements are installed while at least 1 open context has another verbosity than
-  `Verbosity.OFF`. They come from `math_replacements_reporting`.
+- The **reporting** replacements report the calls of functions that can't be counted. They are installed while
+  at least 1 open context has another verbosity than `Verbosity.OFF`, and come from
+  `math_replacements_reporting`. Otherwise the functions that they replace stay untouched, because the
+  replacements would have nothing to report.
 
 Importing `counted_float` changes nothing in `math`.
 
@@ -35,7 +37,7 @@ from .math_replacements_reporting import REPORTING_REPLACEMENTS, _uncounted_orig
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-# This table maps the name of each patched `math` function to its counting replacement.
+# The reporting replacements are not in this table, because they are installed and removed separately.
 _PATCHES: dict[str, Callable[..., object]] = {**FIXED_COUNT_REPLACEMENTS, **ARGUMENT_DEPENDENT_REPLACEMENTS}
 
 # the math functions saved at patch time, to be restored at unpatch time
@@ -60,6 +62,9 @@ def _capture_originals() -> None:
     `_saved_originals` holds the functions to restore, and is cleared once they are restored. `math_originals` holds the
     functions that the replacements call, and is never cleared: when `math` is restored, a replacement can
     still be running on another thread.
+
+    Call this function only while the counting replacements are not installed. Otherwise it would save the
+    replacements as the originals.
     """
     _saved_originals.clear()
     for name in _PATCHES:

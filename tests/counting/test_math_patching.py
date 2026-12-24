@@ -140,8 +140,9 @@ def test_capture_originals_keeps_both_original_tables_in_sync():
 # ==================================================================================================
 @pytest.mark.parametrize("fname", ["fma", "fmax", "fmin", "isnormal", "issubnormal", "signbit"])
 def test_version_gated_stand_in_raises(fname: str) -> None:
-    # the stand-ins exist so every name in math_originals is callable on an interpreter predating its
-    # function; calling one must raise rather than silently return a value
+    # the stand-ins exist so that every name in math_originals is callable on a Python version whose `math`
+    # lacks the function; calling one must raise NotImplementedError, because a silently returned value would
+    # be wrong
     # --- arrange ----------------------
     stand_in = getattr(math_originals, f"_math_{fname}_unavailable")
 
