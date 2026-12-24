@@ -88,6 +88,26 @@ def test_the_old_command_name_still_runs_and_warns(monkeypatch):
     assert "evaluate-overhead" in result.output  # and names its replacement
 
 
+def test_the_old_command_name_warns_on_stderr(monkeypatch, capsys):
+    """The notice stays out of stdout, so that it can't end up in a redirected report."""
+
+    # --- arrange -----------------------------------------
+    class _FakeResult:
+        def show(self) -> None:
+            click.echo("fake evaluation shown")
+
+    monkeypatch.setattr(cli, "evaluate_counting_overhead", _FakeResult)
+
+    # --- act ---------------------------------------------
+    # capsys keeps the 2 streams apart, which CliRunner can't do on the oldest supported click version
+    benchmark_counted_float.main([], standalone_mode=False)
+
+    # --- assert ------------------------------------------
+    captured = capsys.readouterr()
+    assert captured.out == "fake evaluation shown\n"
+    assert "deprecated" in captured.err
+
+
 def test_a_subcommand_dispatches_through_the_group():
     """Invoking via the group covers the dispatch path a real `counted_float <cmd>` call takes."""
     result = CliRunner().invoke(cli.cli, ["show-data"])
@@ -103,7 +123,7 @@ def test_the_old_command_name_is_hidden_from_help():
 
 
 def test_benchmark_output_round_trip(tmp_path: Path, monkeypatch):
-    """`benchmark --output` writes JSON that loads back through the built-in-data path unchanged."""
+    """`benchmark --output` writes indented JSON that loads back through the built-in-data path unchanged."""
 
     # --- arrange -----------------------------------------
     # patch out the actual benchmark run (slow) with a realistic built-in result
@@ -116,8 +136,9 @@ def test_benchmark_output_round_trip(tmp_path: Path, monkeypatch):
 
     # --- assert ------------------------------------------
     assert result.exit_code == 0
-    round_tripped = FlopsBenchmarkResults.model_validate_json(output_path.read_text(encoding="utf-8"))
-    assert round_tripped == results
+    written = output_path.read_text(encoding="utf-8")
+    assert written == results.model_dump_json(indent=4) + "\n"
+    assert FlopsBenchmarkResults.model_validate_json(written) == results
 
 
 def test_benchmark_echoes_the_output_path(tmp_path: Path, monkeypatch):
