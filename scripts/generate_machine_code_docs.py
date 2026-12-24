@@ -190,7 +190,7 @@ class MachineCodePage:
     """One flop cost's page: the probe pair whose latency difference prices it.
 
     Attributes:
-        flop_type: The flop type whose latency formula gives the page its probe pair.
+        flop_type: The flop type of the page. Its latency formula determines the probe pair.
         kind: The overview page's grouping bucket the flop cost belongs to.
         rationale: Cost-model table note for grey-zone cases — filled only where the pricing
             choice needs defending beyond the kind's default rule.
@@ -206,17 +206,17 @@ class MachineCodePage:
 
     @property
     def doc_name(self) -> str:
-        """Return the file name of the page under docs/machine_code/, without extension."""
+        """Return the file name of the flop type's page, without extension."""
         return self.flop_type.lower()
 
     @property
     def base_probe(self) -> str:
-        """Return the function name of the subtracted probe (diff "before" side), the first one if there are several."""
+        """Return the function name of the first subtracted probe, whose loop is the "before" side of the diff."""
         return f"f_{LATENCY_FORMULAS[self.flop_type].subtracted_probes[0]}"
 
     @property
     def extended_probe(self) -> str:
-        """Return the function name of the probe carrying the extra operation (diff "after" side)."""
+        """Return the function name of the probe with extra operations, whose loop is the "after" side of the diff."""
         return f"f_{LATENCY_FORMULAS[self.flop_type].probe}"
 
 

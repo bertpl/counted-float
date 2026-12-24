@@ -66,19 +66,25 @@ class FlopsBenchmarkSuite:
     #  Main API
     # --------------------------------------------------------------------------
     def run(self) -> FlopsBenchmarkResults:
-        """Run entire flops benchmarking suite and return the results as a FlopsBenchmarkResults object.
+        """Run the entire flops benchmark suite and return its results.
 
         All benchmarks run round-robin interleaved (see InterleavedBenchmarkRunner): each
         measurement round runs every benchmark for one ~t_slice_target_ms slice, in an
         order re-shuffled per round, so machine-wide disturbances cancel when a latency formula
         subtracts the timing of one probe from that of another.
 
-        Per-benchmark latency is estimated from the q10 of its recorded slices: contention is
-        strictly additive noise, so a low quantile approaches the uncontended latency (q10
-        rather than the minimum, so a single too-low CPU-frequency sample cannot select the
-        worst conversion outlier).
+        Per-benchmark latency is estimated from the q10 (10% quantile) of its recorded slices.
+        Contention only ever adds time, so a low quantile approaches the uncontended latency.
+        The minimum is not used, because a single CPU-frequency sample that is too low would make
+        1 slice look too fast in cycles.
 
         Progress goes to the shared benchmark console (silenced via output_quiet).
+
+        If the CPU frequency is unavailable, the run issues a `RuntimeWarning` and reports nanoseconds,
+        not cycles.
+
+        Raises:
+            RuntimeError: If the C math library, which some probes call directly, is not found.
         """
         # a missing CPU-frequency reading makes the ns->cycles conversion fall back to 1 GHz
         # (see convert_nsecs_to_cycles), so the reported per-op "cycle" figures are then really
@@ -114,7 +120,8 @@ class FlopsBenchmarkSuite:
         )
         raw_results = runner.run()
 
-        # The timings are in cycles per array element, because each probe executes its operations once per element.
+        # Each probe executes its operations once per array element, so dividing by the array size gives the cycles
+        # per element.
         q10s = {
             benchmark_type: result.get_cycles_per_exec_quantile(q=0.10) / self.array_size
             for benchmark_type, result in raw_results.items()

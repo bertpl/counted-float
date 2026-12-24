@@ -35,7 +35,11 @@ class LatencyFormula:
     divisor: int = 1
 
     def compute_latency(self, q10s: Mapping[FlopsBenchmarkType, float]) -> float:
-        """Return the latency for these timings, which is zero or negative when noise exceeds the difference."""
+        """Return the latency, which is zero or negative when noise exceeds the difference.
+
+        Args:
+            q10s: The timing of each probe per array element, as the 10% quantile of its runs.
+        """
         return (q10s[self.probe] - fmean(q10s[probe] for probe in self.subtracted_probes)) / self.divisor
 
 

@@ -37,7 +37,7 @@ def flops_probe_specs() -> list[ProbeSpec]:
     order.
 
     Raises:
-        RuntimeError: If no C math library is found, which some probes call directly.
+        RuntimeError: If the C math library, which some probes call directly, is not found.
     """
     # The probes are imported here and not at module level, because importing them loads numba and binds functions
     # of the C math library. If that import fails, running the benchmark fails, but importing this package still works.
@@ -90,6 +90,7 @@ def flops_probe_specs() -> list[ProbeSpec]:
         ProbeSpec(FBT.ADD_SUMPROD8, probes.f_add_sumprod8, ArrayGenerator.lin_range(-1.0, 1.0)),
         ProbeSpec(FBT.ADD_LOG1P, probes.f_add_log1p, ArrayGenerator.lin_range(1e10, 1e100)),
         ProbeSpec(FBT.ADD_LOG1P_EXPM1, probes.f_add_log1p_expm1, ArrayGenerator.lin_range(1e10, 1e100)),
+        # fmod/remainder: each input value is also the divisor, so the range excludes zero
         ProbeSpec(FBT.ADD_FMOD, probes.f_add_fmod, ArrayGenerator.log_range(1e-16, 1e16)),
         ProbeSpec(FBT.ADD_REMAINDER, probes.f_add_remainder, ArrayGenerator.log_range(1e-16, 1e16)),
         # tanh saturates to +/-1 via a cheap early-return for |arg| > ~20, so (unlike the
