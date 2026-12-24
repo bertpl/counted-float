@@ -95,7 +95,7 @@ def test_math_isclose_negative_tolerance_counts_nothing(thread_counter):
 
 
 def test_math_function_does_not_count_an_object_that_fakes_its_class(thread_counter):
-    """Like the operators, a patched function counts only a real `CountedFloat`, not a stand-in for one."""
+    """Like the operators, a patched function counts only a real `CountedFloat`, not an object that fakes its class."""
 
     # --- arrange ----------------------
     class FakeCountedFloat:

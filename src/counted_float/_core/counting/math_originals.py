@@ -1,14 +1,14 @@
-"""This module holds the original of each `math` function that counts flops inside a counting context.
+"""This module holds the original `math` functions that the counting replacements call.
 
-While a context is open, `math.sqrt` is our own version, which calls `math_originals.sqrt` to compute the
-result.
+While a counting context is open, `math.sqrt` is a replacement that counts flops. It calls
+`math_originals.sqrt` to compute the result.
 
 The functions that the names get here, at import, are only defaults. When the first context opens,
 `math_patching` replaces them with the functions that `math` holds at that moment, because another package may
 have patched `math` in the meantime.
 
 The names are written out, because a type checker can't resolve a name that is created at runtime. A test
-checks that they are the names of the functions that get replaced.
+checks that they match the tables of replacements.
 """
 
 from __future__ import annotations

@@ -1,8 +1,8 @@
 """This module lists the public `math` functions that need no replacement, each with the reason.
 
 All other public `math` functions have a replacement that counts or reports. A test checks that every
-function belongs to exactly 1 of these groups. So when a new Python version adds a function to `math`, that
-test fails until someone decides how to count the function.
+function is in exactly 1 of these groups, so it fails when a new Python version adds a function to `math` that
+is in none of them.
 """
 
 _NOT_PATCHED_DUNDER = "counted already, through the CountedFloat dunder it dispatches to"
