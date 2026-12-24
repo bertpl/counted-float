@@ -12,7 +12,7 @@ class MicroBenchmark(ABC):
     """Base class for micro-benchmarks: a benchmark defines what is timed, a runner how often and when.
 
     A child class implements `_run_benchmark`, the code to time. It overrides a preparation hook only
-    when it has something to prepare; time spent in these hooks is not counted.
+    when it has something to prepare; the time spent in the hooks is not part of a result.
 
     Each runner calls its own method for 1 prepared, timed run:
 

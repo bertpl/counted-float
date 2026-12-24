@@ -34,9 +34,9 @@ class BisectionWorkload(MicroBenchmark):
     """The practical workload, on plain floats or on CountedFloats that are counted.
 
     The counted variant needs an open FlopCountingContext, because math.lgamma is only patched — and
-    the zero function's call only counted and type-preserving — while one is open. It enters the
-    context inside the timed region, where the fixed patch/unpatch cost amortizes over the run's
-    target duration.
+    the zero function's call only counted and type-preserving — while one is open. The workload
+    opens this context inside the timed region, where the fixed patch/unpatch cost amortizes over
+    the run's target duration.
     """
 
     def __init__(self, *, in_counting_context: bool) -> None:
