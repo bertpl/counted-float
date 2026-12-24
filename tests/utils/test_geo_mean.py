@@ -27,7 +27,7 @@ def test_geo_mean(values: list, expected_result: float):
 
 
 def test_geo_mean_nan_propagates():
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     assert math.isnan(geo_mean([1.0, math.nan, 4.0]))
 
 
@@ -40,7 +40,7 @@ def test_geo_mean_nan_propagates():
 )
 def test_geo_mean_rejects_degenerate_input(values: list, message: str):
     # empty input and negative values would silently poison downstream aggregates
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     with pytest.raises(ValueError, match=f"^{message}$"):
         geo_mean(values)
 

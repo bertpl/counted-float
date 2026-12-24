@@ -121,7 +121,7 @@ def test_reflected_operators_of_foreign_type_win(thread_counter: ThreadLocalFlop
     cf = CountedFloat(1.5)
     foreign = ReflectedOps()
 
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     assert cf + foreign == "radd"
     assert cf - foreign == "rsub"
     assert cf * foreign == "rmul"
@@ -142,7 +142,7 @@ def test_reflected_operators_of_foreign_type_win(thread_counter: ThreadLocalFlop
 def test_arithmetic_with_unsupported_operand_raises(
     op: Callable, other: object, thread_counter: ThreadLocalFlopCounter
 ):
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     # error parity with plain float (the exact message varies: str.__rmul__ raises its own
     # "can't multiply sequence" TypeError, exactly as for plain float)
     with pytest.raises(TypeError):
@@ -153,7 +153,7 @@ def test_arithmetic_with_unsupported_operand_raises(
 
 
 def test_ordering_with_unsupported_operand_raises(thread_counter: ThreadLocalFlopCounter):
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     with pytest.raises(TypeError):
         _ = CountedFloat(1.5) < "abc"
     assert thread_counter.total_count() == 0

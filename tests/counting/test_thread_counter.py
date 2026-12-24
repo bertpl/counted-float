@@ -46,7 +46,7 @@ def test_thread_counter_count_attributes(thread_counter, incr_flop):
     incr_flop("ADD")
     incr_flop("MUL")
 
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     assert thread_counter.ADD == 1, "ADD count is incorrect"
     assert thread_counter.MUL == 1, "MUL count is incorrect"
     for attr in FlopCounts.field_names():
@@ -54,7 +54,7 @@ def test_thread_counter_count_attributes(thread_counter, incr_flop):
 
 
 def test_thread_counter_unknown_attribute_raises(thread_counter):
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     with pytest.raises(AttributeError, match=r"^'ThreadLocalFlopCounter' object has no attribute 'NOT_A_FLOP_TYPE'$"):
         _ = thread_counter.NOT_A_FLOP_TYPE
 
@@ -165,7 +165,7 @@ def test_pause_swap_keeps_live_untouched(thread_counter, incr_flop):
 #  Verbosity
 # ==================================================================================================
 def test_verbosity_defaults_to_off(thread_counter):
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     assert thread_counter.verbosity() == Verbosity.OFF
 
 

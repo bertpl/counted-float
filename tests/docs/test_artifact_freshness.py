@@ -54,7 +54,7 @@ def test_fingerprint_changes_when_any_declared_input_changes(changed, reason):
     baseline = RenderedFile(path=Path("/repo/out.webp"), inputs=lambda: ["capture", "190", "0.6.1"])
     variant = RenderedFile(path=Path("/repo/out.webp"), inputs=lambda: changed)
 
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     assert baseline.fingerprint() != variant.fingerprint(), f"{reason} did not change the fingerprint"
 
 
@@ -64,7 +64,7 @@ def test_fingerprint_does_not_collide_on_regrouped_inputs():
     left = RenderedFile(path=Path("/repo/out.webp"), inputs=lambda: ["ab", "c"])
     right = RenderedFile(path=Path("/repo/out.webp"), inputs=lambda: ["a", "bc"])
 
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     assert left.fingerprint() != right.fingerprint()
 
 
@@ -93,7 +93,7 @@ def test_recorded_fingerprints_survive_a_reload(tmp_path):
     artifacts = [RenderedFile(path=tmp_path / "out.webp", inputs=lambda: ["inputs"])]
     _manager(artifacts, tmp_path).record_fingerprints()
 
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     assert _manager(artifacts, tmp_path).check() == []
 
 
@@ -122,7 +122,7 @@ def test_unproducible_artifact_without_fingerprint_is_skipped(tmp_path):
     target.write_text("whatever", encoding="utf-8")
     artifact = GeneratedFile(path=target, produce=lambda: "different", producible_here=False)
 
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     assert _manager([artifact], tmp_path).check() == []
 
 
@@ -158,6 +158,6 @@ def test_rendered_artifact_never_asks_for_content(tmp_path):
     # --- arrange ----------------------
     artifact = RenderedFile(path=tmp_path / "out.webp", inputs=lambda: ["inputs"])
 
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     with pytest.raises(NotImplementedError, match="fingerprint"):
         artifact.intended_content()

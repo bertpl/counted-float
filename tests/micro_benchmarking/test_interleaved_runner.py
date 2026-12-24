@@ -74,7 +74,7 @@ def test_controller_calibrates_after_two_on_target_slices():
     controller = SliceController(t_slice_target_nsecs=1e6)
     controller.n_executions = 1000
 
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     controller.record_slice(t_nsecs=1.05e6)  # within 20% of target
     assert not controller.is_calibrated
     controller.record_slice(t_nsecs=0.95e6)  # second consecutive on-target slice
@@ -358,7 +358,7 @@ def test_calibration_needs_two_consecutive_on_target_slices():
     # --- arrange ----------------------
     controller = _fresh_controller()
 
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     controller.record_slice(_TARGET)
     assert not controller.is_calibrated  # one is not enough
 

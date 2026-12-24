@@ -96,7 +96,7 @@ class SliceController:
             self._rescale(self._adjust_factor(t_nsecs, target), max_factor=self.MAX_ADJUST_FACTOR_CALIBRATED)
 
     # --------------------------------------------------------------------------
-    #  Internals
+    #  Helpers
     # --------------------------------------------------------------------------
     @staticmethod
     def _adjust_factor(t_nsecs: float, target: float) -> float:
@@ -216,7 +216,7 @@ class InterleavedBenchmarkRunner[K]:
         }
 
     # --------------------------------------------------------------------------
-    #  Internals
+    #  Helpers
     # --------------------------------------------------------------------------
     def _run_round(
         self,

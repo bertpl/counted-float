@@ -29,7 +29,7 @@ INCREMENT_TARGET_CASES = [
 
 def test_increment_target_cases_cover_every_level_paused_and_unpaused():
     """INCREMENT_TARGET_CASES has a row for every (verbosity level, paused) pair, and no other rows."""
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     assert {(level, paused) for level, paused, *_ in INCREMENT_TARGET_CASES} == {
         (level, paused) for level in Verbosity for paused in (False, True)
     }

@@ -32,7 +32,7 @@ def test_repr_matches_str():
     # --- arrange ----------------------
     model = _Sample(a=1, b="hello")
 
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     assert repr(model) == str(model)
 
 
@@ -45,7 +45,7 @@ def test_show_prints_the_str_rendering(capsys):
 
 
 def test_str_passes_the_display_context():
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     assert '"v": "shown"' in str(_DisplayAware(v=1))
 
 

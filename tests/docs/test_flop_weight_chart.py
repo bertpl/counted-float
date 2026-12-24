@@ -37,7 +37,7 @@ from flop_weight_chart import (
 @pytest.mark.parametrize("theme", THEMES, ids=[theme.name for theme in THEMES])
 def test_svg_is_byte_identical_across_calls(theme):
     """Byte-compare is only a usable check if the generator is deterministic."""
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     assert build_svg(theme) == build_svg(theme)
 
 
@@ -76,7 +76,7 @@ def test_every_theme_gets_its_own_surface():
 # ==================================================================================================
 def test_axis_bounds_cover_every_plotted_weight():
     """A weight outside the axis renders as a zero-height bar, which looks like a missing series."""
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     build_svg(LIGHT_THEME)  # raises via _check_within_axis if the data outgrew the axis
 
 
@@ -85,7 +85,7 @@ def test_out_of_range_weight_is_rejected():
     # --- arrange ----------------------
     too_small = [("arm64", "MINUS", Y_MIN / 2)]
 
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     with pytest.raises(ValueError, match="outside the chart's y axis"):
         _check_within_axis(too_small)
 

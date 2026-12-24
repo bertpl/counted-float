@@ -233,7 +233,7 @@ def test_flop_weights_show(key_filter: str, rounding_mode: str | None):
     # --- arrange ----------------------
     flop_weights = get_builtin_flop_weights(key_filter, rounding_mode)
 
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     flop_weights.show()
 
 

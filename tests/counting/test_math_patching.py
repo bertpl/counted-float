@@ -60,7 +60,7 @@ def test_third_party_math_patches_are_delegated_through_and_restored():
 
     math.sqrt = third_party_sqrt
     try:
-        # --- act & assert -------------
+        # --- act / assert -------------
         with FlopCountingContext() as ctx:
             result = math.sqrt(CountedFloat(4.0))
 
@@ -157,6 +157,6 @@ def test_remove_uncounted_math_patches_is_a_noop_when_none_installed() -> None:
     assert math_patching._reporting_thread_count == 0
 
     # --- act / assert -----------------
-    # This must not raise or touch the math module.
+    # Removing patches that were never applied must not raise or touch the math module.
     math_patching.remove_uncounted_math_patches()
     assert math_patching._reporting_thread_count == 0

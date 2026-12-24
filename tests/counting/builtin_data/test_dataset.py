@@ -186,5 +186,5 @@ def test_show_renders_integer_weights():
     tree = FlopWeightsTreeView.from_nested_dict(name="ALL", nested_dict={"cpus": int_weights})
 
     # --- act / assert -----------------
-    # This must not raise; it exercises the branch for integer weights.
+    # This call must not raise.
     tree.show()

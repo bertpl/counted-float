@@ -22,18 +22,15 @@ class FlopsBenchmarkResults(JsonReprModel):
     # --------------------------------------------------------------------------
     #  Fields
     # --------------------------------------------------------------------------
-    # meta-data
     system: SystemInfo
     benchmark_settings: BenchmarkSettings
 
-    # results
     n_cycles_per_op: dict[FlopsBenchmarkType, Quantiles]  # number of cpu cycles per element in array
     estimated_flop_latencies: dict[FlopType, float]  # number of cpu cycles per flop type
 
     # --------------------------------------------------------------------------
     #  Serialization
     # --------------------------------------------------------------------------
-    # The keys are handled as in FlopWeights.
     @field_validator("estimated_flop_latencies", mode="before")
     @classmethod
     def normalize_latency_keys(cls, v: object) -> object:

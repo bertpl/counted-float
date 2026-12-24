@@ -311,7 +311,6 @@ def build_svg(theme: Theme) -> str:
         )
 
     # --- category axis --------------------------
-    # The axis line is dashed across the elision.
     dash_left = break_centre - BREAK_DASH_SPAN / 2
     dash_right = break_centre + BREAK_DASH_SPAN / 2
     for x1, x2 in [(float(PLOT_LEFT), dash_left), (dash_right, plot_right)]:

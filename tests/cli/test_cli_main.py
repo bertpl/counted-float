@@ -28,7 +28,7 @@ def test_main_exits_with_guidance_when_the_extra_is_not_installed(monkeypatch, c
     # --- arrange ----------------------
     monkeypatch.setattr(Capability, "is_available", lambda _: False)
 
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     with pytest.raises(SystemExit) as exc_info:
         cli_main.main()
 
@@ -50,6 +50,6 @@ def test_main_lets_a_genuine_import_failure_surface_as_itself(monkeypatch):
 
     monkeypatch.setattr(builtins, "__import__", _fake_import)
 
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     with pytest.raises(ModuleNotFoundError, match="simulated missing dependency"):
         cli_main.main()

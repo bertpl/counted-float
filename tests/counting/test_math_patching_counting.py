@@ -99,7 +99,7 @@ def test_math_isclose_negative_tolerance_counts_nothing(thread_counter):
 # ==================================================================================================
 def test_math_fma_registered_only_where_available():
     """math.fma is patched exactly on the interpreters that have it, and never elsewhere."""
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     assert ("fma" in math_patching._PATCHES) == hasattr(math, "fma")
 
 
@@ -109,5 +109,5 @@ _PY315_NAMES = ["fmax", "fmin", "isnormal", "issubnormal", "signbit"]
 @pytest.mark.parametrize("fname", _PY315_NAMES)
 def test_py315_math_functions_registered_only_where_available(fname):
     """Each 3.15 callable is patched exactly on the interpreters that have it, and never elsewhere."""
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     assert (fname in math_patching._PATCHES) == hasattr(math, fname)

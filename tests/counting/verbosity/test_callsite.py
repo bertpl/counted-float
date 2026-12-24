@@ -64,7 +64,7 @@ def test_locate_call_without_any_user_frame(monkeypatch):
     # library never produces — simulated here by taking the stack away entirely
     monkeypatch.setattr(sys, "_getframe", lambda _depth: None)
 
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     assert locate_call() == UNKNOWN_LOCATION
 
 
@@ -72,10 +72,10 @@ def test_locate_call_without_any_user_frame(monkeypatch):
 #  Rendering a location
 # ==================================================================================================
 def test_format_location_keeps_only_the_file_name():
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     assert format_location(("/home/me/proj/my_algo.py", 42)) == "my_algo.py:42"
 
 
 def test_format_location_of_an_unknown_location():
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     assert format_location(UNKNOWN_LOCATION) == "<unknown>"

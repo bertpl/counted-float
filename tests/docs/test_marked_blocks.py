@@ -35,7 +35,7 @@ def test_marked_block_is_replaced_and_surroundings_untouched():
     ],
 )
 def test_malformed_markers_fail_loudly(text, error_match):
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     with pytest.raises(ValueError, match=error_match):
         rewrite_marked_blocks(text, _FILE, {"a": "fresh"})
 
@@ -47,6 +47,6 @@ def test_duplicate_marker_fails_loudly():
         "<!-- BEGIN generated: a -->\n<!-- END generated: a -->\n"
     )
 
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     with pytest.raises(ValueError, match="duplicate marker"):
         rewrite_marked_blocks(text, _FILE, {"a": "fresh"})

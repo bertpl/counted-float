@@ -31,7 +31,7 @@ def test_reads_pass_through_to_the_wrapped_counts(target, counts):
     # --- arrange ----------------------
     counts.DIV = 7
 
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     assert target.DIV == 7
 
 

@@ -273,7 +273,7 @@ def test_not_patched_at_the_default_verbosity(function_name):
     # --- arrange ----------------------
     original = getattr(math, function_name)
 
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     with FlopCountingContext():
         assert getattr(math, function_name) is original, (
             "A context that reports nothing has no reason to route these calls through a wrapper."
@@ -285,7 +285,7 @@ def test_patched_while_reporting_and_restored_after(function_name):
     # --- arrange ----------------------
     original = getattr(math, function_name)
 
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     with FlopCountingContext():
         with FlopCountingContext(verbosity=Verbosity.WARNING):
             assert getattr(math, function_name) is math_patching._UNCOUNTED_PATCHES[function_name]
@@ -357,14 +357,14 @@ def test_the_two_patch_sets_are_disjoint():
     counting = set(math_patching._PATCHES)
     reporting = set(math_patching._UNCOUNTED_PATCHES)
 
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     assert counting & reporting == set()
     assert "sqrt" in counting, "Sanity check that the counting set is the one being compared against."
 
 
 @pytest.mark.parametrize("function_name", UNCOUNTED_FUNCTION_NAMES)
 def test_uncounted_functions_exist_in_math(function_name):
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     assert callable(getattr(math, function_name))
 
 

@@ -166,7 +166,7 @@ def test_counted_float_mod_floordiv_divmod_zero_division_counts_nothing(thread_c
     cf = CountedFloat(7.5)
     cf_zero = CountedFloat(0.0)  # construction from a float counts nothing
 
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     with pytest.raises(ZeroDivisionError):
         op(cf, 0.0)  # forward path: cf // 0.0
     with pytest.raises(ZeroDivisionError):
