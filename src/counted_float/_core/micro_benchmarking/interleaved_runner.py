@@ -244,7 +244,8 @@ class InterleavedBenchmarkRunner[K]:
         """The clock rate to stamp onto this round's slices, or None when no caller asked for one."""
         return None if self.cpu_freq_source is None else self.cpu_freq_source()
 
-    def _make_progress(self) -> Progress:
+    @staticmethod
+    def _make_progress() -> Progress:
         """One bar per phase, rendered strictly from the orchestrating thread.
 
         auto_refresh is off so rich never repaints from its background timer thread —
@@ -264,6 +265,7 @@ class InterleavedBenchmarkRunner[K]:
             console=console,
         )
 
-    def _advance(self, progress: Progress, task_id: TaskID, amount: int = 1) -> None:
+    @staticmethod
+    def _advance(progress: Progress, task_id: TaskID, amount: int = 1) -> None:
         progress.advance(task_id, amount)
         progress.refresh()
