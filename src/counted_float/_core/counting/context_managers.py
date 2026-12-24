@@ -125,7 +125,7 @@ class FlopCountingContext:
         self.__activate()
 
     # --------------------------------------------------------------------------
-    #  Internal state transitions
+    #  Helpers
     # --------------------------------------------------------------------------
     def __require_open(self, action: str) -> None:
         """Reject a pause, resume or exit attempted outside this context's with-block.
@@ -203,7 +203,8 @@ class FlopCountingContext:
         """Freeze the running count into the subtotal and stop attributing the thread's counts."""
         if self.__active:
             self.__cnt_subtotal = self.flop_counts()
-            # clear this before the snapshot, because a second call would read the cleared snapshot
+            # Clear the active flag before the snapshot. Otherwise, after an interrupt between the 2, a second
+            # call would compute the subtotal from the cleared snapshot.
             self.__active = False
             self.__cnt_start_snapshot = FlopCounts()
 
@@ -236,7 +237,7 @@ class FlopCountingContext:
         """Close a with-block of this instance; closing the outermost one stops the counting.
 
         An interrupt that arrives before the `try` statement leaves the block open, because no code here
-        can handle it yet. `math` then stays patched, and this instance keeps counting.
+        can handle it yet. `math` then stays patched, and this instance keeps counting, unless it is paused.
         """
         self.__require_open("exit")
         self.__require_owner_thread()

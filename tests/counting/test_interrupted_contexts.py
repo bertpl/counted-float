@@ -5,7 +5,7 @@ right.
 
 - The **step tests** raise before every single bytecode step of opening and closing, 1 step per run.
 - The **timer tests** raise from a real timer signal, at random moments. Python handles a signal only between
-  some of the steps, so they show what a user can meet.
+  some of the steps, so these tests interrupt only where a real Ctrl-C can.
 
 No Python code can protect every step. The functions `_is_unprotected` and `_is_releasing_the_lock` define the
 places where an interrupt may leave a block open or a lock held.
@@ -58,11 +58,11 @@ class Interrupt(BaseException):
 #  Places that can't be protected
 # ==================================================================================================
 @functools.cache
-def _statement_lines(method: Callable, statement: type[ast.stmt]) -> list[int]:
-    """Return the line in the source file of each statement of one type in a method."""
-    lines, first_line = inspect.getsourcelines(method)
+def _statement_line_numbers(method: Callable, statement: type[ast.stmt]) -> list[int]:
+    """Return the line number in the source file of each statement of one type in a method."""
+    lines, first_line_number = inspect.getsourcelines(method)
     tree = ast.parse(textwrap.dedent("".join(lines)))
-    return [first_line - 1 + node.lineno for node in ast.walk(tree) if isinstance(node, statement)]
+    return [first_line_number - 1 + node.lineno for node in ast.walk(tree) if isinstance(node, statement)]
 
 
 def _is_unprotected(call_stack: CallStack, manager_type: type) -> bool:
@@ -73,9 +73,9 @@ def _is_unprotected(call_stack: CallStack, manager_type: type) -> bool:
     """
     for code, line in call_stack:
         if code is manager_type.__exit__.__code__:
-            return line <= min(_statement_lines(manager_type.__exit__, ast.Try))
+            return line <= min(_statement_line_numbers(manager_type.__exit__, ast.Try))
         if code is manager_type.__enter__.__code__:
-            return line in _statement_lines(manager_type.__enter__, ast.Return)
+            return line in _statement_line_numbers(manager_type.__enter__, ast.Return)
     return False
 
 
@@ -87,14 +87,14 @@ def _is_releasing_the_lock(call_stack: CallStack) -> bool:
     """
     code, line = call_stack[0]
     # the inner one of the 2 `try` statements is the content of the `finally` block
-    release_line = max(_statement_lines(MathPatchSet._run_locked, ast.Try))
-    return code is MathPatchSet._run_locked.__code__ and line >= release_line
+    release_line = max(_statement_line_numbers(MathPatchSet._acquire_lock_and_run, ast.Try))
+    return code is MathPatchSet._acquire_lock_and_run.__code__ and line >= release_line
 
 
 # ==================================================================================================
 #  Interrupts
 # ==================================================================================================
-def _interrupt_at_step(step: int, run: Callable[[], None]) -> CallStack | None:
+def _interrupt_at_step(step: int, function_to_interrupt: Callable[[], None]) -> CallStack | None:
     """Run a function, and interrupt it before the given bytecode step of this package.
 
     Returns:
@@ -116,7 +116,9 @@ def _interrupt_at_step(step: int, run: Callable[[], None]) -> CallStack | None:
     sys.monitoring.register_callback(tool_id, sys.monitoring.events.INSTRUCTION, on_instruction)
     try:
         sys.monitoring.set_events(tool_id, sys.monitoring.events.INSTRUCTION)
-        run()
+        function_to_interrupt()
+        if call_stack is not None:
+            pytest.fail("The interrupt was swallowed.")
     except Interrupt:
         pass
     finally:
@@ -137,7 +139,7 @@ def restore_signal_handler() -> Iterator[None]:
     signal.signal(signal.SIGALRM, previous_handler)
 
 
-def _interrupt_by_timer(delay_sec: float, run: FunctionType) -> CallStack:
+def _interrupt_by_timer(delay_sec: float, function_to_interrupt: FunctionType) -> CallStack:
     """Run a function again and again, until a timer signal interrupts it after the given delay.
 
     A test that calls this function needs the fixture `restore_signal_handler`.
@@ -145,9 +147,12 @@ def _interrupt_by_timer(delay_sec: float, run: FunctionType) -> CallStack:
     call_stack: CallStack = []
 
     def on_signal(_signum: int, frame: FrameType) -> None:
-        # Other signals change nothing: those after the interrupt, and those that arrive in code of another tool,
-        # such as coverage, which must not be interrupted.
-        is_code_under_test = frame.f_code is run.__code__ or frame.f_code.co_filename.startswith(PACKAGE_DIR)
+        # Only the first signal that arrives in the code under test interrupts it. Later signals are ignored,
+        # and so are signals that arrive in code of another tool, such as coverage, which must not be
+        # interrupted.
+        is_code_under_test = frame.f_code is function_to_interrupt.__code__ or frame.f_code.co_filename.startswith(
+            PACKAGE_DIR
+        )
         if is_code_under_test and not call_stack:
             call_stack.extend((active.f_code, line) for active, line in traceback.walk_stack(frame))
             raise Interrupt
@@ -156,8 +161,9 @@ def _interrupt_by_timer(delay_sec: float, run: FunctionType) -> CallStack:
     try:
         # the signal repeats, because the first one can arrive in code that must not be interrupted
         signal.setitimer(signal.ITIMER_REAL, delay_sec, 1e-4)
-        while True:
-            run()
+        while not call_stack:
+            function_to_interrupt()
+        pytest.fail("The interrupt was swallowed.")
     except Interrupt:
         pass
     finally:
@@ -169,7 +175,7 @@ def _interrupt_by_timer(delay_sec: float, run: FunctionType) -> CallStack:
 #  State and checks
 # ==================================================================================================
 @contextmanager
-def _separate_state(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[MathPatchSet]]:
+def _isolated_counting_state(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[MathPatchSet]]:
     """Give the contexts new patch sets, and restore `math` and this thread's counter afterward."""
     patch_sets = [
         MathPatchSet({name: COUNTING_PATCHES.replacements[name] for name in COUNTED_NAMES}),
@@ -189,8 +195,8 @@ def _separate_state(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[MathPatchS
             THREAD_COUNTER.resume()
 
 
-def _is_lock_held(patch_set: MathPatchSet) -> bool:
-    """Return whether this thread still holds the lock of a patch set, and release the lock if it does.
+def _release_lock_if_held(patch_set: MathPatchSet) -> bool:
+    """Release the lock of a patch set if this thread still holds it, and return whether it did.
 
     Acquiring the lock would show nothing, because an RLock lets its holder acquire it again.
     """
@@ -242,7 +248,7 @@ def test_context_interrupted_at_any_step(
 ):
     """Whatever step is interrupted, later contexts count right, and only an unprotected step leaves the block open."""
     for step in itertools.count(1):
-        with _separate_state(monkeypatch) as patch_sets:
+        with _isolated_counting_state(monkeypatch) as patch_sets:
             # --- arrange --------------
             math.sqrt = sqrt
             functions_before = vars(math).copy()
@@ -274,7 +280,7 @@ def test_context_interrupted_at_any_step(
             if call_stack is None:
                 break
             if not _is_releasing_the_lock(call_stack):
-                assert not any(_is_lock_held(patch_set) for patch_set in patch_sets), where
+                assert not any(_release_lock_if_held(patch_set) for patch_set in patch_sets), where
             if not _is_unprotected(call_stack, FlopCountingContext):
                 assert not ctx.is_active(), where
                 assert functions_after == functions_inside_outer, where
@@ -292,7 +298,10 @@ def test_context_interrupted_at_any_step(
 
 @pytest.fixture
 def fast_thread_switches() -> Iterator[None]:
-    """Let Python switch between threads much sooner than by default, because a test mostly waits otherwise."""
+    """Let Python switch between threads much sooner than by default.
+
+    A test with a busy thread would otherwise spend most of its time waiting for its turn to run.
+    """
     default_interval = sys.getswitchinterval()
     sys.setswitchinterval(1e-5)
     yield
@@ -319,7 +328,7 @@ def test_context_interrupted_by_a_timer(monkeypatch: pytest.MonkeyPatch, has_bus
         with ctx:
             pass
 
-    with _separate_state(monkeypatch) as patch_sets:
+    with _isolated_counting_state(monkeypatch) as patch_sets:
         functions_before = vars(math).copy()
         # this thread opens contexts the whole time, so that interrupts also arrive while the main thread
         # waits for the lock
@@ -339,7 +348,7 @@ def test_context_interrupted_by_a_timer(monkeypatch: pytest.MonkeyPatch, has_bus
                 assert not ctx.is_active(), call_stack
                 assert THREAD_COUNTER.verbosity() is Verbosity.OFF, call_stack
                 if not has_busy_thread:
-                    assert not any(_is_lock_held(patch_set) for patch_set in patch_sets), call_stack
+                    assert not any(_release_lock_if_held(patch_set) for patch_set in patch_sets), call_stack
                     assert vars(math) == functions_before, call_stack
         finally:
             must_stop.set()
@@ -356,9 +365,12 @@ def test_context_interrupted_by_a_timer(monkeypatch: pytest.MonkeyPatch, has_bus
 @pytest.mark.parametrize("verbosity", [Verbosity.OFF, Verbosity.INFO])
 @pytest.mark.parametrize("is_paused_before", [False, True])
 def test_pause_interrupted_at_any_step(monkeypatch: pytest.MonkeyPatch, verbosity: Verbosity, is_paused_before: bool):
-    """Whatever step is interrupted, the thread counts again if it did before, except at the unprotected steps."""
+    """Whatever step is interrupted, the thread counts again if it counted before the pause.
+
+    Only an unprotected step can leave the thread paused.
+    """
     for step in itertools.count(1):
-        with _separate_state(monkeypatch), FlopCountingContext(verbosity) as ctx:
+        with _isolated_counting_state(monkeypatch), FlopCountingContext(verbosity) as ctx:
             # --- arrange --------------
             pause = PauseFlopCounting()
             outer_pause = PauseFlopCounting()
@@ -396,7 +408,7 @@ def test_pause_interrupted_at_any_step(monkeypatch: pytest.MonkeyPatch, verbosit
 @pytest.mark.skipif(not hasattr(signal, "setitimer"), reason="needs timer signals, which Windows lacks")
 @pytest.mark.usefixtures("restore_signal_handler")
 def test_pause_interrupted_by_a_timer():
-    """After a real interrupt, the thread counts again, once a pause that the interrupt left open is closed."""
+    """After a real interrupt, the thread counts again; a pause that the interrupt left open is closed first."""
     # --- arrange ----------------------
     rng = random.Random(1)
 

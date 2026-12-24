@@ -42,7 +42,7 @@ if TYPE_CHECKING:
 #  MathPatchSet
 # ==================================================================================================
 class MathPatchSet:
-    """A set of replacements that is in `math` while at least 1 counting context needs it.
+    """A patch set keeps its replacements in `math` while at least 1 counting context needs them.
 
     An interrupt, such as Ctrl-C, can stop `add_context` or `remove_context` at any step. The caller must then
     call `remove_context`, which undoes an interrupted `add_context` and completes an interrupted
@@ -74,7 +74,7 @@ class MathPatchSet:
         self._needs_restore = False
 
         # Contexts of several threads share the set. The lock is an RLock, because only that type raises
-        # an error when a thread releases it without holding it; `_run_locked` relies on that error.
+        # an error when a thread releases it without holding it; `_acquire_lock_and_run` relies on that error.
         self._lock = threading.RLock()
 
     # --------------------------------------------------------------------------
@@ -85,19 +85,19 @@ class MathPatchSet:
 
         If an interrupt stops this call, the caller must call `remove_context` for the same context.
         """
-        self._run_locked(self._add_context_locked, context)
+        self._acquire_lock_and_run(self._add_context_locked, context)
 
     def remove_context(self, context: object) -> None:
         """Forget a context, and restore the original functions if no other context needs the replacements.
 
         If an interrupt stops this call, the caller must call it again for the same context.
         """
-        self._run_locked(self._remove_context_locked, context)
+        self._acquire_lock_and_run(self._remove_context_locked, context)
 
     # --------------------------------------------------------------------------
     #  Helpers
     # --------------------------------------------------------------------------
-    def _run_locked(self, action: Callable[[object], None], context: object) -> None:
+    def _acquire_lock_and_run(self, action: Callable[[object], None], context: object) -> None:
         """Run `action(context)` while holding the lock, and release the lock even after an interrupt.
 
         `with self._lock` doesn't guarantee that: an interrupt can arrive when the lock is acquired and the
@@ -116,8 +116,8 @@ class MathPatchSet:
     def _add_context_locked(self, context: object) -> None:
         """Install the replacements if no context needs them yet, and then remember the context.
 
-        The context is remembered last: if the installation is interrupted, a context on another thread must
-        still install all replacements.
+        The context is remembered last, because nothing is installed while another context is remembered. If the
+        installation is interrupted, the next context then still installs all replacements.
         """
         if not self._contexts:
             self._install_replacements()
@@ -142,8 +142,10 @@ class MathPatchSet:
         """
         for name, replacement in self.replacements.items():
             current = getattr(math, name)
-            # `math` can hold our replacement already: after installing or restoring was interrupted, or when
-            # another package applied a patch inside a context and removes it after that context has closed.
+            # `math` can hold our replacement already, in 2 cases:
+            #   - installing or restoring was interrupted;
+            #   - another package applied a patch inside a context and removes it after that context has closed,
+            #     which puts our replacement back.
             # If we saved the replacement as its own original, it would call itself without end. The function
             # that was saved before is still the right one.
             if current is not replacement:

@@ -6,8 +6,9 @@ While a counting context is open, `math.sqrt` is a replacement that counts flops
 At import, each name gets the function that `math` holds at that moment, or a stand-in when this Python version
 lacks the function.
 
-Each time that `math_patching` installs replacements, it sets their names again, because another package may
-have patched `math` in the meantime. `math_patching` restores `math` from these names afterward.
+Each time that `math_patching` installs replacements, it first saves the current functions of `math` under the
+same names in this module, because another package may have patched `math` in the meantime. `math_patching`
+restores `math` from these names afterward.
 
 The names are written out, because a type checker can't resolve a name that is created at runtime. A test
 checks that they match the replacements in `math_patching`. The functions are not stored in a dict, because

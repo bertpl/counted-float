@@ -33,7 +33,8 @@ class VerbosityWriter:
     """
 
     # This dict holds the one writer per process, so that rich's own output lock keeps the lines logged by
-    # concurrently counting threads from interleaving mid-line. It is empty until first use.
+    # concurrently counting threads from interleaving mid-line. It is a dict, because `setdefault` lets
+    # `shared` store a writer without a lock, and still give every thread the same one.
     _shared_writer_dict: ClassVar[dict[str, VerbosityWriter]] = {}
 
     # --------------------------------------------------------------------------

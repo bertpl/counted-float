@@ -124,8 +124,9 @@ def test_math_functions_do_not_count_outside_context():
 # ==================================================================================================
 #  MathPatchSet
 # ==================================================================================================
-# These tests build a MathPatchSet of their own. COUNTING_PATCHES and REPORTING_PATCHES are built when the
-# package is imported, and mutation testing doesn't link code that runs before a test starts to that test.
+# These tests build a MathPatchSet of their own, so that mutation testing links its constructor to them.
+# Mutation testing links code only to the tests that run it, and COUNTING_PATCHES and REPORTING_PATCHES are
+# built before any test starts, when the package is imported.
 REPLACED_NAMES = ["sqrt", "erf", "exp"]
 
 
@@ -135,6 +136,7 @@ class FakeMath(SimpleNamespace):
     n_functions_until_interrupt: int | None = None
 
     def __setattr__(self, name: str, value: object) -> None:
+        """Set an attribute, or raise the interrupt once when the countdown of replaced functions is at 0."""
         if name in REPLACED_NAMES and self.n_functions_until_interrupt is not None:
             if self.n_functions_until_interrupt == 0:
                 self.n_functions_until_interrupt = None
@@ -223,7 +225,7 @@ def test_patch_set_keeps_its_contexts_alive(patch_set: MathPatchSet) -> None:
 
     # --- arrange ----------------------
     class Context:
-        pass
+        """This stand-in for a context supports weak references, which a plain `object()` doesn't."""
 
     context = Context()
     context_ref = weakref.ref(context)
@@ -350,6 +352,8 @@ def test_patch_set_passes_on_an_interrupt_that_arrives_before_it_has_the_lock(
 
     # --- arrange ----------------------
     class InterruptedLock:
+        """This stand-in for the lock is interrupted before the thread acquires it."""
+
         def acquire(self) -> None:
             raise KeyboardInterrupt
 

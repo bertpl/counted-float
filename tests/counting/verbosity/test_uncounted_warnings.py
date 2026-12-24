@@ -311,9 +311,10 @@ def test_a_silent_context_nested_in_a_reporting_one_suspends_reporting(logged_li
 
 
 def test_reporting_patches_are_removed_after_concurrent_contexts():
+    """After concurrent reporting contexts close, `math.ulp` is restored and no context is remembered."""
     # --- arrange ----------------------
-    # the counterpart of the concurrency test of the counting replacements: the reporting replacements
-    # are a separate patch set, so they need a test of their own
+    # this test is the counterpart of the concurrency test of the counting replacements: the reporting
+    # replacements are a separate patch set, so they need a test of their own
     ulp_before = math.ulp
     x = CountedFloat(2.5)
     n_threads = 8
