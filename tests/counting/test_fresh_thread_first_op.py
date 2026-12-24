@@ -39,7 +39,7 @@ from counted_float._core.counting.thread_counter import THREAD_COUNTER
 from .thread_state_creating_modules import THREAD_STATE_CREATING_MODULES
 
 CF = CountedFloat
-_PATCH_NAMES = sorted(math_patching._PATCHES.keys())  # excludes fma/sumprod on interpreters without them
+_PATCH_NAMES = sorted(math_patching._PATCHES.keys())  # excludes fma on interpreters without it
 
 
 # ==================================================================================================

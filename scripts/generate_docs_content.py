@@ -325,7 +325,7 @@ _MATH_DECOMPOSED_CELL = (
 )
 # registered conditionally by the patch table, so they are absent from it on an older interpreter
 # while still belonging in the committed table — the note on each says from which version
-_MATH_VERSION_GATED = {"fma", "sumprod", "fmax", "fmin", "isnormal", "issubnormal", "signbit"}
+_MATH_VERSION_GATED = {"fma", "fmax", "fmin", "isnormal", "issubnormal", "signbit"}
 
 
 def _math_names_by_reason(reason: str) -> list[str]:

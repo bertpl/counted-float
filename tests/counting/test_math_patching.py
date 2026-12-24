@@ -139,7 +139,7 @@ def test_capture_originals_keeps_both_original_tables_in_sync():
 # ==================================================================================================
 #  Version-gated stand-ins and teardown guard
 # ==================================================================================================
-@pytest.mark.parametrize("fname", ["sumprod", "fma", "fmax", "fmin", "isnormal", "issubnormal", "signbit"])
+@pytest.mark.parametrize("fname", ["fma", "fmax", "fmin", "isnormal", "issubnormal", "signbit"])
 def test_version_gated_stand_in_raises(fname: str) -> None:
     # the stand-ins exist so every original_math_* is callable on an interpreter predating its
     # function; calling one must raise rather than silently return a value

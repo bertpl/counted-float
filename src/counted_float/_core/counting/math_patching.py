@@ -95,7 +95,6 @@ def _unavailable_stand_in(name: str, minimum_version: str) -> Callable[..., Neve
     return stand_in
 
 
-_math_sumprod_unavailable = _unavailable_stand_in("sumprod", "3.12")
 _math_fma_unavailable = _unavailable_stand_in("fma", "3.13")
 _math_fmax_unavailable = _unavailable_stand_in("fmax", "3.15")
 _math_fmin_unavailable = _unavailable_stand_in("fmin", "3.15")
@@ -160,7 +159,7 @@ original_math_lgamma = math.lgamma
 original_math_erf = math.erf
 original_math_erfc = math.erfc
 original_math_remainder = math.remainder
-original_math_sumprod = getattr(math, "sumprod", _math_sumprod_unavailable)
+original_math_sumprod = math.sumprod
 original_math_fmax = getattr(math, "fmax", _math_fmax_unavailable)
 original_math_fmin = getattr(math, "fmin", _math_fmin_unavailable)
 original_math_isnormal = getattr(math, "isnormal", _math_isnormal_unavailable)
@@ -1129,6 +1128,7 @@ _PATCHES: dict[str, object] = {
     "dist": math_dist,
     "prod": math_prod,
     "fsum": math_fsum,
+    "sumprod": math_sumprod,
     "copysign": math_copysign,
     "gamma": math_gamma,
     "lgamma": math_lgamma,
@@ -1144,9 +1144,6 @@ if hasattr(math, "fma"):
     # Python 3.13+ only. Registering conditionally is what keeps every loop over _PATCHES —
     # capture, apply, restore — free of version checks of its own.
     _PATCHES["fma"] = math_fma
-if hasattr(math, "sumprod"):
-    # Python 3.12+ only; same conditional-registration reasoning as math.fma above.
-    _PATCHES["sumprod"] = math_sumprod
 # The 3.15 additions, gated one by one on the same reasoning: a partition that is exact on
 # every interpreter needs each name registered where that name exists, not where its release
 # did.
