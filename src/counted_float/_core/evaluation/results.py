@@ -7,9 +7,9 @@ from counted_float._core.models import FlopType, JsonReprModel
 from counted_float._core.utils import format_time_duration
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Per-flop-type rows
-# =================================================================================================
+# ==================================================================================================
 class PerFlopTypeOverhead(JsonReprModel):
     """Measured counting overhead of one flop type, on its generic counting path.
 
@@ -34,9 +34,9 @@ class ExcludedFlopType(JsonReprModel):
     reason: str
 
 
-# =================================================================================================
+# ==================================================================================================
 #  The full report
-# =================================================================================================
+# ==================================================================================================
 class CountingOverheadResults(JsonReprModel):
     """The counting-overhead report: per-flop-type rows, exclusions, and the practical workload.
 

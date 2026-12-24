@@ -3,14 +3,14 @@ r"""Run the FLOPS benchmark on EC2 instances and collect the results.
 For each target instance type this launches an ephemeral Amazon Linux 2023
 instance, waits for its SSM agent, asserts the CPU is the exact
 microarchitecture the target claims (so a mislabelled instance can never
-contribute data), runs ``counted_float benchmark`` on it via SSM Run Command,
+contribute data), runs `counted_float benchmark` on it via SSM Run Command,
 pulls the result JSON back over the command output, and terminates the
 instance. No S3 and no inbound network are involved; the JSON (~6 KB) fits in
 the SSM command output.
 
-All account-specific values are arguments -- nothing here is repo-specific.
+All account-specific values are arguments — nothing here is repo-specific.
 
-Prerequisites: an active SSO session (``aws sso login --profile <profile>``)
+Prerequisites: an active SSO session (`aws sso login --profile <profile>`)
 and the AWS CLI on PATH.
 
 Usage:
@@ -19,7 +19,7 @@ Usage:
         --instance-profile counted-float-benchmarking \\
         --subnet-id <subnet-id> --security-group-id <security-group-id>
 
-Results are written as ``<instance_type>.json`` under ``--output-dir`` for
+Results are written as `<instance_type>.json` under `--output-dir` for
 inspection; this script commits nothing.
 """
 
@@ -41,12 +41,12 @@ AL2023_AMI_PARAMETER = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-d
 def benchmark_script(package_spec: str, python_version: str) -> str:
     """Remote shell: install uv, run the benchmark from `package_spec`, emit only the JSON.
 
-    Installs git so a ``git+`` `package_spec` (an unreleased ref, as the data
-    refresh needs) can be built. Pins the interpreter with ``uvx --python`` so
+    Installs git so a `git+` `package_spec` (an unreleased ref, as the data
+    refresh needs) can be built. Pins the interpreter with `uvx --python` so
     uv downloads a managed CPython rather than falling back to AL2023's system
     Python 3.9 (which is below the package's floor); the version is also
     recorded in the result for provenance. `HOME` is unset in the SSM (root)
-    execution environment, so it is defaulted explicitly -- `set -u` would
+    execution environment, so it is defaulted explicitly — `set -u` would
     otherwise abort on the `$HOME` reference. Every setup command keeps stdout
     off (its stderr is preserved) so the command output is exactly the JSON.
     """
@@ -94,7 +94,7 @@ class TargetInstance:
     """An EC2 instance type paired with the CPU identity it must have to be benchmarked."""
 
     instance_type: str
-    arch: str  # "arm64" | "x86_64" -- selects the AL2023 AMI and the CPU-identity command
+    arch: str  # "arm64" | "x86_64" — selects the AL2023 AMI and the CPU-identity command
     expected: dict[
         str, str
     ]  # identity fields the CPU-identity command must return (x86: vendor/family/model; arm: part)
@@ -104,8 +104,8 @@ class TargetInstance:
 # the second core absorbs OS / SSM-agent / JIT background work without
 # preempting the measured thread, and a uniform core count keeps runs
 # comparable. Two vCPU sizes map to that, by threading model:
-#   .large  (2 vCPU) -- Graviton (1 thread/core) and zen4/zen5 (SMT-off here)
-#   .xlarge (4 vCPU) -- SMT-2 cores (Intel server + zen1/zen3), 2 vCPU/core
+#   .large  (2 vCPU) — Graviton (1 thread/core) and zen4/zen5 (SMT-off here)
+#   .xlarge (4 vCPU) — SMT-2 cores (Intel server + zen1/zen3), 2 vCPU/core
 # Every launch is gated on the identity below, asserted against the reported
 # CPUID/MIDR before benchmarking, so a re-backed family can't mislabel data.
 # MIDR part id -> Neoverse core name. py-cpuinfo cannot resolve these newer ARM parts to a
@@ -325,7 +325,7 @@ def assert_cpu_identity(target: TargetInstance, cpu_id_output: str) -> dict[str,
         The parsed identity fields, for logging.
 
     Raises:
-        RuntimeError: On any mismatch or missing field -- the gate that keeps a
+        RuntimeError: On any mismatch or missing field — the gate that keeps a
             mislabelled instance from producing data.
     """
     actual = parse_cpu_id(cpu_id_output)

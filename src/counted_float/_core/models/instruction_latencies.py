@@ -10,9 +10,9 @@ from .flop_type import FlopType
 from .flop_weights import FlopWeights
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Single-Instruction Latency
-# =================================================================================================
+# ==================================================================================================
 class Latency(JsonReprModel):
     note: str = ""
     min_cycles: float | None = None
@@ -35,9 +35,9 @@ class Latency(JsonReprModel):
                 return max(1.0, self.min_cycles, self.max_cycles)  # ty: ignore[invalid-argument-type] -- non-None
 
 
-# =================================================================================================
+# ==================================================================================================
 #  InstructionLatencies - SSE2
-# =================================================================================================
+# ==================================================================================================
 class InstructionLatencies_SSE2(JsonReprModel):  # noqa: N801 -- established public API name
     """Latencies of the x86 instructions a modern compiler emits for scalar double-precision math.
 
@@ -47,7 +47,9 @@ class InstructionLatencies_SSE2(JsonReprModel):  # noqa: N801 -- established pub
     and VFMADD213SD (FMA3) are both here for that reason.
     """
 
-    # --- primary fields ----------------------------------
+    # --------------------------------------------------------------------------
+    #  Primary fields
+    # --------------------------------------------------------------------------
     architecture: Literal["sse2"] = "sse2"
 
     ANDPD: Latency = Latency()  # abs(x)
@@ -65,7 +67,9 @@ class InstructionLatencies_SSE2(JsonReprModel):  # noqa: N801 -- established pub
     VFMADD213SD: Latency = Latency()  # x*y+z, fused
     SQRTSD: Latency = Latency()  # sqrt(x)
 
-    # --- helpers -----------------------------------------
+    # --------------------------------------------------------------------------
+    #  Helpers
+    # --------------------------------------------------------------------------
     def flop_weights(self) -> FlopWeights:
         return FlopWeights.from_abs_flop_costs(
             {
@@ -85,11 +89,13 @@ class InstructionLatencies_SSE2(JsonReprModel):  # noqa: N801 -- established pub
         )
 
 
-# =================================================================================================
+# ==================================================================================================
 #  InstructionLatencies - ARM
-# =================================================================================================
+# ==================================================================================================
 class InstructionLatencies_ARM(JsonReprModel):  # noqa: N801 -- established public API name
-    # --- primary fields ----------------------------------
+    # --------------------------------------------------------------------------
+    #  Primary fields
+    # --------------------------------------------------------------------------
     architecture: Literal["arm"] = "arm"
 
     FABS: Latency = Latency()  # abs(x)
@@ -107,7 +113,9 @@ class InstructionLatencies_ARM(JsonReprModel):  # noqa: N801 -- established publ
     FMADD: Latency = Latency()  # x*y+z, fused
     FSQRT: Latency = Latency()  # sqrt(x)
 
-    # --- helpers -----------------------------------------
+    # --------------------------------------------------------------------------
+    #  Helpers
+    # --------------------------------------------------------------------------
     def flop_weights(self) -> FlopWeights:
         return FlopWeights.from_abs_flop_costs(
             {
@@ -127,9 +135,9 @@ class InstructionLatencies_ARM(JsonReprModel):  # noqa: N801 -- established publ
         )
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Union Class
-# =================================================================================================
+# ==================================================================================================
 class InstructionLatencies(JsonReprModel):
     notes: list[str] | None = [""]  # noqa: RUF012 -- pydantic deep-copies field defaults per instance
     latencies: Annotated[

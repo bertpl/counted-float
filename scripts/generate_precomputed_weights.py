@@ -4,7 +4,7 @@ Run via `make precompute-weights` whenever the source data under `data/sources/`
 generated file is committed: it is read at runtime in place of re-deriving the aggregates, which
 means parsing and aggregating every source file.
 
-Aggregates are stored UNROUNDED, so one stored entry serves every rounding mode -- rounding is
+Aggregates are stored UNROUNDED, so one stored entry serves every rounding mode — rounding is
 applied by the caller, on top of the finished aggregate.
 
 A test re-derives these aggregates and compares them against the committed file, so forgetting to
@@ -29,7 +29,7 @@ PRECOMPUTED_KEY_FILTERS = ["", "arm", "x86"]
 
 def main() -> int:
     """Derive each precomputed aggregate from the source tree and write them out."""
-    # derived straight from the sources, never through the cached accessor -- that one reads this
+    # derived straight from the sources, never through the cached accessor — that one reads this
     # file, and would happily regenerate it from itself
     aggregates = {
         key_filter: _aggregate_flop_weights_from_sources(key_filter) for key_filter in PRECOMPUTED_KEY_FILTERS

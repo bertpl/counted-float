@@ -52,7 +52,7 @@ def test_show_data_reports_a_key_filter_without_matches():
 def test_evaluate_overhead_invokes_the_evaluation(monkeypatch):
     """`evaluate-overhead` runs the counting-overhead evaluation and shows its result."""
 
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     # replace the real (slow) evaluation with a fast fake, and prove the command actually calls it
     calls: list[bool] = []
 
@@ -66,10 +66,10 @@ def test_evaluate_overhead_invokes_the_evaluation(monkeypatch):
 
     monkeypatch.setattr(cli, "evaluate_counting_overhead", _fake_evaluation)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = CliRunner().invoke(evaluate_overhead)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert result.exit_code == 0
     assert calls == [True]  # the command invoked the (patched) evaluation exactly once
     assert "fake evaluation shown" in result.output  # and rendered its result via .show()
@@ -78,18 +78,18 @@ def test_evaluate_overhead_invokes_the_evaluation(monkeypatch):
 def test_the_old_command_name_still_runs_and_warns(monkeypatch, capsys):
     """`benchmark-counted-float` still does the work, and says on stderr what to move to."""
 
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     class _FakeResult:
         def show(self) -> None:
             click.echo("fake evaluation shown")
 
     monkeypatch.setattr(cli, "evaluate_counting_overhead", _FakeResult)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     # capsys keeps stdout and stderr apart, which CliRunner can't do on the oldest supported click version
     benchmark_counted_float.main([], standalone_mode=False)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     captured = capsys.readouterr()
     assert captured.out == "fake evaluation shown\n"  # the alias still does the work, without a notice in the report
     assert "deprecated" in captured.err
@@ -123,16 +123,16 @@ def test_the_old_command_name_is_hidden_from_help():
 def test_benchmark_output_round_trip(tmp_path: Path, monkeypatch):
     """`benchmark --output` writes indented JSON that loads back through the built-in-data path unchanged."""
 
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     # patch out the actual benchmark run (slow) with a realistic built-in result
     results = list(BuiltInData.benchmarks().values()).pop()
     monkeypatch.setattr(cli, "run_flops_benchmark", lambda: results)
     output_path = tmp_path / "benchmark_results.json"
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = CliRunner().invoke(benchmark, ["--output", str(output_path)])
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert result.exit_code == 0
     written = output_path.read_text(encoding="utf-8")
     assert written == results.model_dump_json(indent=4) + "\n"
@@ -142,15 +142,15 @@ def test_benchmark_output_round_trip(tmp_path: Path, monkeypatch):
 def test_benchmark_echoes_the_output_path(tmp_path: Path, monkeypatch):
     """`benchmark --output` confirms the write with a 'Results written to' line naming the path."""
 
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     results = list(BuiltInData.benchmarks().values()).pop()
     monkeypatch.setattr(cli, "run_flops_benchmark", lambda: results)
     output_path = tmp_path / "benchmark_results.json"
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = CliRunner().invoke(benchmark, ["--output", str(output_path)])
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert result.exit_code == 0
     assert f"Results written to '{output_path}'." in result.output
 
@@ -158,13 +158,13 @@ def test_benchmark_echoes_the_output_path(tmp_path: Path, monkeypatch):
 def test_benchmark_without_output_writes_nothing_and_stays_silent(monkeypatch):
     """With no --output the command shows results but skips the file write and its confirmation."""
 
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     results = list(BuiltInData.benchmarks().values()).pop()
     monkeypatch.setattr(cli, "run_flops_benchmark", lambda: results)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = CliRunner().invoke(benchmark)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert result.exit_code == 0
     assert "Results written to" not in result.output  # no write happened, so no confirmation line

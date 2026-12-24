@@ -15,12 +15,12 @@ STDLIB_MATH_FUNCTIONS = {name: getattr(math, name) for name in PATCHED_FUNCTION_
 def incr_flop():
     """Provide the increment call that the packaged code deliberately does not have.
 
-    Production counting sites inline their increments -- a method call costs about as much as the
-    increment itself (see the thread_counter module docstring) -- so ThreadLocalFlopCounter offers
-    no increment API for tests to borrow.  Tests that want to register a flop without routing it
-    through CountedFloat arithmetic use this helper instead.  It reproduces the production
+    Production counting sites inline their increments — a method call costs about as much as the
+    increment itself (see the thread_counter module docstring) — so ThreadLocalFlopCounter offers
+    no increment API for tests to borrow. Tests that want to register a flop without routing it
+    through CountedFloat arithmetic use this helper instead. It reproduces the production
     increment pattern exactly: a write through the thread's counts alias, with the lazy-init
-    handler for a thread's first counted op -- so whatever target the alias points at (the live
+    handler for a thread's first counted op — so whatever target the alias points at (the live
     counts, the discard sink, a logging target) is exercised the same way real counting sites
     exercise it.
     """

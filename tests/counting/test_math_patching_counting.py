@@ -8,9 +8,9 @@ from counted_float._core.counting.counted_float import CountedFloat
 from .conftest import STDLIB_MATH_FUNCTIONS
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Patched math functions - stdlib contract for plain floats
-# =================================================================================================
+# ==================================================================================================
 @pytest.mark.parametrize(
     ("fname", "args"),
     [
@@ -61,45 +61,45 @@ from .conftest import STDLIB_MATH_FUNCTIONS
     ],
 )
 def test_patched_math_functions_match_stdlib_for_plain_floats(thread_counter, fname, args):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     patched = getattr(math, fname)  # fixture keeps a context active, so this is the replacement
     original = STDLIB_MATH_FUNCTIONS[fname]
     assert patched is not original
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = patched(*args)
     expected = original(*args)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert result == expected
     assert type(result) is type(expected)
     assert not isinstance(result, CountedFloat)
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Patched math functions - delegation the corpus cannot observe
-# =================================================================================================
+# ==================================================================================================
 def test_prod_without_counted_values_forwards_a_non_default_start(thread_counter):
     # the all-plain path delegates to the original; it must forward `start`, not drop it
-    # --- act / assert ------------------------------------
+    # --- act / assert -----------------
     result = math.prod([2, 3, 4], start=10)
     assert result == 240  # 10 * 2 * 3 * 4, not the start-dropped 24
     assert thread_counter.total_count() == 0
 
 
 def test_math_isclose_negative_tolerance_counts_nothing(thread_counter):
-    # --- act / assert ------------------------------------
+    # --- act / assert -----------------
     with pytest.raises(ValueError, match="tolerances must be non-negative"):
         math.isclose(CountedFloat(2.0), 2.5, rel_tol=-1.0)
     assert thread_counter.total_count() == 0  # compute-first contract: a raised call counts nothing
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Patched math functions - version-gated registration
-# =================================================================================================
+# ==================================================================================================
 def test_math_fma_registered_only_where_available():
     """math.fma is patched exactly on the interpreters that have it, and never elsewhere."""
-    # --- act & assert ------------------------------------
+    # --- act & assert -----------------
     assert ("fma" in math_patching._PATCHES) == hasattr(math, "fma")
 
 
@@ -109,5 +109,5 @@ _PY315_NAMES = ["fmax", "fmin", "isnormal", "issubnormal", "signbit"]
 @pytest.mark.parametrize("fname", _PY315_NAMES)
 def test_py315_math_functions_registered_only_where_available(fname):
     """Each 3.15 callable is patched exactly on the interpreters that have it, and never elsewhere."""
-    # --- act & assert ------------------------------------
+    # --- act & assert -----------------
     assert (fname in math_patching._PATCHES) == hasattr(math, fname)

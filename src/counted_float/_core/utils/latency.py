@@ -1,5 +1,5 @@
 # used when a machine's real clock rate cannot be read; callers that rely on it warn, since the
-# resulting "cycles" are nanoseconds under another name -- only scale-invariant ratios survive it
+# resulting "cycles" are nanoseconds under another name — only scale-invariant ratios survive it
 FALLBACK_CPU_FREQ_MHZ = 1000
 
 

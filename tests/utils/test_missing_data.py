@@ -10,9 +10,9 @@ from counted_float._core.utils import impute_missing_data, missing_data
 Matrix = list[list[float]]
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Helpers
-# =================================================================================================
+# ==================================================================================================
 def _same(actual: Matrix, expected: Matrix, *, rel_tol: float = 1e-10) -> bool:
     """Whether two matrices agree cell by cell, counting two missing markers as agreeing."""
     if [len(row) for row in actual] != [len(row) for row in expected]:
@@ -31,56 +31,56 @@ def _outer(rows: list[float], cols: list[float]) -> Matrix:
     return [[r * c for c in cols] for r in rows]
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Worked cases
-# =================================================================================================
+# ==================================================================================================
 def test_impute_missing_data_full_matrix():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     data = [
         [1, 2, 3],
         [2, 4, 6],
         [3, 6, 10],
     ]
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     filled_data = impute_missing_data(data)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert _same(filled_data, data)
 
 
 def test_impute_missing_data_missing_row():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     data = [
         [1, 2, 3],
         [2, 4, 6],
         [math.nan, math.nan, math.nan],
     ]
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     filled_data = impute_missing_data(data)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert _same(filled_data, data)
 
 
 def test_impute_missing_data_missing_col():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     data = [
         [1, 2, math.nan],
         [2, 4, math.nan],
         [3, 6, math.nan],
     ]
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     filled_data = impute_missing_data(data)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert _same(filled_data, data)
 
 
 def test_impute_missing_data_partial_matrix():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     data = [
         [math.nan, 2, 3],
         [2, 4, math.nan],
@@ -92,15 +92,15 @@ def test_impute_missing_data_partial_matrix():
         [3, 6, 9],
     ]
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     filled_data = impute_missing_data(data)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert _same(filled_data, expected)
 
 
 def test_impute_missing_data_mixed_case():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     data = [
         [1, 2, math.nan],
         [2, math.nan, math.nan],
@@ -112,30 +112,30 @@ def test_impute_missing_data_mixed_case():
         [math.nan, math.nan, math.nan],
     ]
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     filled_data = impute_missing_data(data)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert _same(filled_data, expected)
 
 
 def test_the_input_is_not_modified():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     data = [
         [1.0, 2.0],
         [math.nan, 4.0],
     ]
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     impute_missing_data(data)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert math.isnan(data[1][0])  # the hole is still a hole in the caller's own matrix
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Property-based coverage
-# =================================================================================================
+# ==================================================================================================
 # a filled cell has no ground truth to check against, so these pin structural invariants rather than
 # values: what the imputation must never do, and the one case where it must reproduce the input.
 _finite = st.floats(min_value=0.01, max_value=1e6, allow_nan=False, allow_infinity=False)
@@ -154,7 +154,7 @@ def _rank1_matrices(draw):
 @given(matrix=_rank1_matrices(), mask=st.data())
 def test_an_exactly_rank1_matrix_is_recovered(matrix: Matrix, mask):
     """The model is rank-1, so a rank-1 input must be reproduced at its missing cells."""
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     n_rows, n_cols = len(matrix), len(matrix[0])
     # knock out one interior cell, leaving its row and col with evidence so it is fillable
     if n_rows >= 2 and n_cols >= 2:
@@ -163,24 +163,24 @@ def test_an_exactly_rank1_matrix_is_recovered(matrix: Matrix, mask):
         holed = [row[:] for row in matrix]
         holed[i][j] = math.nan
 
-        # --- act -----------------------------------------
+        # --- act ----------------------
         filled = impute_missing_data(holed)
 
-        # --- assert --------------------------------------
+        # --- assert -------------------
         assert math.isclose(filled[i][j], matrix[i][j], rel_tol=1e-6)
 
 
 @given(matrix=_rank1_matrices())
 def test_present_values_are_left_untouched(matrix: Matrix):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     holed = [row[:] for row in matrix]
     if len(matrix) * len(matrix[0]) >= 2:
         holed[0][0] = math.nan
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     filled = impute_missing_data(holed)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert all(
         filled[i][j] == matrix[i][j]
         for i in range(len(matrix))
@@ -191,27 +191,27 @@ def test_present_values_are_left_untouched(matrix: Matrix):
 
 @given(matrix=_rank1_matrices())
 def test_fills_are_never_negative(matrix: Matrix):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     holed = [row[:] for row in matrix]
     if len(matrix) * len(matrix[0]) >= 2:
         holed[0][0] = math.nan
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     filled = impute_missing_data(holed)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert all(value >= 0 for row in filled for value in row if not math.isnan(value))
 
 
 def test_a_cell_with_no_row_or_column_evidence_stays_missing():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     # the whole first row is missing, so its cells have no row evidence to lean on
     data = [[math.nan, math.nan], [3.0, 6.0]]
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     filled = impute_missing_data(data)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert all(math.isnan(value) for value in filled[0])  # unfillable cells are left as-is, not invented
 
 
@@ -223,7 +223,7 @@ def test_a_cell_with_no_row_or_column_evidence_stays_missing():
     ],
 )
 def test_a_ragged_matrix_is_rejected(data: Matrix):
-    # --- act / assert ------------------------------------
+    # --- act / assert -----------------
     with pytest.raises(ValueError, match="than argument 1"):
         impute_missing_data(data)
 
@@ -235,21 +235,21 @@ def test_a_fully_missing_matrix_is_returned_unchanged():
     usable value, so every correction factor is unknown from the first pass onward and no later
     pass can change that.
     """
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     data = [[math.nan] * 3 for _ in range(2)]
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = impute_missing_data(data)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert all(math.isnan(value) for row in result for value in row)
     assert len(result) == 2
     assert all(len(row) == 3 for row in result)
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Convergence
-# =================================================================================================
+# ==================================================================================================
 # each sweep is an exact alternating fit, so even weakly-connected observation patterns must be
 # recovered well inside the sweep budget; these pin that against regressions to damped or
 # stale-update schemes, which crawl on exactly such patterns.
@@ -283,28 +283,28 @@ def _two_blocks_with_thin_coupling(n: int = 10) -> tuple[Matrix, Matrix]:
 def test_a_thinly_coupled_block_pattern_is_recovered_within_120_sweeps(monkeypatch):
     # A budget that separates the two schemes on this pattern: alternating exact fits reach the
     # tolerance in 84 sweeps, while computing both halves from stale factors needs 208. Raising the
-    # warning to an error is what makes the name true -- without it the case would still pass on a
+    # warning to an error is what makes the name true — without it the case would still pass on a
     # truncated fit that happened to land close enough.
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     holed, full = _two_blocks_with_thin_coupling()
     monkeypatch.setattr(missing_data, "_MAX_ITER", 120)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with warnings.catch_warnings():
         warnings.simplefilter("error", RuntimeWarning)
         filled = impute_missing_data(holed)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert _same(filled, full, rel_tol=1e-8)
 
 
 def test_exceeding_the_sweep_budget_warns_instead_of_truncating_silently(monkeypatch):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     # a single sweep can never satisfy the convergence test: its corrections *are* the initial fit
     holed, _ = _two_blocks_with_thin_coupling()
     monkeypatch.setattr(missing_data, "_MAX_ITER", 1)
 
-    # --- act / assert ------------------------------------
+    # --- act / assert -----------------
     with pytest.warns(RuntimeWarning, match="did not reach tolerance"):
         impute_missing_data(holed)
 
@@ -313,7 +313,7 @@ def test_exceeding_the_sweep_budget_warns_instead_of_truncating_silently(monkeyp
 def test_any_pattern_anchored_by_a_full_row_and_column_is_recovered(matrix: Matrix, mask):
     """With row 0 and column 0 fully observed, every cell stays linked to one evidence group, so
     arbitrary further missingness must still be recovered exactly for rank-1 input."""
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     n_rows, n_cols = len(matrix), len(matrix[0])
     holed = [row[:] for row in matrix]
     for i in range(1, n_rows):
@@ -321,8 +321,8 @@ def test_any_pattern_anchored_by_a_full_row_and_column_is_recovered(matrix: Matr
             if mask.draw(st.booleans()):
                 holed[i][j] = math.nan
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     filled = impute_missing_data(holed)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert _same(filled, matrix, rel_tol=1e-6)

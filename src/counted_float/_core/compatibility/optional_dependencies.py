@@ -5,7 +5,7 @@ exist and what each one needs, and this module reads that back from the installe
 metadata rather than restating any of it:
 
 - `Provides-Extra` -> the extras that exist
-- the ``extra == '<name>'`` markers on `Requires-Dist` -> the distributions each one installs
+- the `extra == '<name>'` markers on `Requires-Dist` -> the distributions each one installs
 
 So adding a package to an extra needs no change here, and renaming an extra cannot leave a guard
 telling users to install something that no longer resolves. The enum members below are the one thing
@@ -43,23 +43,23 @@ class MissingCapabilityError(ImportError):
     """A capability was reached without the extra that makes it work."""
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Capability
-# =================================================================================================
+# ==================================================================================================
 class Capability(StrEnum):
     """A part of this package that only works when its extra is installed.
 
-    The value is the extra's name as declared in `pyproject.toml`, so ``Capability("cli")`` resolves
-    a member and an unknown name raises `ValueError` — while ``Capability.CLI`` is spelled out, and
+    The value is the extra's name as declared in `pyproject.toml`, so `Capability("cli")` resolves
+    a member and an unknown name raises `ValueError` — while `Capability.CLI` is spelled out, and
     a typo in it fails at import rather than whenever the guarded branch happens to run.
     """
 
     CLI = "cli"
     FLOPS_BENCHMARKING = "benchmarking"
 
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     #  Main API
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     def is_available(self) -> bool:
         """Whether every distribution this capability needs is installed."""
         return all(_is_installed(name) for name in self.required_distributions())
@@ -86,9 +86,9 @@ class Capability(StrEnum):
         return _required_distributions(self)
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Reading the installed metadata
-# =================================================================================================
+# ==================================================================================================
 @cache
 def _declared_extras() -> frozenset[str]:
     """Every extra this package declares, i.e. every capability it can be installed with."""

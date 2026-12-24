@@ -42,7 +42,7 @@ def test_evaluate_counting_overhead():
 def test_counted_bisection_registers_the_expected_operation_mix():
     # one bisection over [2, 100] runs N halvings; per zero-function call (N+2: fa, fb, then one
     # per iteration) it counts LGAMMA + SUB, per midpoint ADD + MUL, per while-check SUB + COMP
-    # (N+1 checks), and per sign test COMP (N) -- so the relations below hold for any N, and the
+    # (N+1 checks), and per sign test COMP (N) — so the relations below hold for any N, and the
     # N-range pins that the bracket/tolerance produce a real bisection rather than a degenerate one
     # --- arrange ----------------------
     benchmark = CountedFloatBisection()
@@ -143,24 +143,24 @@ def test_run_counted_float_benchmark_verbose_false_is_silent(capsys):
     assert capsys.readouterr().out == ""
 
 
-# =================================================================================================
+# ==================================================================================================
 #  the deprecated home
-# =================================================================================================
+# ==================================================================================================
 def test_the_old_benchmarking_name_still_resolves_to_the_moved_function(monkeypatch):
     # what keeps this a minor version: an existing import line must not stop working
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     import counted_float.benchmarking as public_benchmarking
 
     # the alias binds itself on first use so it warns once per process; drop that binding so this
     # test sees the warning regardless of whether something earlier in the session already tripped it
     monkeypatch.delattr(public_benchmarking, "run_counted_float_benchmark", raising=False)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         alias = public_benchmarking.run_counted_float_benchmark
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert alias is evaluate_counting_overhead
     assert [w.category for w in caught] == [DeprecationWarning]
     assert "counted_float.evaluation" in str(caught[0].message)
@@ -168,7 +168,7 @@ def test_the_old_benchmarking_name_still_resolves_to_the_moved_function(monkeypa
 
 def test_an_unknown_name_on_the_public_benchmarking_module_still_raises():
     # the alias hook must not swallow every miss
-    # --- act / assert ------------------------------------
+    # --- act / assert -----------------
     import counted_float.benchmarking as public_benchmarking
 
     with pytest.raises(AttributeError, match="NoSuchThing"):

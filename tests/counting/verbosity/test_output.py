@@ -13,19 +13,19 @@ from counted_float._core.counting.verbosity.output import (
 #  Uncounted lines
 # ==================================================================================================
 def test_write_uncounted_renders_the_consequence(logged_lines):
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     VerbosityWriter.shared().write_uncounted("erf", "returns a plain float", "my_algo.py:42")
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     (line,) = logged_lines()
     assert "returns a plain float" in line, "The consequence is what a WARN line exists to say."
 
 
 def test_write_uncounted_leaves_the_count_column_blank(logged_lines):
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     VerbosityWriter.shared().write_uncounted("erf", "returns a plain float", "my_algo.py:42")
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     (line,) = logged_lines()
     count_column_start = _LEVEL_WIDTH + len("  ") + _OPERATION_WIDTH + len("  ")
     count_column = line[count_column_start : count_column_start + _COUNT_WIDTH]
@@ -36,27 +36,27 @@ def test_write_uncounted_leaves_the_count_column_blank(logged_lines):
 #  Location rendering
 # ==================================================================================================
 def test_a_location_renders_its_line_number_at_full_intensity():
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     spans = _location_spans("my_algo.py:42")
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert spans == (("my_algo.py:", "dim"), ("42", "default"))
 
 
 @pytest.mark.parametrize("location", ["<unknown>", ""])
 def test_a_location_without_a_line_number_renders_as_one_span(location):
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     spans = _location_spans(location)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert spans == ((location, "dim"),)
 
 
 def test_shared_returns_the_process_wide_singleton():
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     first = VerbosityWriter.shared()
     second = VerbosityWriter.shared()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert isinstance(first, VerbosityWriter)
     assert first is second  # created once, then reused

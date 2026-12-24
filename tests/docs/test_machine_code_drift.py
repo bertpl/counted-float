@@ -31,7 +31,7 @@ GENERATOR = REPO_ROOT / "scripts" / "generate_machine_code_docs.py"
 )
 def test_machine_code_listings_match_committed_content():
     """Fails when a probe compiles differently and `make regen-machine-code` was not re-run."""
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = subprocess.run(  # noqa: S603 -- fixed, repo-local command
         [sys.executable, str(GENERATOR), "--check"],
         capture_output=True,
@@ -40,5 +40,5 @@ def test_machine_code_listings_match_committed_content():
         check=False,  # the return code is the assertion
     )
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert result.returncode == 0, f"stale machine-code listings:\n{result.stderr}"

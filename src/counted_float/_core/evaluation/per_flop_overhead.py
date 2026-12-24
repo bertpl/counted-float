@@ -3,15 +3,15 @@
 Each loop applies one operation to a pre-generated pool of in-domain operands, so both variants run
 line-for-line identical Python and differ only in whether the measured operand is wrapped in
 CountedFloat. The counted variant runs inside an open FlopCountingContext, because `math.*` calls
-are only patched -- and therefore only counted -- while one is open; operator counting works
+are only patched — and therefore only counted — while one is open; operator counting works
 everywhere, but the context keeps every loop measuring the configuration a counting user actually
 runs. The measured ratio includes the loop's per-iteration scaffolding, which is identical in both
-variants -- the overhead a pure-Python workload experiences, not the bare dispatch cost.
+variants — the overhead a pure-Python workload experiences, not the bare dispatch cost.
 
 Operand pools keep every loop on the generic counting path: values sit strictly inside each
 operation's domain and never hit a constant fold or strength reduction (no +-0.0 addends, +-1.0
 multipliers, power-of-two divisors, or special exponents). The one exception is EXP10, whose only
-counted spelling *is* the constant-base fold `10.0 ** x` -- its expression column states exactly
+counted spelling *is* the constant-base fold `10.0 ** x` — its expression column states exactly
 that. Types with no reliably measurable standalone loop are listed by excluded_flop_types() with
 the reason, so the printed report shows the exemptions rather than silently omitting rows.
 """
@@ -34,9 +34,9 @@ if TYPE_CHECKING:
 _Pool = list[Any]
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Operand pools
-# =================================================================================================
+# ==================================================================================================
 _POOL_SIZE = 256
 
 
@@ -107,8 +107,8 @@ def _int_constructor_pool() -> Callable[[bool], _Pool]:
     """Build a pool factory of (constructor, i) pairs for the int-to-float conversion loop.
 
     I2F is counted at construction from an int, so the operation the two variants share is "build
-    a float-family value from this int" -- float(i) for the baseline, CountedFloat(i) for the
-    counted variant -- with the constructor carried in the pool so the loop body stays identical.
+    a float-family value from this int" — float(i) for the baseline, CountedFloat(i) for the
+    counted variant — with the constructor carried in the pool so the loop body stays identical.
     """
 
     def make(counted: bool) -> _Pool:
@@ -118,9 +118,9 @@ def _int_constructor_pool() -> Callable[[bool], _Pool]:
     return make
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Per-type loop bodies
-# =================================================================================================
+# ==================================================================================================
 # One tiny function per measured type, so each loop's bytecode contains exactly its own operation.
 # Shared contract: one operation per pool element, result discarded; the docstring names the
 # expression, the pool provides in-domain operands for it.
@@ -394,9 +394,9 @@ def _loop_erfc(pool: _Pool) -> None:
         _ = math.erfc(x)
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Loop registry
-# =================================================================================================
+# ==================================================================================================
 @dataclass(frozen=True)
 class FlopTypeLoopSpec:
     """One measurable flop type: its loop body, operand-pool factory, and display expression."""
@@ -410,7 +410,7 @@ class FlopTypeLoopSpec:
 def _all_loop_specs() -> list[FlopTypeLoopSpec]:
     """Every flop type with a standalone loop, in FlopType declaration order.
 
-    Runtime availability (math.fma, math.sumprod) is not considered here -- the module-level
+    Runtime availability (math.fma, math.sumprod) is not considered here — the module-level
     registry split below handles it.
     """
     generic = (1.1, 2.9)  # positive, clear of every fold/strength-reduction trigger and domain edge
@@ -480,7 +480,7 @@ def excluded_flop_types() -> dict[FlopType, str]:
     """The flop types without a per-type overhead row, each mapped to its measurement reason.
 
     Exclusion rule: a type is excluded only when its standalone measurement is unreliable or
-    impossible, never because its result would be unflattering -- every entry states its reason,
+    impossible, never because its result would be unflattering — every entry states its reason,
     and the printed report shows this mapping so exemptions are visible in every capture.
 
     Returns a fresh dict per call: construction is trivial, and callers never share a mutable.
@@ -496,8 +496,8 @@ def excluded_flop_types() -> dict[FlopType, str]:
 def per_flop_type_specs() -> list[FlopTypeLoopSpec]:
     """Every measurable flop type's loop spec, in FlopType declaration order.
 
-    A plain function rather than a module-level constant -- like excluded_flop_types(), and
-    returning a fresh list per call for the same reason -- so the registry builders execute inside
+    A plain function rather than a module-level constant — like excluded_flop_types(), and
+    returning a fresh list per call for the same reason — so the registry builders execute inside
     the tests that pin them: mutation testing attributes tests to a function only when it runs
     during one, and import-time construction is invisible to that attribution.
     """
@@ -505,9 +505,9 @@ def per_flop_type_specs() -> list[FlopTypeLoopSpec]:
     return [spec for spec in _all_loop_specs() if spec.flop_type not in excluded]
 
 
-# =================================================================================================
+# ==================================================================================================
 #  The timed loop
-# =================================================================================================
+# ==================================================================================================
 class PerFlopTypeLoop(MicroBenchmark):
     """Times one per-type loop over its operand pool, optionally inside a FlopCountingContext.
 

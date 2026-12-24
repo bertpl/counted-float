@@ -13,19 +13,19 @@ if TYPE_CHECKING:
 
 
 def count_pow_with_constant_exponent(exponent: float) -> None:
-    """Register the flops a compiled port would execute for ``x ** exponent`` with a constant exponent.
+    """Register the flops a compiled port would execute for `x ** exponent` with a constant exponent.
 
     Constants are folded by value (an int and an equal-valued plain float compile identically):
       - 0                        -> nothing (IEEE 754 and C99 define pow(x, 0) as 1.0 for every
                                     x, nan and infinities included, so the port ships the
-                                    constant -- __pow__ returns it plain)
+                                    constant — __pow__ returns it plain)
       - 1                        -> nothing (the expression folds away to x itself, still counted)
       - 0.5 / -0.5               -> SQRT / SQRT + DIV
       - -1                       -> DIV (reciprocal)
       - integer 2 <= |n| <= 16   -> square-and-multiply MULs (x**3 -> 2 MUL, x**8 -> 3 MUL, ...),
                                     plus one DIV when negative; the |n| <= 16 cutoff keeps the
                                     model honest — beyond it real compilers' powi expansion
-                                    varies and a generic POW is a fair stand-in.  The chain is a
+                                    varies and a generic POW is a fair stand-in. The chain is a
                                     source-level porting decision, priced as written — not a
                                     toolchain transformation needing bit-identity to libm pow;
                                     see exponent-chain-bound in docs/cost_model_interpretations.md
@@ -66,13 +66,13 @@ def count_pow_with_constant_exponent(exponent: float) -> None:
 
 
 def count_div_with_constant_divisor(divisor: float) -> None:
-    """Register the flops a compiled port would execute for ``x / divisor`` with a constant divisor.
+    """Register the flops a compiled port would execute for `x / divisor` with a constant divisor.
 
     Constants are folded by value (an int and an equal-valued plain float compile identically):
-    a divisor of 1 counts nothing (``x / 1.0`` folds away entirely — a compiled port emits no
-    instruction, mirroring ``x ** 1``), and any other power-of-two divisor of either sign with a
-    finite reciprocal counts MUL — for exactly those divisors ``x * (1/c)`` is bit-identical to
-    ``x / c``, so a standard-C compiler applies the reciprocal fold at plain ``-O2``. Every
+    a divisor of 1 counts nothing (`x / 1.0` folds away entirely — a compiled port emits no
+    instruction, mirroring `x ** 1`), and any other power-of-two divisor of either sign with a
+    finite reciprocal counts MUL — for exactly those divisors `x * (1/c)` is bit-identical to
+    `x / c`, so a standard-C compiler applies the reciprocal fold at plain `-O2`. Every
     other divisor counts DIV.
     """
     if divisor == 1.0:
@@ -82,7 +82,7 @@ def count_div_with_constant_divisor(divisor: float) -> None:
     except AttributeError:  # first counted op on this thread
         cnt: CountsTarget = _create_thread_state()
     if divisor == -1.0:
-        # x / -1.0 is exactly -x, so the port emits a bare sign flip -- the reciprocal-multiply
+        # x / -1.0 is exactly -x, so the port emits a bare sign flip — the reciprocal-multiply
         # branch below would otherwise price it as MUL (rule 1 - identity-folds-are-sign-exact)
         cnt.note("constant divisor -1.0 -> sign flip")
         cnt.MINUS += 1
@@ -99,7 +99,7 @@ def count_div_with_constant_divisor(divisor: float) -> None:
 
 
 def count_mul_with_identity_multiplier(multiplier: float) -> None:
-    """Register the flops for ``x * multiplier`` where the constant is ``1.0`` or ``-1.0``.
+    """Register the flops for `x * multiplier` where the constant is `1.0` or `-1.0`.
 
     The identity folds of rule 1 - identity-folds-are-sign-exact: multiplying by constant 1 folds away
     entirely (a compiled port emits no instruction), multiplying by constant -1 reduces to a bare
@@ -116,7 +116,7 @@ def count_mul_with_identity_multiplier(multiplier: float) -> None:
 
 
 def count_pow_with_constant_base(base: float) -> None:
-    """Register the flops a compiled port would execute for ``base ** x`` with a constant base.
+    """Register the flops a compiled port would execute for `base ** x` with a constant base.
 
     Constants are folded by value: base 2 -> EXP2, base 10 -> EXP10, anything else -> POW.
 
@@ -168,19 +168,19 @@ class CountedFloat(float):
     # type may later recover to CountedFloat and mask the missing flops.
     __array_ufunc__ = None
 
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     #  CONSTRUCTOR
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     def __new__(cls, value: float | int) -> CountedFloat:
         """Construct from a numeric source, counting I2F for int inputs.
 
         The source matrix is the counting model's entry contract: an int (bool included) counts
         I2F, the port's int->double conversion instruction; a float source costs nothing (no
-        conversion exists); Decimal and Fraction convert uncounted -- their conversion has no
+        conversion exists); Decimal and Fraction convert uncounted — their conversion has no
         FlopType, a stated gap, since non-float numeric types sit outside the model's scope.
         Numeric-source construction is the supported contract: counted code converts numbers,
-        it does not parse them. Strings happen to work (the delegation to ``float(value)``
-        accepts them) but that is incidental, not part of the contract -- hence the annotation;
+        it does not parse them. Strings happen to work (the delegation to `float(value)`
+        accepts them) but that is incidental, not part of the contract — hence the annotation;
         like fromhex, the parse is uncounted.
         """
         instance = super().__new__(cls, float(value))  # compute first: an oversized int raises before counting
@@ -205,12 +205,12 @@ class CountedFloat(float):
     def __hash__(self) -> int:
         return float.__hash__(self)
 
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     #  FLOAT-SURFACE MEMBERS
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     # .imag deliberately stays inherited: it is +0.0 for every receiver (signs and nan payloads
     # included), so it is a compile-time constant of the port and the plain-float return is the
-    # correct one -- see the cost model's constant-result convention. The two receiver-dependent
+    # correct one — see the cost model's constant-result convention. The two receiver-dependent
     # members of the complex protocol are overridden below.
     @property
     def real(self) -> CountedFloat:
@@ -234,7 +234,7 @@ class CountedFloat(float):
         """Whether the value is integral, counted as RND + COMP.
 
         CPython computes `floor(x) == x` with C's double->double floor (Objects/floatobject.c,
-        float_is_integer), so the port pays one float->float round and one compare -- the price
+        float_is_integer), so the port pays one float->float round and one compare — the price
         of the counted spelling `x // 1.0 == x`, and RND rather than F2I because no int ever
         materializes. The non-finite early return (False, nothing computed) is a regime fast
         path; the price is charged unconditionally, per the cost model's input-range rules.
@@ -251,8 +251,8 @@ class CountedFloat(float):
     def as_integer_ratio(self) -> tuple[int, int]:
         """Return the exact integer ratio, uncounted, and report the call unless the thread's reporting level is OFF.
 
-        The port's extraction is a bit-field read plus an integer shift -- integer-domain work
-        the model prices nowhere -- so nothing is counted. But `n / d` on the result silently
+        The port's extraction is a bit-field read plus an integer shift — integer-domain work
+        the model prices nowhere — so nothing is counted. But `n / d` on the result silently
         resumes float arithmetic at zero flops, the same re-entry math.frexp reports, so the
         call is surfaced through the same channel. Unlike the math patches this override is
         permanently installed; the method is cold, and on a thread at OFF the report costs one TLS
@@ -266,9 +266,9 @@ class CountedFloat(float):
         )
         return float.as_integer_ratio(self)
 
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     #  OVERLOADED MATH OPERATIONS
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     def __abs__(self) -> CountedFloat:
         """abs(x)."""
         result = float.__abs__(self)
@@ -369,7 +369,7 @@ class CountedFloat(float):
         n = None -> round to nearest integer and return int (F2I)
         n = 0    -> round to nearest integer and return CountedFloat (RND)
         n != 0   -> round to n decimal places and return CountedFloat: a compiled port scales
-                    into the digit position, rounds, and scales back -- MUL + RND + DIV. The
+                    into the digit position, rounds, and scales back — MUL + RND + DIV. The
                     unscale is a true divide (the scale factor is a power of ten, whose
                     reciprocal is not exact), so no reciprocal fold applies. Stated gap: the
                     port price knowingly omits the correctly-rounded decimal machinery
@@ -522,7 +522,7 @@ class CountedFloat(float):
         result = float.__mul__(self, other)
         if result is NotImplemented:
             return NotImplemented
-        # two compares: no set on the hot path.  The type test short-circuits ahead of them, and the
+        # two compares: no set on the hot path. The type test short-circuits ahead of them, and the
         # class is sealed, so the compares only ever see a plain float - never a counted __eq__,
         # which would register a COMP the user never wrote
         if type(other) is not CountedFloat and (other == 1.0 or other == -1.0):
@@ -786,7 +786,7 @@ class CountedFloat(float):
 
             CPython's from_number converts to a C double before handing the subclass constructor
             a plain float, so without this override an int source converts unpaid where
-            CountedFloat(n) counts I2F -- the same source, two constructors, two answers. The
+            CountedFloat(n) counts I2F — the same source, two constructors, two answers. The
             source matrix mirrors __new__: int (bool included) counts I2F; float sources cost
             nothing; Decimal and Fraction convert uncounted, a stated gap; strings are rejected
             by the underlying call.

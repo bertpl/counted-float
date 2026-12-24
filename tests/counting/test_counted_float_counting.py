@@ -7,9 +7,9 @@ import pytest
 from counted_float._core.counting.counted_float import CountedFloat
 
 
-# =================================================================================================
+# ==================================================================================================
 #  CountedFloat - min/max, and the folds that key on plain constants
-# =================================================================================================
+# ==================================================================================================
 @pytest.mark.parametrize("min_max_fun", [min, max])
 @pytest.mark.parametrize(
     ("f1", "f2"),
@@ -19,17 +19,17 @@ from counted_float._core.counting.counted_float import CountedFloat
 def test_counted_float_counts_min_max(
     min_max_fun: Callable, f1: float, f2: float, cf_left: bool, cf_right: bool, thread_counter
 ):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     expected_i2f = int(cf_left and isinstance(f1, int)) + int(cf_right and isinstance(f2, int))
     left = CountedFloat(f1) if cf_left else f1
 
     right = CountedFloat(f2) if cf_right else f2
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     f_min_max = min_max_fun(f1, f2)
     cf_min_max = min_max_fun(left, right)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert thread_counter.COMP == 1
     assert expected_i2f == thread_counter.I2F
     assert f_min_max == cf_min_max
@@ -38,7 +38,7 @@ def test_counted_float_counts_min_max(
 @pytest.mark.parametrize(
     ("case", "expected_counts"),
     [
-        # --- folds: the compiled port emits nothing (rule 1 - identity-folds-are-sign-exact) ---
+        # folds: the compiled port emits nothing (rule 1 - identity-folds-are-sign-exact)
         (lambda cf: cf * 1.0, {}),
         (lambda cf: 1.0 * cf, {}),
         (lambda cf: cf * 1, {}),  # an int and an equal-valued plain float compile identically
@@ -46,20 +46,20 @@ def test_counted_float_counts_min_max(
         (lambda cf: cf - 0, {}),  # int 0 compiles as +0.0
         (lambda cf: cf + (-0.0), {}),
         (lambda cf: (-0.0) + cf, {}),
-        # --- sign flips: exactly -x, so MINUS ---
+        # sign flips: exactly -x, so MINUS
         (lambda cf: cf * -1.0, {"MINUS": 1}),
         (lambda cf: -1.0 * cf, {"MINUS": 1}),
         (lambda cf: cf * -1, {"MINUS": 1}),
         (lambda cf: (-0.0) - cf, {"MINUS": 1}),
         (lambda cf: cf / -1.0, {"MINUS": 1}),
-        # --- sharp near-misses: a signed zero makes these value-changing, so they keep counting ---
+        # sharp near-misses: a signed zero makes these value-changing, so they keep counting
         (lambda cf: cf + 0.0, {"ADD": 1}),  # -0.0 + 0.0 is +0.0
         (lambda cf: cf + 0, {"ADD": 1}),
         (lambda cf: 0.0 + cf, {"ADD": 1}),
         (lambda cf: cf - (-0.0), {"SUB": 1}),  # it IS x + 0.0
         (lambda cf: 0.0 - cf, {"SUB": 1}),  # 0.0 - 0.0 is +0.0, not the sign flip's -0.0
         (lambda cf: 0 - cf, {"SUB": 1}),
-        # --- decomposed operations: the division step folds like a bare / ---
+        # decomposed operations: the division step folds like a bare /
         (lambda cf: cf // 8.0, {"RND": 1, "MUL": 1}),
         (lambda cf: cf // 1.0, {"RND": 1}),
         (lambda cf: cf // 3.0, {"DIV": 1, "RND": 1}),
@@ -67,7 +67,7 @@ def test_counted_float_counts_min_max(
         (lambda cf: cf % 3.0, {"DIV": 1, "RND": 1, "MUL": 1, "SUB": 1}),
         (lambda cf: divmod(cf, 4.0), {"RND": 1, "MUL": 2, "SUB": 1}),
         (lambda cf: divmod(cf, 3.0), {"DIV": 1, "RND": 1, "MUL": 1, "SUB": 1}),
-        # --- ... and a ±1.0 divisor folds the remainder's y*floor(x/y) multiply too ---
+        # ... and a ±1.0 divisor folds the remainder's y*floor(x/y) multiply too
         (lambda cf: cf % 1.0, {"RND": 1, "SUB": 1}),
         (lambda cf: cf % 1, {"RND": 1, "SUB": 1}),  # int 1 compiles as 1.0
         (lambda cf: cf % -1.0, {"MINUS": 2, "RND": 1, "SUB": 1}),  # division step and multiply are both sign flips
@@ -77,13 +77,13 @@ def test_counted_float_counts_min_max(
 )
 def test_counted_float_identity_folds(thread_counter, case, expected_counts: dict[str, int]):
     """The identity folds of rule 1 - identity-folds-are-sign-exact, and the near-misses that must not fold."""
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     cf = CountedFloat(1.23456)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     _ = case(cf)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert thread_counter.total_count() == sum(expected_counts.values())
     for field, expected in expected_counts.items():
         assert getattr(thread_counter, field) == expected
@@ -104,13 +104,13 @@ def test_counted_float_identity_folds(thread_counter, case, expected_counts: dic
 )
 def test_counted_float_identity_folds_key_on_constants_only(thread_counter, case, expected_counts):
     """The folds key on the operand being constant: a CountedFloat operand is dynamic, no fold."""
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     cf = CountedFloat(1.23456)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     _ = case(cf)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert thread_counter.total_count() == sum(expected_counts.values())
     for field, expected in expected_counts.items():
         assert getattr(thread_counter, field) == expected
@@ -118,28 +118,28 @@ def test_counted_float_identity_folds_key_on_constants_only(thread_counter, case
 
 def test_counted_float_counts_div_by_dynamic_power_of_two_as_div(thread_counter):
     """The reciprocal fold keys on the divisor being constant: a CountedFloat divisor stays DIV."""
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     cf = CountedFloat(1.23456)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     _ = cf / CountedFloat(2.0)  # dynamic divisor, even though its value is a power of two
     _ = 2.0 / cf  # reflected form: the divisor is the CountedFloat, dynamic as well
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert thread_counter.total_count() == 2
     assert thread_counter.DIV == 2
 
 
-# =================================================================================================
+# ==================================================================================================
 #  CountedFloat - pow dispatch, zero division, and reflected deferral
-# =================================================================================================
+# ==================================================================================================
 def test_counted_float_counts_math_pow_forms(thread_counter):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     i = 9
     f = 3.14159
     cf = CountedFloat(1.23456)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     _ = math.pow(f, cf)  # POW
     _ = math.pow(cf, f)  # POW
     _ = math.pow(math.pow(cf, f), f)  # 2 x POW
@@ -151,7 +151,7 @@ def test_counted_float_counts_math_pow_forms(thread_counter):
     _ = math.pow(i, cf)  # POW
     _ = math.pow(cf, i)  # 4 x MUL (i == 9: square-and-multiply)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert thread_counter.total_count() == 15
     assert thread_counter.POW == 8
     assert thread_counter.EXP2 == 1
@@ -162,11 +162,11 @@ def test_counted_float_counts_math_pow_forms(thread_counter):
 
 @pytest.mark.parametrize("op", [operator.floordiv, operator.mod, divmod])
 def test_counted_float_mod_floordiv_divmod_zero_division_counts_nothing(thread_counter, op: Callable):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     cf = CountedFloat(7.5)
     cf_zero = CountedFloat(0.0)  # construction from a float counts nothing
 
-    # --- act & assert ------------------------------------
+    # --- act & assert -----------------
     with pytest.raises(ZeroDivisionError):
         op(cf, 0.0)  # forward path: cf // 0.0
     with pytest.raises(ZeroDivisionError):
@@ -175,17 +175,17 @@ def test_counted_float_mod_floordiv_divmod_zero_division_counts_nothing(thread_c
 
 
 def test_counted_float_pow_strength_reduction_mirrored_in_math_pow(thread_counter):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     cf = CountedFloat(1.23456)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     _ = math.pow(cf, 0.5)  # SQRT
     _ = math.pow(cf, -1)  # DIV
     _ = math.pow(cf, 3)  # 2 x MUL
     _ = math.pow(2.0, cf)  # EXP2 (constant base folds by value)
     _ = math.pow(10.0, cf)  # EXP10
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert thread_counter.total_count() == 6
     assert thread_counter.SQRT == 1
     assert thread_counter.DIV == 1
@@ -196,11 +196,11 @@ def test_counted_float_pow_strength_reduction_mirrored_in_math_pow(thread_counte
 
 def test_counted_float_counted_zero_exponent_and_one_base_stay_runtime(thread_counter):
     """A CountedFloat operand is the opt-in: the absorbing values fold only as plain constants."""
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result_exponent = CountedFloat(1.23456) ** CountedFloat(0.0)
     result_base = CountedFloat(1.0) ** CountedFloat(2.5)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert isinstance(result_exponent, CountedFloat)
     assert isinstance(result_base, CountedFloat)
     assert thread_counter.POW == 2
@@ -208,14 +208,14 @@ def test_counted_float_counted_zero_exponent_and_one_base_stay_runtime(thread_co
 
 
 def test_counted_float_rpow_runtime_counted_base_counts_pow(thread_counter):
-    # a CountedFloat base reaches __rpow__ as a genuinely runtime value -- a port computes
+    # a CountedFloat base reaches __rpow__ as a genuinely runtime value — a port computes
     # base ** x with no constant to fold, so a lone POW. Pin the absolute count so a
     # magnitude/field mutant on this branch is caught (a self-comparison of two runtime paths
     # would move alike on both sides and hide it)
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = CountedFloat(2.0).__rpow__(CountedFloat(3.0))  # base 3.0 ** exponent 2.0
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert float(result) == 9.0
     assert isinstance(result, CountedFloat)
     assert thread_counter.POW == 1
@@ -229,16 +229,16 @@ def test_counted_float_rpow_runtime_counted_base_counts_pow(thread_counter):
 def test_reflected_op_returns_notimplemented_for_unsupported_operand(method: str) -> None:
     # a reflected dunder must defer (return NotImplemented) when the underlying float op cannot
     # handle the other operand, so Python can fall through to the operand's own handling / a TypeError
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = getattr(CountedFloat(2.0), method)("not a number")
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert result is NotImplemented
 
 
-# =================================================================================================
+# ==================================================================================================
 #  CountedFloat - error-before-count invariant (a raising op counts nothing)
-# =================================================================================================
+# ==================================================================================================
 @pytest.mark.parametrize(
     ("non_finite", "expected_exc"),
     [(float("inf"), OverflowError), (float("nan"), ValueError)],
@@ -252,25 +252,25 @@ def test_reflected_op_returns_notimplemented_for_unsupported_operand(method: str
 def test_counted_float_non_finite_to_int_conversion_counts_nothing(
     thread_counter, convert: Callable, non_finite: float, expected_exc: type[Exception]
 ):
-    """int/floor/ceil/trunc/round(x) of inf or nan raises before the F2I is counted -- no phantom flop."""
-    # --- arrange -----------------------------------------
+    """int/floor/ceil/trunc/round(x) of inf or nan raises before the F2I is counted — no phantom flop."""
+    # --- arrange ----------------------
     cf = CountedFloat(non_finite)  # construction from a float counts nothing
 
-    # --- act / assert ------------------------------------
+    # --- act / assert -----------------
     with pytest.raises(expected_exc):
         convert(cf)
 
     assert thread_counter.total_count() == 0
 
 
-# =================================================================================================
+# ==================================================================================================
 #  CountedFloat - counts accumulate across repeated calls
-# =================================================================================================
+# ==================================================================================================
 # Each op is invoked twice from a fresh counter: a single-shot call (or a forward-then-reflected
 # pair, where each path runs once) leaves the counting site at zero when it fires, so `field += 1`
-# and `field = 1` are indistinguishable.  Each op is invoked n_calls times and the count asserted to
+# and `field = 1` are indistinguishable. Each op is invoked n_calls times and the count asserted to
 # reach n_calls x the per-call amount: n_calls == 1 pins the single-shot count, n_calls in (2, 5)
-# forces the accumulating form.  The ops here are the single-shot paths not already covered elsewhere.
+# forces the accumulating form. The ops here are the single-shot paths not already covered elsewhere.
 _ACCUMULATING_COUNTED_FLOAT_OPS = [
     ("neg", lambda: -CountedFloat(1.5), {"MINUS": 1}),
     ("abs", lambda: abs(CountedFloat(-1.5)), {"ABS": 1}),
@@ -306,11 +306,11 @@ _ACCUMULATING_COUNTED_FLOAT_OPS = [
 def test_repeated_counted_float_ops_accumulate_their_counts(
     thread_counter, op: Callable, per_call: dict[str, int], n_calls: int
 ):
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     for _ in range(n_calls):
         op()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     for field, count in per_call.items():
         assert getattr(thread_counter, field) == n_calls * count
     assert thread_counter.total_count() == n_calls * sum(per_call.values())

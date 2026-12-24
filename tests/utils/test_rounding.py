@@ -26,15 +26,15 @@ from counted_float._core.utils import RoundingMode, round_number
 )
 @pytest.mark.parametrize("negative", [False, True])
 def test_round_number(value: float, mode: RoundingMode | None, expected_value: int | float, negative: bool):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     if negative:
         value = -value
         expected_value = -expected_value
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     rounded = round_number(value, mode)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert rounded == expected_value
 
 
@@ -49,8 +49,8 @@ def test_round_number_rejects_an_unknown_mode(mode: str):
 
 def test_nearest_int_mode_returns_a_float():
     # the declared return type: callers feed the result straight into float arithmetic
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     rounded = round_number(1.7, "nearest_int")
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert isinstance(rounded, float)

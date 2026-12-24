@@ -54,7 +54,7 @@ def read_lf(file_path: Path) -> str:
 
 
 # ==================================================================================================
-#  DerivedFile -- abstract base of the hierarchy
+#  DerivedFile — abstract base of the hierarchy
 # ==================================================================================================
 class DerivedFile(abc.ABC):
     """One committed file whose content is derived, and how to tell whether it is current.
@@ -100,7 +100,7 @@ class DerivedFile(abc.ABC):
 
 
 # ==================================================================================================
-#  MarkedBlockFile -- authored file with generated regions
+#  MarkedBlockFile — authored file with generated regions
 # ==================================================================================================
 @dataclasses.dataclass(frozen=True)
 class MarkedBlock:
@@ -194,7 +194,7 @@ def marked_block_files(registry: dict[str, MarkedBlock]) -> list[MarkedBlockFile
 
 
 # ==================================================================================================
-#  GeneratedFile -- whole file, no authored part
+#  GeneratedFile — whole file, no authored part
 # ==================================================================================================
 class GeneratedFile(DerivedFile):
     """A whole file produced by a generator, whose committed bytes are that generator's output."""

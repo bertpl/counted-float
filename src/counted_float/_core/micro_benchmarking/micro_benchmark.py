@@ -11,9 +11,9 @@ from counted_float._core.utils import (
 from .output import console
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Base class for micro-benchmarks
-# =================================================================================================
+# ==================================================================================================
 class MicroBenchmark(ABC):
     """Base class for micro-benchmarks, where a child class needs to implement the abstract methods below.
 
@@ -60,13 +60,13 @@ class MicroBenchmark(ABC):
         warmup_runs: list[SingleRunResult] = []
         benchmark_runs: list[SingleRunResult] = []
         for i in range(n_runs_total):
-            # --- run benchmark_runs ---
+            # --- run benchmark_runs -------------
             with Timer() as t:
                 single_run_result = self.run_once(n_executions)
             # floored: an immeasurably fast run must not divide the rescale below by zero
             t_tot_seconds = max(t.t_elapsed_sec(), 1e-9)  # total time (sec) of prepare + run
 
-            # --- capture result ---
+            # --- capture result -----------------
             if i < n_runs_warmup:
                 # warmup run that doesn't count
                 console.print("w", end="")
@@ -76,7 +76,7 @@ class MicroBenchmark(ABC):
                 console.print(".", end="")
                 benchmark_runs.append(single_run_result)
 
-            # --- adjust n_executions ---
+            # --- adjust n_executions ------------
             n_executions_min = max(1, int(n_executions / self.MAX_N_EXECUTIONS_FACTOR))
             n_executions_max = min(int(n_executions * self.MAX_N_EXECUTIONS_FACTOR), self.MAX_N_EXECUTIONS)
             n_executions = max(
@@ -100,15 +100,15 @@ class MicroBenchmark(ABC):
     def prepare_suite(self, rng: random.Random) -> None:  # noqa: B027 -- optional hook, deliberately non-abstract
         """One-time setup before interleaved execution (buffer allocation, input pools).
 
-        Default: no-op — subclasses that pre-generate data override this; ``rng`` makes
+        Default: no-op — subclasses that pre-generate data override this; `rng` makes
         that generation reproducible when the caller passes a seeded instance.
         """
 
     def prepare_slice(self, n_executions: int, round_index: int) -> None:
         """Cheap per-slice preparation for interleaved execution.
 
-        Default: falls back to the full per-run preparation.  Subclasses that allocate
-        persistently in ``prepare_suite`` override this with a cheap variant (e.g. input
+        Default: falls back to the full per-run preparation. Subclasses that allocate
+        persistently in `prepare_suite` override this with a cheap variant (e.g. input
         pool slot selection) so the gap between timed regions stays negligible.
         """
         self._prepare_benchmark(n_executions)
@@ -116,7 +116,7 @@ class MicroBenchmark(ABC):
     def run_slice(self, n_executions: int, round_index: int, cpu_freq_mhz: float | None) -> SingleRunResult:
         """Run one interleaved slice: cheap preparation + one timed call.
 
-        Unlike ``run_once``, the CPU frequency is passed in by the caller (sampled once
+        Unlike `run_once`, the CPU frequency is passed in by the caller (sampled once
         per round) instead of being read per call.
         """
         self.prepare_slice(n_executions, round_index)
@@ -160,5 +160,5 @@ class MicroBenchmark(ABC):
 
     @abstractmethod
     def _run_benchmark(self) -> None:
-        """Run benchmark_runs.  This method is called multiple times and the time spent here is measured."""
+        """Run benchmark_runs. This method is called multiple times and the time spent here is measured."""
         ...

@@ -21,7 +21,7 @@ GENERATOR = REPO_ROOT / "scripts" / "generate_docs_content.py"
 @needs(Capability.CLI)  # the generator renders its blocks by invoking the CLI
 def test_generated_docs_blocks_match_committed_content():
     """Fails when a generated docs block changed and `make regen-docs` was not re-run."""
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = subprocess.run(  # noqa: S603 -- fixed, repo-local command
         [sys.executable, str(GENERATOR), "--check"],
         capture_output=True,
@@ -30,5 +30,5 @@ def test_generated_docs_blocks_match_committed_content():
         check=False,  # the return code is the assertion
     )
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert result.returncode == 0, f"stale generated docs content:\n{result.stderr}"

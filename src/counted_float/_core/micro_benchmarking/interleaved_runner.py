@@ -4,7 +4,7 @@ Instead of running each benchmark as one contiguous block (where a transient
 contention burst or thermal drift hits one benchmark and not its subtraction
 partner), all benchmarks advance together in short time slices: any
 machine-wide disturbance hits every benchmark approximately equally and
-cancels in downstream pairwise differences.  Residual per-benchmark noise is
+cancels in downstream pairwise differences. Residual per-benchmark noise is
 handled by a low-quantile estimator over the recorded slices.
 """
 
@@ -28,11 +28,11 @@ if TYPE_CHECKING:
     from .micro_benchmark import MicroBenchmark
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Per-benchmark slice controller
-# =================================================================================================
+# ==================================================================================================
 class SliceController:
-    """Adapts one benchmark's ``n_executions`` so each slice hits its wall-time target.
+    """Adapts one benchmark's `n_executions` so each slice hits its wall-time target.
 
     Two regimes:
       - calibration: aggressive rescaling (factor clamped to x/÷10 per slice) until the
@@ -43,7 +43,7 @@ class SliceController:
 
     The effective target is floored at N_MIN_EXECUTIONS whole executions per slice, so an
     expensive benchmark on slow hardware overshoots the common wall-time target instead of
-    starving on integer-``n_executions`` granularity.
+    starving on integer-`n_executions` granularity.
     """
 
     MAX_ADJUST_FACTOR_CALIBRATION = 10.0
@@ -61,7 +61,9 @@ class SliceController:
         self._n_consecutive_on_target = 0
         self._t_per_exec_nsecs: float | None = None
 
-    # --- properties --------------------------------------
+    # --------------------------------------------------------------------------
+    #  Properties
+    # --------------------------------------------------------------------------
     @property
     def t_slice_target_nsecs(self) -> float:
         """Effective slice target: the common target, floored at N_MIN_EXECUTIONS executions."""
@@ -75,7 +77,9 @@ class SliceController:
         """True if the N_MIN_EXECUTIONS floor pushed this benchmark's target above the common one."""
         return self.t_slice_target_nsecs > self.t_slice_common_target_nsecs
 
-    # --- main API -----------------------------------------
+    # --------------------------------------------------------------------------
+    #  Main API
+    # --------------------------------------------------------------------------
     def record_slice(self, t_nsecs: float) -> None:
         """Update controller state after a slice that took t_nsecs in total."""
         self._t_per_exec_nsecs = t_nsecs / self.n_executions
@@ -91,7 +95,9 @@ class SliceController:
         elif not (self.DEADBAND_LOW * target <= t_nsecs <= self.DEADBAND_HIGH * target):
             self._rescale(self._adjust_factor(t_nsecs, target), max_factor=self.MAX_ADJUST_FACTOR_CALIBRATED)
 
-    # --- internals ----------------------------------------
+    # --------------------------------------------------------------------------
+    #  Internals
+    # --------------------------------------------------------------------------
     @staticmethod
     def _adjust_factor(t_nsecs: float, target: float) -> float:
         """By how much to scale n_executions so a slice of t_nsecs would land on target.
@@ -113,17 +119,17 @@ class SliceController:
         self.n_executions = max(1, min(self.MAX_N_EXECUTIONS, int(self.n_executions * factor)))
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Interleaved runner
-# =================================================================================================
+# ==================================================================================================
 class InterleavedBenchmarkRunner[K]:
     """Runs a set of MicroBenchmarks in round-robin interleaved fashion.
 
     Phases:
-      1. setup     — each benchmark's one-time ``prepare_suite`` (buffer allocation, input pools)
+      1. setup     — each benchmark's one-time `prepare_suite` (buffer allocation, input pools)
       2. JIT pass  — one 1-execution call per benchmark, forcing jit compilation outside timing
-      3. calibration rounds (discarded) — adaptive ramp of each benchmark's ``n_executions``
-      4. warmup rounds (recorded as warmup) — full-length rounds at stable ``n_executions``,
+      3. calibration rounds (discarded) — adaptive ramp of each benchmark's `n_executions`
+      4. warmup rounds (recorded as warmup) — full-length rounds at stable `n_executions`,
          bringing the CPU to the thermal/frequency steady state measurement will run in
       5. measurement rounds (recorded) — benchmark order re-shuffled every round so periodic
          system activity decorrelates from benchmark identity
@@ -165,13 +171,13 @@ class InterleavedBenchmarkRunner[K]:
         benchmark_runs: dict[K, list[SingleRunResult]] = {key: [] for key in self.benchmarks}
 
         with self._make_progress() as progress:
-            # --- phase 1: setup --------------------------
+            # --- phase 1: setup -----------------
             task = progress.add_task("setup", total=len(self.benchmarks))
             for benchmark in self.benchmarks.values():
                 benchmark.prepare_suite(rng_pool)
                 self._advance(progress, task)
 
-            # --- phase 2: JIT pass -----------------------
+            # --- phase 2: JIT pass --------------
             task = progress.add_task("jit", total=len(self.benchmarks))
             cpu_freq_mhz = self._sample_cpu_freq_mhz()
             for key, benchmark in self.benchmarks.items():
@@ -179,7 +185,7 @@ class InterleavedBenchmarkRunner[K]:
                 controllers[key].record_slice(result.t_nsecs)
                 self._advance(progress, task)
 
-            # --- phase 3: calibration rounds -------------
+            # --- phase 3: calibration rounds ----
             task = progress.add_task("calibrate", total=self.N_ROUNDS_CALIBRATION_MAX)
             for round_index in range(self.N_ROUNDS_CALIBRATION_MAX):
                 if all(c.is_calibrated for c in controllers.values()):
@@ -188,19 +194,19 @@ class InterleavedBenchmarkRunner[K]:
                 self._advance(progress, task)
             progress.update(task, completed=self.N_ROUNDS_CALIBRATION_MAX)  # usually finishes early
 
-            # --- phase 4: warmup rounds ------------------
+            # --- phase 4: warmup rounds ---------
             task = progress.add_task("warmup", total=self.n_rounds_warmup)
             for round_index in range(self.n_rounds_warmup):
                 self._run_round(rng_schedule, controllers, round_index, record_into=warmup_runs)
                 self._advance(progress, task)
 
-            # --- phase 5: measurement rounds -------------
+            # --- phase 5: measurement rounds ----
             task = progress.add_task("measure", total=self.n_rounds_measure)
             for round_index in range(self.n_rounds_measure):
                 self._run_round(rng_schedule, controllers, round_index, record_into=benchmark_runs)
                 self._advance(progress, task)
 
-        # --- report + return -----------------------------
+        # --- report + return --------------------
         floored = [str(key) for key, c in controllers.items() if c.execution_floor_active]
         if floored:
             console.print(f"note: minimum-executions floor was active for: {', '.join(floored)}")
@@ -209,7 +215,9 @@ class InterleavedBenchmarkRunner[K]:
             for key in self.benchmarks
         }
 
-    # --- internals ----------------------------------------
+    # --------------------------------------------------------------------------
+    #  Internals
+    # --------------------------------------------------------------------------
     def _run_round(
         self,
         rng: random.Random,
@@ -244,8 +252,8 @@ class InterleavedBenchmarkRunner[K]:
         between timed regions (the same discipline as the rest of the inter-slice path).
         """
         # render onto the shared benchmark console; when it is quiet (output_quiet), the bar
-        # is disabled and nothing -- not even the stray newline older rich emits on a merely
-        # disabled progress context -- reaches stdout
+        # is disabled and nothing — not even the stray newline older rich emits on a merely
+        # disabled progress context — reaches stdout
         return Progress(
             TextColumn("{task.description:<9}"),
             BarColumn(),

@@ -27,18 +27,18 @@ def restore_active_flop_weights():
     ],
 )
 def test_flop_weight_config(getter, setter):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     dummy_flop_weights_1 = FlopWeights(weights={flop_type: i for i, flop_type in enumerate(FlopType, start=1)})
     dummy_flop_weights_2 = FlopWeights(weights={flop_type: i for i, flop_type in enumerate(FlopType, start=2)})
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     flop_weights_a = getter()
     setter(dummy_flop_weights_1)
     flop_weights_b = getter()
     setter(dummy_flop_weights_2)
     flop_weights_c = getter()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert flop_weights_a != flop_weights_b
     assert flop_weights_b != flop_weights_c
     assert flop_weights_b == dummy_flop_weights_1
@@ -47,11 +47,11 @@ def test_flop_weight_config(getter, setter):
 
 @pytest.mark.parametrize("getter", [get_active_flop_weights, Config.get_flop_weights])
 def test_flop_weight_getters_return_defensive_copies(getter):
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     flop_weights = getter()
     flop_weights.weights[FlopType.ADD] = -12345.0  # mutate the returned object
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert getter().weights[FlopType.ADD] != -12345.0
 
 
@@ -75,25 +75,25 @@ def test_bare_import_does_not_parse_builtin_data():
 
 
 def test_set_active_flop_weights_stores_a_copy():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     weights = FlopWeights(weights=dict.fromkeys(FlopType, 1.0))
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     set_active_flop_weights(weights)
     weights.weights[FlopType.ADD] = 999.0  # mutate the caller's instance after configuring
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert get_active_flop_weights().weights[FlopType.ADD] == 1.0
 
 
 def test_flop_weights_default_is_computed_lazily_and_cached(monkeypatch):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     monkeypatch.setattr(Config, "_Config__weights", None)  # force the cold path
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     first = get_active_flop_weights()
     second = get_active_flop_weights()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert isinstance(first, FlopWeights)
     assert first == second

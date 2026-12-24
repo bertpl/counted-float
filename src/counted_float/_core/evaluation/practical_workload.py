@@ -65,8 +65,8 @@ class FloatBisection(MicroBenchmark):
 class CountedFloatBisection(MicroBenchmark):
     """The practical workload on CountedFloat, counted inside an open FlopCountingContext.
 
-    The context is required, not a convenience: math.lgamma is only patched -- and the zero
-    function's call only counted and type-preserving -- while one is open. It is entered inside
+    The context is required, not a convenience: math.lgamma is only patched — and the zero
+    function's call only counted and type-preserving — while one is open. It is entered inside
     the timed region, where its fixed patch/unpatch cost amortizes over the run's target duration.
     """
 

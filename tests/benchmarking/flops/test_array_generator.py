@@ -20,10 +20,10 @@ from counted_float._core.benchmarking.flops.array_generator import (
     ],
 )
 def test_array_generator_factory_methods(factory_method: Callable, expected_cls):
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     generator = factory_method(min_value=0.1, max_value=10.0)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert isinstance(generator, ArrayGenerator)
     assert isinstance(generator, expected_cls)
     assert generator.min_value == 0.1
@@ -39,13 +39,13 @@ def test_array_generator_factory_methods(factory_method: Callable, expected_cls)
     ],
 )
 def test_array_generator_linear(min_value: float, max_value: float):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     generator = ArrayGeneratorLinear(min_value=min_value, max_value=max_value)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     arr = generator.new_array(size=1000)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert all(min_value <= v <= max_value for v in arr)
     assert len(set(arr)) == 1000
     assert min_value < np.mean(arr) < max_value
@@ -62,13 +62,13 @@ def test_array_generator_linear(min_value: float, max_value: float):
     ],
 )
 def test_array_generator_log(min_value: float, max_value: float):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     generator = ArrayGeneratorLog(min_value=min_value, max_value=max_value)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     arr = generator.new_array(size=1000)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert all(min_value <= v <= max_value for v in arr)
     assert len(set(arr)) == 1000
     assert min_value < np.mean(arr) < max_value
@@ -78,15 +78,15 @@ def test_array_generator_log(min_value: float, max_value: float):
 
 def test_new_array_is_reproducible_when_given_a_seeded_rng():
     """Passing a seeded rng makes new_array deterministic; a different seed changes the draw."""
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     generator = ArrayGeneratorLinear(min_value=0.0, max_value=1.0)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     first = generator.new_array(size=500, rng=random.Random(12345))
     second = generator.new_array(size=500, rng=random.Random(12345))
     different_seed = generator.new_array(size=500, rng=random.Random(67890))
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     np.testing.assert_array_equal(first, second)  # same seed -> identical draw (rng is honored)
     assert not np.array_equal(first, different_seed)  # different seed -> different draw
 
@@ -95,13 +95,13 @@ def test_new_array_is_reproducible_when_given_a_seeded_rng():
 @pytest.mark.parametrize("size", [2, 10, 1000])
 def test_random_balanced_values_invariants_before_scaling(size: int, seed: int):
     """Pre-scaling contract: values in [-1,1], every partial sum in [-1,1], exact zero total."""
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     tol = 1e-9  # allows only float rounding, not a broken clamp (which drifts by O(size))
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     values = _random_balanced_values(size, rng=random.Random(seed))
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert len(values) == size
     partial = 0.0
     for v in values:

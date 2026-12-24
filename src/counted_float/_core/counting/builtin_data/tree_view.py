@@ -10,17 +10,17 @@ if TYPE_CHECKING:
 
 
 class FlopWeightsTreeView:
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     #  Constructor
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     def __init__(self, name: str, children: FlopWeights | list[FlopWeightsTreeView]) -> None:
-        # --- init ----------------------------------------
+        # --- init -------------------------------
         self.lst_indent: list[int] = []
         self.lst_is_leaf: list[bool] = []
         self.lst_tree_str: list[str] = []
         self.lst_flop_weights: list[FlopWeights] = []
 
-        # --- populate ------------------------------------
+        # --- populate ---------------------------
         if isinstance(children, FlopWeights):
             # this is a LEAF
             self.lst_indent = [0]
@@ -69,15 +69,15 @@ class FlopWeightsTreeView:
                             self.lst_tree_str.append(f"   {tree_str}")
                     self.lst_flop_weights.append(flop_weights)
 
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     #  Visualization
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     def show(self) -> None:
         # rich is imported here rather than at module level: this module is reachable from the
         # counting path, while rendering a tree only ever happens on an explicit show()
         from rich.console import Console
 
-        # --- prep ----------------------------------------
+        # --- prep -------------------------------
         console = Console()
         console_width = console.width
         tree_width = 5 + max([len(line) for line in self.lst_tree_str])
@@ -97,15 +97,15 @@ class FlopWeightsTreeView:
             flop_types_per_block[-1].append(flop_type)
             block_width += col_widths[flop_type]
 
-        # --- show data -----------------------------------
+        # --- show data --------------------------
         for flop_types in flop_types_per_block:
-            # --- legend ---
+            # --- legend -------------------------
             legend = " " * tree_width
             for flop_type in flop_types:
                 legend += flop_type.name.rjust(col_widths[flop_type])
             console.print(legend, style="bold")
 
-            # --- actual tree view ---
+            # --- actual tree view ---------------
             for indent, is_leaf, tree_str, flop_weights in zip(
                 self.lst_indent,
                 self.lst_is_leaf,
@@ -127,10 +127,10 @@ class FlopWeightsTreeView:
                     # no special styling
                     console.print(line, highlight=False)
                 else:
-                    # highlight as bold and with a colored background.  The two bright bars pin a
+                    # highlight as bold and with a colored background. The two bright bars pin a
                     # dark gray foreground instead of leaving it to the terminal default, which on
                     # dark themes is a light gray they leave barely legible (on the green one it
-                    # all but disappears).  The darker bars keep the default, which reads fine on
+                    # all but disappears). The darker bars keep the default, which reads fine on
                     # them either way.
                     style_tag = [
                         "[bold on #888888]",  # indent 0
@@ -144,9 +144,9 @@ class FlopWeightsTreeView:
 
             print()
 
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     #  Factory methods
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     @classmethod
     def from_nested_dict(cls, name: str, nested_dict: NestedFlopWeights) -> FlopWeightsTreeView:
         members = []

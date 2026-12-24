@@ -21,37 +21,37 @@ class _DisplayAware(JsonReprModel):
 
 
 def test_str_renders_indented_json():
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = str(_Sample(a=1, b="hello"))
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert result == '{\n    "a": 1,\n    "b": "hello"\n}'
 
 
 def test_repr_matches_str():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     model = _Sample(a=1, b="hello")
 
-    # --- act & assert ------------------------------------
+    # --- act & assert -----------------
     assert repr(model) == str(model)
 
 
 def test_show_prints_the_str_rendering(capsys):
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     _Sample(a=1, b="hello").show()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert capsys.readouterr().out == '{\n    "a": 1,\n    "b": "hello"\n}\n'
 
 
 def test_str_passes_the_display_context():
-    # --- act & assert ------------------------------------
+    # --- act & assert -----------------
     assert '"v": "shown"' in str(_DisplayAware(v=1))
 
 
 def test_show_passes_the_display_context(capsys):
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     _DisplayAware(v=1).show()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert '"v": "shown"' in capsys.readouterr().out

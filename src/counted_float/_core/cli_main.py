@@ -1,8 +1,8 @@
-"""Console-script entry point with a guard for the optional ``cli`` extra.
+"""Console-script entry point with a guard for the optional `cli` extra.
 
-The ``counted_float`` script is installed unconditionally, but the CLI itself
-needs ``click``, which only comes with the ``cli`` extra — so the click-based
-module is imported lazily and a missing ``click`` yields an actionable message
+The `counted_float` script is installed unconditionally, but the CLI itself
+needs `click`, which only comes with the `cli` extra — so the click-based
+module is imported lazily and a missing `click` yields an actionable message
 instead of a raw traceback.
 """
 

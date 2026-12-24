@@ -5,7 +5,7 @@ import warnings
 from .geo_mean import geo_mean
 
 # hard cap on fitting sweeps; each sweep below is an exact alternating fit, so this is only ever
-# reached for pathologically weakly-connected observation patterns -- in which case a
+# reached for pathologically weakly-connected observation patterns — in which case a
 # RuntimeWarning is raised rather than truncating silently
 _MAX_ITER = 250
 
@@ -14,7 +14,7 @@ def _reachable_tolerance(n_rows: int, n_cols: int) -> float:
     """Return a worst-case bound on the rounding floor, chosen so the fit can always reach it.
 
     Each correction is a geometric mean over at most one full row or column, so rounding can
-    accumulate on the order of one ulp per averaged term -- bounded by the larger dimension. The
+    accumulate on the order of one ulp per averaged term — bounded by the larger dimension. The
     real floor sits well below this; the margin is the point, since a fixed constant is either too
     loose for a small matrix or unreachable for a large one.
     """
@@ -73,7 +73,7 @@ def impute_missing_data(data: list[list[float]]) -> list[list[float]]:
     Returns:
         A new matrix with missing values imputed where possible, the rest still `math.nan`.
     """
-    # --- rank-1 approx -----------------------------------
+    # --- rank-1 approx --------------------------
     # we try to approximate data = c_rows.T @ c_cols  with  c_rows > 0 and c_cols > 0
     n_rows, n_cols = len(data), len(data[0])
     c_rows, c_cols = [1.0] * n_rows, [1.0] * n_cols
@@ -88,7 +88,7 @@ def impute_missing_data(data: list[list[float]]) -> list[list[float]]:
         # current column factors, then fit the column factors against the *updated* row factors.
         # Each half-sweep exactly minimizes the squared log-residuals over its own factors, so the
         # fit improves monotonically and needs no damping. (Computing both halves from the same
-        # stale factors would absorb the shared scale twice per sweep -- an overshoot that must be
+        # stale factors would absorb the shared scale twice per sweep — an overshoot that must be
         # damped for stability and then converges far more slowly.)
         c_row_correct = _axis_corrections(data, c_rows, c_cols)
         c_rows = [c * correction for c, correction in zip(c_rows, c_row_correct, strict=True)]
@@ -114,7 +114,7 @@ def impute_missing_data(data: list[list[float]]) -> list[list[float]]:
             stacklevel=2,
         )
 
-    # --- fill missing data -------------------------------
+    # --- fill missing data ----------------------
     result = [row[:] for row in data]
     for i_row in range(n_rows):
         for i_col in range(n_cols):

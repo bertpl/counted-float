@@ -1,7 +1,7 @@
 """The alias invariants that hold across every (verbosity level, paused) combination.
 
 Increments go through one alias with more than one possible target, so the properties below are
-easy to break from a distance -- notably by testing "is counting paused?" against the active
+easy to break from a distance — notably by testing "is counting paused?" against the active
 counts, which is wrong for a thread whose increments are routed through a logging target. They
 are stated once here, as a matrix, rather than left to the module docstring.
 """
@@ -29,7 +29,7 @@ INCREMENT_TARGET_CASES = [
 
 def test_increment_target_cases_cover_every_level_paused_and_unpaused():
     """INCREMENT_TARGET_CASES has a row for every (verbosity level, paused) pair, and no other rows."""
-    # --- act & assert ---------------
+    # --- act & assert -----------------
     assert {(level, paused) for level, paused, *_ in INCREMENT_TARGET_CASES} == {
         (level, paused) for level in Verbosity for paused in (False, True)
     }
@@ -37,15 +37,15 @@ def test_increment_target_cases_cover_every_level_paused_and_unpaused():
 
 @pytest.mark.parametrize(("level", "paused", "counted", "logged"), INCREMENT_TARGET_CASES)
 def test_increment_target(thread_counter, logged_lines, incr_flop, level, paused, counted, logged):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     thread_counter.set_verbosity(level)
     if paused:
         thread_counter.pause()
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     incr_flop("ADD")
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     # the alias points at the sink exactly while paused
     assert (_TLS.flop_counts is _TLS.flop_counts_inactive) is paused
     assert thread_counter.is_active() is (not paused)
@@ -64,14 +64,14 @@ def test_increment_target(thread_counter, logged_lines, incr_flop, level, paused
 #  Changing the level while paused
 # ==================================================================================================
 def test_setting_verbosity_while_paused_does_not_resume(thread_counter, logged_lines, incr_flop):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     thread_counter.pause()
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     thread_counter.set_verbosity(Verbosity.INFO)
     incr_flop("ADD")
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     # the level lands, but the alias stays on the sink: switching it here would resume a thread
     # that asked to be paused
     assert _TLS.flop_counts is _TLS.flop_counts_inactive
@@ -81,14 +81,14 @@ def test_setting_verbosity_while_paused_does_not_resume(thread_counter, logged_l
 
 
 def test_resuming_picks_up_a_level_set_while_paused(thread_counter, logged_lines, incr_flop):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     thread_counter.pause()
     thread_counter.set_verbosity(Verbosity.INFO)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     thread_counter.resume()
     incr_flop("ADD")
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert thread_counter.flop_counts() == FlopCounts(ADD=1)
     assert len(logged_lines()) == 1

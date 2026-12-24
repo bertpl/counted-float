@@ -15,19 +15,25 @@ if TYPE_CHECKING:
     from pydantic import FieldSerializationInfo
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Main Flops Benchmark Information
-# =================================================================================================
+# ==================================================================================================
 class FlopsBenchmarkResults(JsonReprModel):
-    # --- meta-data ---
+    # --------------------------------------------------------------------------
+    #  Fields
+    # --------------------------------------------------------------------------
+    # meta-data
     system: SystemInfo
     benchmark_settings: BenchmarkSettings
 
-    # --- results ---
+    # results
     n_cycles_per_op: dict[FlopsBenchmarkType, Quantiles]  # number of cpu cycles per element in array
     estimated_flop_latencies: dict[FlopType, float]  # number of cpu cycles per flop type
 
-    # --- serialization: same stable-name key handling as FlopWeights ---
+    # --------------------------------------------------------------------------
+    #  Serialization
+    # --------------------------------------------------------------------------
+    # The keys are handled as in FlopWeights.
     @field_validator("estimated_flop_latencies", mode="before")
     @classmethod
     def normalize_latency_keys(cls, v: object) -> object:
@@ -39,7 +45,9 @@ class FlopsBenchmarkResults(JsonReprModel):
         # stable names on disk; human labels only under a {"display": True} context
         return serialize_flop_type_keyed_dict(latencies, info)
 
-    # --- helpers ---
+    # --------------------------------------------------------------------------
+    #  Helpers
+    # --------------------------------------------------------------------------
     def flop_weights(self) -> FlopWeights:
         """Returns normalized weights for each flop type based on the benchmark results."""
         return FlopWeights.from_abs_flop_costs(self.estimated_flop_latencies)

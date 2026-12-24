@@ -3,13 +3,13 @@ sits on.
 
 This is the property whose absence let the numpy scalar under-count survive: with a numpy scalar
 on the left, the flops silently vanished while the result type recovered downstream. It is
-asserted over the operand types the counting model deliberately supports — ``float``, ``int``,
-and ``np.float64`` (a plain C double flowing through the ordinary float path). ``Fraction`` is
+asserted over the operand types the counting model deliberately supports — `float`, `int`,
+and `np.float64` (a plain C double flowing through the ordinary float path). `Fraction` is
 deliberately absent: its asymmetry is a documented boundary of the model, not a target.
 
 One asymmetry is the model's own: division's reciprocal fold keys on the *divisor* being a
-power-of-two constant, so ``cf / 2.0`` counts MUL while ``2.0 / cf`` (dynamic divisor) counts
-DIV — and ``cf / 1.0`` folds away entirely. The parity test asserts exactly those splits for
+power-of-two constant, so `cf / 2.0` counts MUL while `2.0 / cf` (dynamic divisor) counts
+DIV — and `cf / 1.0` folds away entirely. The parity test asserts exactly those splits for
 such operands instead of blind equality.
 """
 
@@ -25,7 +25,9 @@ from counted_float import CountedFloat, FlopCountingContext, FlopCounts
 
 np = pytest.importorskip("numpy", reason="the np.float64 operand arm needs numpy")
 
-# --- strategies ----------------------------------------------------------------------------------
+# ==================================================================================================
+#  Strategies
+# ==================================================================================================
 _nonzero_finite = st.floats(allow_nan=False, allow_infinity=False, width=64).filter(lambda v: v != 0.0)
 
 _ARITHMETIC = [operator.add, operator.sub, operator.mul, operator.truediv]
@@ -37,7 +39,7 @@ _OPERAND_CONVERTERS: list[tuple[str, Callable[[float], object]]] = [
 
 
 def _counts_of(op: Callable, left: object, right: object) -> FlopCounts:
-    """Flop counts of a single ``op(left, right)`` evaluation."""
+    """Flop counts of a single `op(left, right)` evaluation."""
     with FlopCountingContext() as fcc:
         op(left, right)
     return fcc.flop_counts()
@@ -56,15 +58,15 @@ def _is_foldable_power_of_two(value: float) -> bool:
 def test_operand_side_does_not_change_the_count(
     op: Callable, operand_type: str, convert: Callable[[float], object], x: float, y: float
 ) -> None:
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     counted = CountedFloat(x)
     other = convert(y)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     counts_counted_left = _counts_of(op, counted, other)
     counts_counted_right = _counts_of(op, other, counted)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     if op is operator.mul and float(other) in (1.0, -1.0):
         # identity multipliers fold on both sides alike: * 1.0 counts nothing, * -1.0 a bare MINUS
         if float(other) == 1.0:
@@ -106,10 +108,10 @@ def test_operand_side_does_not_change_the_count(
 def test_operand_side_does_not_change_the_result_type(
     op: Callable, operand_type: str, convert: Callable[[float], object], x: float, y: float
 ) -> None:
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     counted = CountedFloat(x)
     other = convert(y)
 
-    # --- act / assert ------------------------------------
+    # --- act / assert -----------------
     assert isinstance(op(counted, other), CountedFloat)
     assert isinstance(op(other, counted), CountedFloat)

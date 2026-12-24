@@ -23,8 +23,10 @@ from counted_float.config import get_builtin_flop_weights, get_default_consensus
 if TYPE_CHECKING:
     from counted_float._core.models import FlopType
 
-# --- series ------------------------------------
-# True neutral grey for the all-architecture aggregate -- equal channels, no undertone -- so the two
+# ==================================================================================================
+#  Series
+# ==================================================================================================
+# True neutral grey for the all-architecture aggregate — equal channels, no undertone — so the two
 # ISA series carry all of the color. Checked for colorblind separation: the worst adjacent pair sits
 # around ΔE 25 under both protanopia and tritanopia, far above the ΔE 8 target.
 #
@@ -33,16 +35,18 @@ if TYPE_CHECKING:
 #
 # The red cannot go deeper than this, which is a hard limit rather than a preference: protanopia
 # darkens red toward mid-grey, so a deeper red collapses onto the grey aggregate it sits next to.
-# Measured against this grey, protan separation runs ΔE 12 here, 9 one step deeper, and 6 -- a
-# failure -- one step beyond that.
+# Measured against this grey, protan separation runs ΔE 12 here, 9 one step deeper, and 6 — a
+# failure — one step beyond that.
 OVERALL_COLOR = "#707070"
 ARM_COLOR = "#E8837A"
 X86_COLOR = "#6BA1F2"
 
 
-# --- neutral ramps -----------------------------
+# ==================================================================================================
+#  Neutral ramps
+# ==================================================================================================
 # The series colors above hold up on either surface; only the neutrals have to change. So a theme is
-# exactly one ramp, and the two committed charts differ in nothing else -- same data, same layout,
+# exactly one ramp, and the two committed charts differ in nothing else — same data, same layout,
 # same geometry, substituted inks. `Theme.surface` is opaque: the chart brings its own background so
 # it stays legible even when the page theme and the reader's `prefers-color-scheme` disagree.
 @dataclasses.dataclass(frozen=True)
@@ -55,7 +59,7 @@ class Theme:
         legend_surface: The legend panel, one step off `surface` so it reads as a panel rather than
             as a hole in the grid.
         title_ink: The chart title.
-        label_ink: Axis labels, category labels, legend text -- anything meant to be read.
+        label_ink: Axis labels, category labels, legend text — anything meant to be read.
         muted_ink: Secondary tick labels and the elision note.
         grid_ink: Minor (non-decade) gridlines.
         major_grid_ink: Decade gridlines.
@@ -95,7 +99,7 @@ DARK_THEME = Theme(
     major_grid_ink="#636C76",
     axis_ink="#6E7681",
 )
-# mkdocs-material's slate surface, which is a different dark from GitHub's. Same ramp otherwise --
+# mkdocs-material's slate surface, which is a different dark from GitHub's. Same ramp otherwise —
 # only the two surfaces move, so the docs page gets a chart whose panel edge does not show.
 DOCS_DARK_THEME = dataclasses.replace(DARK_THEME, name="dark_docs", surface="#1E2129", legend_surface="#333846")
 THEMES = [LIGHT_THEME, DARK_THEME, DOCS_DARK_THEME]
@@ -106,7 +110,7 @@ MINOR_DASH = "3 2"
 
 # Legend metrics. The panel is derived from the text's own bounds rather than from the row count, so
 # it stays centred on what it sits behind. SVG cannot measure text, so the label width is estimated
-# from the longest label at `LEGEND_CHAR_W` per character -- approximate by necessity, and the only
+# from the longest label at `LEGEND_CHAR_W` per character — approximate by necessity, and the only
 # number here that is not exact.
 LEGEND_ROW_H = 16
 LEGEND_PAD = 6
@@ -116,7 +120,9 @@ LEGEND_SWATCH = 10
 LEGEND_SWATCH_GAP = 6
 LEGEND_CHAR_W = 5.35
 
-# --- geometry ----------------------------------
+# ==================================================================================================
+#  Geometry
+# ==================================================================================================
 # Width is *derived* from the bar layout rather than fixed: a wider break or a wider bar silently
 # pushed the last group past a hardcoded right edge, where the viewBox clipped two bars away.
 HEIGHT = 470
@@ -133,9 +139,9 @@ FOOTNOTE_BASELINE = HEIGHT - 12
 FOOTNOTE_LEFT = 12
 FOOTNOTE_MARKER_RISE = 3
 
-BAR_W = 9  # three touching bars per flop type -- the group reads as one unit
+BAR_W = 9  # three touching bars per flop type — the group reads as one unit
 GROUP_GAP = 9
-# The omitted middle gets real width, and the category axis runs *dashed* across it -- a broken line
+# The omitted middle gets real width, and the category axis runs *dashed* across it — a broken line
 # says "the sequence continues" without planting a mark that could be misread as data.
 BREAK_W = 64
 BREAK_DASH_SPAN = 48
@@ -143,14 +149,16 @@ BREAK_DASH_SPAN = 48
 # How many flop types are shown at each end. The middle is elided: the point is the *range*, and
 # every flop type times three bars would be unreadable at README width.
 #
-# The split is deliberately lopsided. The cheap end carries the information -- it is where the two
+# The split is deliberately lopsided. The cheap end carries the information — it is where the two
 # ISAs actually disagree, and it stops just before the step up to REMAINDER, so the break lands on a
 # real discontinuity rather than an arbitrary cutoff. The expensive end is a plateau: everything from
 # rank 41 up sits within a few points of everything else, so extra bars there restate one fact.
 N_CHEAPEST = 17
 N_PRICIEST = 3
 
-# --- scale -------------------------------------
+# ==================================================================================================
+#  Scale
+# ==================================================================================================
 # Log y, because the weights span well over two decades. Bounds are round numbers outside the data
 # on both ends; `_check_within_axis` fails the build if the data ever grows past them, since a bar
 # clipped to zero height disappears silently rather than looking wrong.
@@ -158,7 +166,7 @@ Y_MIN = 0.15
 Y_MAX = 80.0
 # Decades are the majors: solid line, normal-size label. 1 is also ADD, the unit everything else is
 # relative to. Every integer multiple in between gets a dotted line so the log spacing is legible,
-# but only the 2 and the 5 of each decade are labelled -- enough to read the scale without turning
+# but only the 2 and the 5 of each decade are labelled — enough to read the scale without turning
 # the plot into a ruler.
 Y_MAJOR_TICKS = [1.0, 10.0]
 Y_LABELLED_MULTIPLES = [2, 5]
@@ -196,7 +204,7 @@ def _y(value: float) -> float:
 
 
 def _omitted_count() -> int:
-    """How many flop types the break stands for -- derived, so it cannot drift from the data."""
+    """How many flop types the break stands for — derived, so it cannot drift from the data."""
     total = len(get_default_consensus_flop_weights(rounding_mode=None).weights)
     return total - N_CHEAPEST - N_PRICIEST
 
@@ -302,7 +310,8 @@ def build_svg(theme: Theme) -> str:
             f'text-anchor="end">{tick:g}</text>'
         )
 
-    # --- category axis, dashed across the elision
+    # --- category axis --------------------------
+    # The axis line is dashed across the elision.
     dash_left = break_centre - BREAK_DASH_SPAN / 2
     dash_right = break_centre + BREAK_DASH_SPAN / 2
     for x1, x2 in [(float(PLOT_LEFT), dash_left), (dash_right, plot_right)]:
@@ -342,7 +351,7 @@ def build_svg(theme: Theme) -> str:
     legend_y = PLOT_TOP + 16
     # Panel bounds come from the rows' own extent, so the padding is equal on every side. The swatches
     # are the tallest thing in a row and no label carries a descender, so a row's visual top and
-    # bottom are the swatch's -- not a baseline plus an unused descent allowance.
+    # bottom are the swatch's — not a baseline plus an unused descent allowance.
     content_top = legend_y - LEGEND_ASCENT
     content_bottom = legend_y + (len(rows) - 1) * LEGEND_ROW_H + (LEGEND_SWATCH - LEGEND_ASCENT)
     text_w = max(len(label) for label, _ in rows) * LEGEND_CHAR_W
@@ -364,7 +373,7 @@ def build_svg(theme: Theme) -> str:
         )
 
     # --- footnote -------------------------------
-    # The marker mirrors the one on the title -- raised and a step darker than the note itself, so it
+    # The marker mirrors the one on the title — raised and a step darker than the note itself, so it
     # reads as a reference rather than as the first word of the sentence.
     out.append(
         f'<text x="{FOOTNOTE_LEFT}" y="{FOOTNOTE_BASELINE}" font-size="9" fill="{theme.muted_ink}">'

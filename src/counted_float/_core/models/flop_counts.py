@@ -19,7 +19,9 @@ class FlopCounts:
         - we want to minimize overhead of flop counting, hence use no dict in favor of explicit fields per flop type.
     """
 
-    # --- Counting fields ---------------------------------
+    # --------------------------------------------------------------------------
+    #  Counting fields
+    # --------------------------------------------------------------------------
     ABS: int = 0
     MINUS: int = 0
     COPYSIGN: int = 0
@@ -69,7 +71,9 @@ class FlopCounts:
     ERF: int = 0
     ERFC: int = 0
 
-    # --- math --------------------------------------------
+    # --------------------------------------------------------------------------
+    #  Math
+    # --------------------------------------------------------------------------
     def __add__(self, other: FlopCounts) -> FlopCounts:
         return FlopCounts(**{attr: getattr(self, attr) + getattr(other, attr) for attr in _FIELD_NAMES})
 
@@ -78,7 +82,9 @@ class FlopCounts:
         # meaningless as counts but are how a context derives its own total from two snapshots
         return FlopCounts(**{attr: getattr(self, attr) - getattr(other, attr) for attr in _FIELD_NAMES})
 
-    # --- extract info ------------------------------------
+    # --------------------------------------------------------------------------
+    #  Extract info
+    # --------------------------------------------------------------------------
     def as_dict(self, nonzero_only: bool = False) -> dict[FlopType, int]:
         """Return the flop counts as a dictionary with FlopType keys.
 
@@ -115,7 +121,9 @@ class FlopCounts:
             count * weights.weights[flop_type] for flop_type in FlopType if (count := getattr(self, flop_type.name))
         )
 
-    # --- rendering ---------------------------------------
+    # --------------------------------------------------------------------------
+    #  Rendering
+    # --------------------------------------------------------------------------
     def __str__(self) -> str:
         """Render only the nonzero counts, as the constructor call that would rebuild them.
 
@@ -154,7 +162,9 @@ class FlopCounts:
         print(total_line)
         print("}")
 
-    # --- increment-target contract -----------------------
+    # --------------------------------------------------------------------------
+    #  Increment-target contract
+    # --------------------------------------------------------------------------
     def note(self, rationale: str) -> None:
         """No-op counterpart of `FlopCountsWithLogging.note()`: the rationale is dropped.
 
@@ -162,11 +172,13 @@ class FlopCounts:
         to accept a rationale too — they simply have nowhere to render it.
 
         Args:
-            rationale: Why the next flop is counted the way it is; unused here.  Keep it a
+            rationale: Why the next flop is counted the way it is; unused here. Keep it a
                 constant string: every call builds one, including the calls that discard it.
         """
 
-    # --- other -------------------------------------------
+    # --------------------------------------------------------------------------
+    #  Other
+    # --------------------------------------------------------------------------
     def reset(self) -> None:
         """Reset all counts to 0."""
         for attr in _FIELD_NAMES:
@@ -174,7 +186,7 @@ class FlopCounts:
 
     def copy(self) -> FlopCounts:
         """Return an independent copy of these counts."""
-        # every field is an int, so a shallow copy is already independent -- asdict() would walk
+        # every field is an int, so a shallow copy is already independent — asdict() would walk
         # the deepcopy machinery over them for nothing
         return shallow_copy(self)
 

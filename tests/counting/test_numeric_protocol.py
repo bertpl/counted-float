@@ -59,21 +59,21 @@ class ReflectedOps:
         return "gt"  # reflected counterpart of CountedFloat.__lt__
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Delegation to the other operand
-# =================================================================================================
+# ==================================================================================================
 @pytest.mark.parametrize(
     "op", [operator.add, operator.sub, operator.mul, operator.truediv, operator.floordiv, operator.mod]
 )
 def test_arithmetic_with_fraction_matches_float(op: Callable, thread_counter: ThreadLocalFlopCounter):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     cf = CountedFloat(1.5)
     frac = Fraction(1, 2)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = op(cf, frac)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     # value & type parity with plain float; the delegated operation is deliberately NOT counted
     # and the result demotes to plain float (documented known limitation)
     assert result == op(1.5, frac)
@@ -82,13 +82,13 @@ def test_arithmetic_with_fraction_matches_float(op: Callable, thread_counter: Th
 
 
 def test_pow_with_fraction_stays_counted(thread_counter: ThreadLocalFlopCounter):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     cf = CountedFloat(1.5)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = cf ** Fraction(1, 2)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     # unlike the other operators, Fraction.__rpow__ computes base ** float(exponent) without
     # stripping the subclass, so the operation lands back in CountedFloat.__pow__: the result
     # stays contagious and is counted (the 0.5 exponent strength-reduces to SQRT)
@@ -99,17 +99,17 @@ def test_pow_with_fraction_stays_counted(thread_counter: ThreadLocalFlopCounter)
 
 @pytest.mark.parametrize("op", COMPARISON_OPERATORS)
 def test_comparison_with_fraction_matches_float(op: Callable, thread_counter: ThreadLocalFlopCounter):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     cf = CountedFloat(1.5)
     frac = Fraction(1, 2)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = op(cf, frac)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert result == op(1.5, frac)
     # Fraction's own float handling guards with math.isnan and math.isinf, and the classifiers
-    # count for a counted operand whoever calls them -- so the comparison registers exactly the
+    # count for a counted operand whoever calls them — so the comparison registers exactly the
     # two guards (measured identical on 3.12 through 3.14); the comparison itself adds nothing
     assert thread_counter.COMP == 2
     assert thread_counter.ABS == 1
@@ -117,11 +117,11 @@ def test_comparison_with_fraction_matches_float(op: Callable, thread_counter: Th
 
 
 def test_reflected_operators_of_foreign_type_win(thread_counter: ThreadLocalFlopCounter):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     cf = CountedFloat(1.5)
     foreign = ReflectedOps()
 
-    # --- act & assert ------------------------------------
+    # --- act & assert -----------------
     assert cf + foreign == "radd"
     assert cf - foreign == "rsub"
     assert cf * foreign == "rmul"
@@ -134,15 +134,15 @@ def test_reflected_operators_of_foreign_type_win(thread_counter: ThreadLocalFlop
     assert thread_counter.total_count() == 0
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Unsupported operands raise float's TypeError
-# =================================================================================================
+# ==================================================================================================
 @pytest.mark.parametrize("op", ARITHMETIC_OPERATORS)
 @pytest.mark.parametrize("other", ["abc", Decimal("0.5"), None])
 def test_arithmetic_with_unsupported_operand_raises(
     op: Callable, other: object, thread_counter: ThreadLocalFlopCounter
 ):
-    # --- act & assert ------------------------------------
+    # --- act & assert -----------------
     # error parity with plain float (the exact message varies: str.__rmul__ raises its own
     # "can't multiply sequence" TypeError, exactly as for plain float)
     with pytest.raises(TypeError):
@@ -153,50 +153,50 @@ def test_arithmetic_with_unsupported_operand_raises(
 
 
 def test_ordering_with_unsupported_operand_raises(thread_counter: ThreadLocalFlopCounter):
-    # --- act & assert ------------------------------------
+    # --- act & assert -----------------
     with pytest.raises(TypeError):
         _ = CountedFloat(1.5) < "abc"
     assert thread_counter.total_count() == 0
 
 
 def test_equality_with_unsupported_operand_is_uncounted(thread_counter: ThreadLocalFlopCounter):
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = CountedFloat(1.5) == "abc"  # resolves via identity fallback, not a float comparison
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert result is False
     assert thread_counter.total_count() == 0
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Failed operations do not count
-# =================================================================================================
+# ==================================================================================================
 def test_failed_division_is_uncounted(thread_counter: ThreadLocalFlopCounter):
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with pytest.raises(ZeroDivisionError):
         _ = CountedFloat(1.5) / CountedFloat(0.0)
     with pytest.raises(ZeroDivisionError):
         _ = 1.5 / CountedFloat(0.0)  # via __rtruediv__
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert thread_counter.total_count() == 0
 
 
 def test_failed_pow_is_uncounted(thread_counter: ThreadLocalFlopCounter):
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with pytest.raises(OverflowError):
         _ = CountedFloat(2.0) ** 1e6
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert thread_counter.total_count() == 0
 
 
 def test_complex_pow_result_matches_float_and_is_uncounted(thread_counter: ThreadLocalFlopCounter):
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result_pow = CountedFloat(-8.0) ** 0.333
     result_rpow = (-8.0) ** CountedFloat(0.333)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     # a negative base with fractional exponent yields complex, exactly like plain float;
     # complex results fall outside the counting model
     assert result_pow == (-8.0) ** 0.333

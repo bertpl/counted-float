@@ -30,7 +30,7 @@ def evaluate_counting_overhead(t_target_sec: float = 0.1, verbose: bool = True) 
         console.print("Evaluating counting overhead...")
         console.print()
 
-        # --- per-flop-type loops --------------------
+        # --- per-flop-type loops ----------------
         excluded = excluded_flop_types()
         per_flop_type: list[PerFlopTypeOverhead] = []
         for spec in per_flop_type_specs():
@@ -57,7 +57,7 @@ def evaluate_counting_overhead(t_target_sec: float = 0.1, verbose: bool = True) 
                 )
             )
 
-        # --- practical workload ---------------------
+        # --- practical workload -----------------
         result_float_bisection = FloatBisection().run_many(
             n_runs_total=50,
             n_runs_warmup=15,

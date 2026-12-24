@@ -12,24 +12,24 @@ from counted_float._core.counting.counted_float import CountedFloat
 from counted_float._core.counting.thread_counter import THREAD_COUNTER
 
 
-# =================================================================================================
+# ==================================================================================================
 #  FlopCountingContext
-# =================================================================================================
+# ==================================================================================================
 def test_flop_counting_context_construction():
     FlopCountingContext()
 
 
 def test_flop_counting_context_is_active():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     fcc = FlopCountingContext()
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     is_active_before = fcc.is_active()
     with fcc:
         is_active_while = fcc.is_active()
     is_active_after = fcc.is_active()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     # identity checks: is_active() is a public predicate, so it returns real bools, not
     # falsy/truthy stand-ins
     assert is_active_before is False
@@ -38,11 +38,11 @@ def test_flop_counting_context_is_active():
 
 
 def test_flop_counting_context_counting_basic():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     cf1 = CountedFloat(1.0)
     cf2 = CountedFloat(2.0)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     _ = cf1 / cf2  # should not be counted
     with FlopCountingContext() as fcc:
         _ = cf1 + cf2  # should be counted
@@ -50,17 +50,17 @@ def test_flop_counting_context_counting_basic():
 
     flop_counts = fcc.flop_counts()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert flop_counts.total_count() == 1
     assert flop_counts.ADD == 1
 
 
 def test_flop_counting_context_counting_nested():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     cf1 = CountedFloat(1.0)
     cf2 = CountedFloat(2.0)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     _ = cf1 / cf2  # should not be counted
     with FlopCountingContext() as fcc1:
         _ = cf1 + cf2  # should be counted in fcc1
@@ -71,8 +71,7 @@ def test_flop_counting_context_counting_nested():
     flop_counts_1 = fcc1.flop_counts()
     flop_counts_2 = fcc2.flop_counts()
 
-    # --- assert ------------------------------------------
-
+    # --- assert -----------------------
     # check fcc1 counts
     assert flop_counts_1.total_count() == 3
     assert flop_counts_1.ADD == 1
@@ -85,27 +84,27 @@ def test_flop_counting_context_counting_nested():
 
 
 def test_flop_counting_context_pause_resume_basic():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     cf1 = CountedFloat(1.0)
     cf2 = CountedFloat(2.0)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext() as fcc:
-        # --- part 1 ---
+        # --- part 1 -----------------------------
         is_active_1 = fcc.is_active()
         _ = cf1 + cf2  # should be counted
 
-        # --- part 2 ---
+        # --- part 2 -----------------------------
         fcc.pause()
         is_active_2 = fcc.is_active()
         _ = cf1 * cf2  # should not be counted
 
-        # --- part 3 ---
+        # --- part 3 -----------------------------
         fcc.resume()
         is_active_3 = fcc.is_active()
         _ = cf1**cf2  # should be counted
 
-        # --- part 4 ---
+        # --- part 4 -----------------------------
         fcc.pause()  # pause one last time, to check it works to exit like this
         is_active_4 = fcc.is_active()
         _ = cf1 - cf2  # should not be counted
@@ -114,7 +113,7 @@ def test_flop_counting_context_pause_resume_basic():
 
     flop_counts = fcc.flop_counts()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert flop_counts.total_count() == 2
     assert flop_counts.ADD == 1
     assert flop_counts.POW == 1
@@ -126,11 +125,11 @@ def test_flop_counting_context_pause_resume_basic():
 
 
 def test_flop_counting_context_pause_resume_nested():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     cf1 = CountedFloat(1.0)
     cf2 = CountedFloat(2.0)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext() as fcc1, FlopCountingContext() as fcc2:
         _ = cf1 + cf2  # should be counted in fcc1 & fcc2
         fcc2.pause()
@@ -145,7 +144,7 @@ def test_flop_counting_context_pause_resume_nested():
     flop_counts_1 = fcc1.flop_counts()
     flop_counts_2 = fcc2.flop_counts()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert flop_counts_1.total_count() == 3
     assert flop_counts_1.ADD == 1
     assert flop_counts_1.MUL == 1
@@ -157,11 +156,11 @@ def test_flop_counting_context_pause_resume_nested():
 
 
 def test_flop_counting_context_flop_counts_advanced():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     cf1 = CountedFloat(1.0)
     cf2 = CountedFloat(2.0)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext() as fcc:
         flop_counts_1 = fcc.flop_counts()
         _ = cf1 + cf2
@@ -170,22 +169,22 @@ def test_flop_counting_context_flop_counts_advanced():
         flop_counts_3 = fcc.flop_counts()
     flop_counts_4 = fcc.flop_counts()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert flop_counts_1.total_count() == 0
     assert flop_counts_2.total_count() == 1
     assert flop_counts_3.total_count() == 2
     assert flop_counts_4.total_count() == 2
 
 
-# =================================================================================================
+# ==================================================================================================
 #  PauseFlopCounting
-# =================================================================================================
+# ==================================================================================================
 def test_pause_flop_counting():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     cf1 = CountedFloat(1.0)
     cf2 = CountedFloat(2.0)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext() as fcc1, FlopCountingContext() as fcc2:
         _ = cf1 + cf2  # should be counted in fcc1 & fcc2
         with PauseFlopCounting():
@@ -197,18 +196,18 @@ def test_pause_flop_counting():
     flop_counts_2 = fcc2.flop_counts()
     flop_counts_3 = fcc3.flop_counts()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert flop_counts_1.total_count() == 1
     assert flop_counts_2.total_count() == 1
     assert flop_counts_3.total_count() == 0
 
 
 def test_pause_flop_counting_nested():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     cf1 = CountedFloat(1.0)
     cf2 = CountedFloat(2.0)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext() as fcc:
         with PauseFlopCounting():
             with PauseFlopCounting():
@@ -216,7 +215,7 @@ def test_pause_flop_counting_nested():
             _ = cf1 * cf2  # should not be counted (still inside outer pause)
         _ = cf1 / cf2  # should be counted (both pauses exited)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     flop_counts = fcc.flop_counts()
     assert flop_counts.ADD == 0
     assert flop_counts.MUL == 0
@@ -224,11 +223,11 @@ def test_pause_flop_counting_nested():
 
 
 def test_pause_flop_counting_restores_paused_state():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     cf1 = CountedFloat(1.0)
     cf2 = CountedFloat(2.0)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext() as fcc:
         THREAD_COUNTER.pause()
         with PauseFlopCounting():
@@ -237,19 +236,19 @@ def test_pause_flop_counting_restores_paused_state():
         THREAD_COUNTER.resume()
         _ = cf1 * cf2  # should be counted
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     flop_counts = fcc.flop_counts()
     assert flop_counts.ADD == 0
     assert flop_counts.MUL == 1
 
 
 def test_pause_flop_counting_reentry_of_open_instance_refused():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     cf1 = CountedFloat(1.0)
     cf2 = CountedFloat(2.0)
     pause = PauseFlopCounting()
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext() as fcc:
         with pause:
             # re-entering the same instance while its own block is still open
@@ -260,19 +259,19 @@ def test_pause_flop_counting_reentry_of_open_instance_refused():
         # the refusal left the open block's saved state untouched, so its exit resumed counting
         _ = cf1 * cf2  # should be counted
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     flop_counts = fcc.flop_counts()
     assert flop_counts.ADD == 0
     assert flop_counts.MUL == 1
 
 
 def test_pause_flop_counting_sequential_reuse_of_one_instance():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     cf1 = CountedFloat(1.0)
     cf2 = CountedFloat(2.0)
     pause = PauseFlopCounting()
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext() as fcc:
         with pause:
             _ = cf1 + cf2  # should not be counted
@@ -281,7 +280,7 @@ def test_pause_flop_counting_sequential_reuse_of_one_instance():
             _ = cf1 - cf2  # should not be counted
         _ = cf1 / cf2  # should be counted
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     flop_counts = fcc.flop_counts()
     assert flop_counts.ADD == 0
     assert flop_counts.SUB == 0
@@ -290,52 +289,52 @@ def test_pause_flop_counting_sequential_reuse_of_one_instance():
 
 
 def test_flop_counting_context_reentrant_same_instance():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     cf1 = CountedFloat(1.0)
     cf2 = CountedFloat(2.0)
     fcc = FlopCountingContext()
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with fcc:
         _ = cf1 + cf2
         with fcc:  # re-entering the same instance
             _ = cf1 + cf2
         _ = cf1 + cf2  # still inside the outer block, so still counted
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert fcc.flop_counts().ADD == 3
 
 
 def test_flop_counting_context_reentrant_keeps_math_patched_until_outermost_exit():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     cf1 = CountedFloat(4.0)
     fcc = FlopCountingContext()
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with fcc:
         with fcc:
             pass
         _ = math.sqrt(cf1)  # the inner exit must not have unpatched math
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     # counting the sqrt at all proves math was still patched after the inner exit
     assert fcc.flop_counts().SQRT == 1
 
 
 def test_flop_counting_context_sequential_reuse_accumulates_and_excludes_the_gap():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     cf1 = CountedFloat(1.0)
     cf2 = CountedFloat(2.0)
     fcc = FlopCountingContext()
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with fcc:
         _ = cf1 + cf2
     _ = cf1 * cf2  # between the blocks: must not be counted
     with fcc:
         _ = cf1 + cf2
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     flop_counts = fcc.flop_counts()
     assert flop_counts.ADD == 2
     assert flop_counts.MUL == 0
@@ -343,10 +342,10 @@ def test_flop_counting_context_sequential_reuse_accumulates_and_excludes_the_gap
 
 @pytest.mark.parametrize("action", ["pause", "resume"])
 def test_flop_counting_context_pause_resume_outside_with_block_raises(action: str):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     fcc = FlopCountingContext()
 
-    # --- act / assert ------------------------------------
+    # --- act / assert -----------------
     # full-message matches: the error must name the refused call exactly
     message = rf"^cannot {action}\(\) a FlopCountingContext outside its 'with' block$"
     with pytest.raises(RuntimeError, match=message):
@@ -381,10 +380,10 @@ def test_flop_counting_context_exit_without_an_open_block_raises_and_changes_not
 
 
 def test_pause_flop_counting_exit_from_another_thread_names_the_confinement():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     errors: list[Exception] = []
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with PauseFlopCounting() as pause:
 
         def exit_elsewhere() -> None:
@@ -397,6 +396,6 @@ def test_pause_flop_counting_exit_from_another_thread_names_the_confinement():
         worker.start()
         worker.join()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     (error,) = errors
     assert str(error) == _PAUSE_CROSS_THREAD_MESSAGE

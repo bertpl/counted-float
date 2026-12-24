@@ -16,9 +16,9 @@ class FlopType(StrEnum):
     Each of these is counted separately and can potentially have a different weight.
     --> See: /docs/analysis_methodology.md.
 
-    The member *value* is a stable identifier equal to the member name (e.g. ``"ADD"``); it is
+    The member *value* is a stable identifier equal to the member name (e.g. `"ADD"`); it is
     what serializes as the JSON key of every weight file, so it must not change once shipped. The
-    human-readable label (``"x+y"``) is a separate presentation concern -- see ``label``.
+    human-readable label (`"x+y"`) is a separate presentation concern — see `label`.
     """
 
     ABS = "ABS"
@@ -72,7 +72,7 @@ class FlopType(StrEnum):
 
     @property
     def label(self) -> str:
-        """Human-readable display label (e.g. ``"x+y"``), decoupled from the on-disk key."""
+        """Human-readable display label (e.g. `"x+y"`), decoupled from the on-disk key."""
         return _LABELS[self]
 
     def long_name(self) -> str:
@@ -88,7 +88,7 @@ class FlopType(StrEnum):
         """Resolve a serialized weight-dict key (a stable member name) to its member.
 
         Raises:
-            ValueError: If the key is not a FlopType name -- a loud failure, rather than
+            ValueError: If the key is not a FlopType name — a loud failure, rather than
                 silently degrading into a missing (NaN) weight. Pre-2.0.0 files keyed on
                 display labels; those are no longer readable and must be regenerated.
         """
@@ -102,9 +102,9 @@ class FlopType(StrEnum):
 _NAME_PAD = max(len(member.name) for member in FlopType)
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Display labels + serialized-key handling
-# =================================================================================================
+# ==================================================================================================
 # The label is the human-facing spelling; it may change freely without touching any on-disk file,
 # because the JSON key is the stable name (member value) instead.
 _LABELS: dict[FlopType, str] = {
@@ -162,14 +162,14 @@ _LABELS: dict[FlopType, str] = {
 def normalize_flop_type_keyed_dict(v: object, *, null_to_nan: bool) -> object:
     """Resolve the string keys of a serialized FlopType-keyed dict to members.
 
-    Shared by the ``mode="before"`` validators of every model that stores a ``dict[FlopType, ...]``.
-    Unrecognized keys raise (via ``from_serialized_key``); already-resolved ``FlopType`` keys pass
+    Shared by the `mode="before"` validators of every model that stores a `dict[FlopType, ...]`.
+    Unrecognized keys raise (via `from_serialized_key`); already-resolved `FlopType` keys pass
     through. Non-dict input is returned untouched so pydantic can raise its own type error.
 
     Args:
-        v: The raw validator input -- a dict with string (or already-resolved member) keys when it
+        v: The raw validator input — a dict with string (or already-resolved member) keys when it
             comes from JSON; anything else is passed through untouched.
-        null_to_nan: When True, a JSON ``null`` value becomes ``math.nan`` -- how the weight
+        null_to_nan: When True, a JSON `null` value becomes `math.nan` — how the weight
             models mark missing data. Latency-style dicts pass False (no missing markers).
     """
     if not isinstance(v, dict):
@@ -190,8 +190,8 @@ def normalize_flop_type_keyed_dict(v: object, *, null_to_nan: bool) -> object:
 def serialize_flop_type_keyed_dict[V](d: Mapping[FlopType, V], info: FieldSerializationInfo) -> dict[str, V]:
     """Serialize a FlopType-keyed dict, keying on the stable name by default.
 
-    A ``{"display": True}`` serialization context switches the keys to the human-readable labels,
-    which is what the pretty ``__str__`` / ``show()`` paths pass. On-disk writes pass no context,
+    A `{"display": True}` serialization context switches the keys to the human-readable labels,
+    which is what the pretty `__str__` / `show()` paths pass. On-disk writes pass no context,
     so files always carry the stable names.
     """
     display = bool((info.context or {}).get("display"))

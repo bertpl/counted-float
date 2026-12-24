@@ -26,17 +26,17 @@ _PAUSE_CROSS_THREAD_MESSAGE = (
 _PAUSE_REENTRY_MESSAGE = "PauseFlopCounting is already active; use a separate instance per 'with' block"
 
 
-# =================================================================================================
+# ==================================================================================================
 #  FlopCountingContext
-# =================================================================================================
+# ==================================================================================================
 class FlopCountingContext:
     """Context manager that can be used to count FLOP operations in a block of code.
 
-    Only floating-point operations of CountedFloat objects are counted.  So make sure all math uses this type.
+    Only floating-point operations of CountedFloat objects are counted. So make sure all math uses this type.
 
     Counting state is per-thread: this context measures only the thread that opened it, and is
     confined to that thread while active (cross-thread use raises RuntimeError; without the guard
-    a cross-thread call would silently read or pause the *caller's* thread state).  To measure a
+    a cross-thread call would silently read or pause the *caller's* thread state). To measure a
     multi-threaded computation, open a separate context per worker thread and sum the results.
 
     Pass a `verbosity` level to have the context report, while it runs, what it counts and what it
@@ -46,15 +46,15 @@ class FlopCountingContext:
         - not _all_ floating-point operations are counted, see the docs for more details.
     """
 
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     #  Constructor
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     def __init__(self, verbosity: Verbosity = Verbosity.OFF) -> None:
         """Create a counting context.
 
         Args:
             verbosity: Whether to report counted and uncounted operations, or to raise at
-                uncounted ones, while this context's with-block is open.  The level applies to the
+                uncounted ones, while this context's with-block is open. The level applies to the
                 whole thread, so a context opened inside this one takes over until it exits,
                 whatever level it asks for.
         """
@@ -69,7 +69,7 @@ class FlopCountingContext:
         #   - current count == THREAD_COUNTER - self.__cnt_start_snapshot
         self.__active: bool = False
 
-        # Number of with-blocks currently open on this instance.  Only the outermost one drives
+        # Number of with-blocks currently open on this instance. Only the outermost one drives
         # counting, so re-entering the same instance yields a single, unbroken count.
         self.__depth: int = 0
 
@@ -82,14 +82,14 @@ class FlopCountingContext:
         self.__cnt_subtotal: FlopCounts = FlopCounts()
         self.__cnt_start_snapshot: FlopCounts = FlopCounts()
 
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     #  Properties
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     def is_active(self) -> bool:
         return self.__active
 
     def flop_counts(self) -> FlopCounts:
-        """Returns current total flop count for this context manager.  See constructor comments for details.
+        """Returns current total flop count for this context manager. See constructor comments for details.
 
         Raises:
             RuntimeError: If called from another thread while this context's with-block is open.
@@ -103,9 +103,9 @@ class FlopCountingContext:
         else:
             return self.__cnt_subtotal.copy()
 
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     #  Pause/Resume
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     def pause(self) -> None:
         """Stop registering counts on this context until resume() is called.
 
@@ -128,9 +128,9 @@ class FlopCountingContext:
         self.__require_owner_thread()
         self.__activate()
 
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     #  Internal state transitions
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     def __require_open(self, action: str) -> None:
         """Reject a pause, resume or exit attempted outside this context's with-block.
 
@@ -198,9 +198,9 @@ class FlopCountingContext:
             self.__cnt_start_snapshot = FlopCounts()
             self.__active = False
 
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     #  Context manager interface
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     def __enter__(self) -> Self:
         if self.__depth == 0:
             self.__owner_ident = threading.get_ident()
@@ -234,14 +234,14 @@ class FlopCountingContext:
         remove_math_patches()
 
 
-# =================================================================================================
+# ==================================================================================================
 #  PauseFlopCounting
-# =================================================================================================
+# ==================================================================================================
 class PauseFlopCounting:
     """Context manager that pauses flop counting for the enclosed code block.
 
     This acts on the calling thread, across all of that thread's active FlopCountingContext
-    instances.  On exit the counter's prior state is restored (rather than counting being resumed
+    instances. On exit the counter's prior state is restored (rather than counting being resumed
     unconditionally), so a block can sit inside code that already paused counting.
 
     One instance covers one open block, so construct the manager where the block is:
@@ -281,7 +281,7 @@ class PauseFlopCounting:
     def __enter__(self) -> Self:
         if self.__owner_ident is not None:
             # guards against re-entering an instance whose block is still open, which would
-            # overwrite the single slot holding the state that block has to restore.  Refused
+            # overwrite the single slot holding the state that block has to restore. Refused
             # before anything is written, so that state survives even if the error is caught
             raise RuntimeError(_PAUSE_REENTRY_MESSAGE)
         self.__owner_ident = threading.get_ident()
