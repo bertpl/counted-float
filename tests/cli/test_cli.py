@@ -76,14 +76,14 @@ def test_the_old_command_name_still_runs_and_warns(monkeypatch, capsys):
     monkeypatch.setattr(cli, "evaluate_counting_overhead", _FakeResult)
 
     # --- act ---------------------------------------------
-    # capsys keeps the 2 streams apart, which CliRunner can't do on the oldest supported click version
+    # capsys keeps stdout and stderr apart, which CliRunner can't do on the oldest supported click version
     benchmark_counted_float.main([], standalone_mode=False)
 
     # --- assert ------------------------------------------
     captured = capsys.readouterr()
     assert captured.out == "fake evaluation shown\n"  # the alias still does the work, without a notice in the report
     assert "deprecated" in captured.err
-    assert "evaluate-overhead" in captured.err  # and names its replacement
+    assert "evaluate-overhead" in captured.err  # the notice names the replacement
 
 
 def test_a_subcommand_dispatches_through_the_group():

@@ -1,9 +1,13 @@
 """These tests check that pickles and JSON written by version 2.8.0 still load, and that JSON is still written the same.
 
-`written_by_2_8_0.json` holds what 2.8.0 wrote for `EXAMPLES`: for each example, 1 pickle per stored
-pickle protocol, as base64 text, and for each model also its JSON text. To add an example, install 2.8.0
-and pickle or dump the new object there; never write the file with the current version, because that would
-hide a change.
+`written_by_2_8_0.json` holds what version 2.8.0 wrote for each object in `EXAMPLES`:
+
+- its pickles, as base64 text, keyed by pickle protocol number;
+- its JSON text, if the object is a pydantic model.
+
+To add an example, install 2.8.0 and use that version to pickle the new object with protocols 2 and 5, and
+to write the JSON text of a model with `model_dump_json(indent=4)`. Never write the file with the current
+version, because that would hide a change.
 """
 
 import base64
@@ -90,7 +94,7 @@ WRITTEN_BY_2_8_0 = json.loads(Path(__file__).with_name("written_by_2_8_0.json").
 
 
 def _comparable_value(example: object) -> object:
-    """Return a value that can be compared with `==`, because NaN weights and exceptions never compare equal."""
+    """Return a form of the example that `==` can compare, because NaN weights and exceptions never compare equal."""
     if isinstance(example, FlopWeights):
         return {flop_type: None if math.isnan(weight) else weight for flop_type, weight in example.weights.items()}
     elif isinstance(example, UncountedOperationError):

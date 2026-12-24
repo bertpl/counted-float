@@ -7,15 +7,15 @@ from counted_float._core.micro_benchmarking import InterleavedBenchmarkRunner
 from counted_float._core.models import FlopsBenchmarkType, FlopType, MicroBenchmarkResult, SingleRunResult
 from counted_float.benchmarking import run_flops_benchmark
 
-ARRAY_SIZE = 1000  # this is the array size by which the benchmark suite divides a probe's cycle count
+ARRAY_SIZE = 1000  # the benchmark suite divides a probe's cycle count by this array size
 
-# Each probe gets a longer timing than the previous one, so that a formula with a wrong probe gives a
-# different latency. The growth keeps every latency above the benchmark suite's minimum, which is a
-# fraction of the ADD latency.
+# Each probe gets a longer timing than the previous one, so that a formula that reads the wrong probe
+# gives a different latency. The benchmark suite raises any latency below a fraction of the ADD latency to
+# that minimum. The growth factor is chosen so that no latency falls below it.
 CYCLES_PER_ELEMENT = {benchmark_type: 1.12**i for i, benchmark_type in enumerate(FlopsBenchmarkType)}
 
-# The latencies in cycles that follow from those timings, in the order of the JSON output. F2I and I2F
-# are missing because no probe measures them.
+# These latencies, in cycles, follow from those timings and stand in the order of the JSON output. F2I and
+# I2F are missing because no probe measures them.
 EXPECTED_LATENCIES = {
     FlopType.ABS: 0.284928,
     FlopType.MINUS: 0.1344,
@@ -92,8 +92,5 @@ def test_each_latency_is_computed_from_the_right_probes(monkeypatch: pytest.Monk
 
 
 def test_every_expected_latency_lies_above_the_minimum() -> None:
-    """Every expected latency lies above the benchmark suite's minimum, which would hide a wrong formula."""
-    assert (
-        min(EXPECTED_LATENCIES.values())
-        > FlopsBenchmarkSuite.MIN_LATENCY_ADD_FRACTION * EXPECTED_LATENCIES[FlopType.ADD]
-    )
+    """The suite raises no expected latency to its minimum; a raised latency would hide a wrong formula."""
+    assert FlopsBenchmarkSuite.floor_latencies(EXPECTED_LATENCIES) == EXPECTED_LATENCIES

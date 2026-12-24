@@ -93,9 +93,14 @@ if sys.version_info >= (3, 14):  # float.from_number is new there
 _CALLABLES_WITH_UNRESOLVABLE_HINTS = {"FlopCounts.show", "FlopCounts.total_weighted_cost", "FlopWeights.as_geo_mean"}
 
 
-# FlopCounts has its own test below. The others are enums, a class without a constructor of its own, a
-# deprecated alias, and methods that only the package itself or pydantic calls.
-_CALLABLES_WITHOUT_A_PINNED_SIGNATURE = {
+# These callables have no entry in `SIGNATURES`:
+#   - `FlopCounts` has its own test below.
+#   - `FlopType` and `Verbosity` are enums.
+#   - `BuiltInData` has no constructor of its own.
+#   - `SystemInfo` has an empty signature, although its fields are required.
+#   - `run_counted_float_benchmark` is a deprecated alias.
+#   - The methods are called only by the package itself or by pydantic.
+_CALLABLES_NOT_IN_SIGNATURES = {
     "BuiltInData",
     "FlopCounts",
     "FlopCounts.note",
@@ -105,13 +110,13 @@ _CALLABLES_WITHOUT_A_PINNED_SIGNATURE = {
     "FlopWeights.serialize_weights",
     "FlopsBenchmarkResults.normalize_latency_keys",
     "FlopsBenchmarkResults.serialize_latencies",
-    "SystemInfo",  # its signature is empty, although its 4 fields are required
+    "SystemInfo",
     "Verbosity",
     "run_counted_float_benchmark",
 }
 
 
-def _public_callables(module: object) -> Iterator[str]:
+def _public_callable_paths(module: object) -> Iterator[str]:
     """Yield the path of each exported callable of a module, and of the methods that an exported class defines."""
     for name in module.__all__:
         if name == "run_counted_float_benchmark":  # reading the deprecated alias would warn
@@ -149,7 +154,7 @@ def test_a_public_callable_keeps_its_parameters(module: object, path: str, expec
 @pytest.mark.parametrize("module", SIGNATURES, ids=lambda module: module.__name__)
 def test_every_public_callable_has_a_pinned_signature(module: object) -> None:
     # --- act --------------------------
-    unpinned = set(_public_callables(module)) - set(SIGNATURES[module]) - _CALLABLES_WITHOUT_A_PINNED_SIGNATURE
+    unpinned = set(_public_callable_paths(module)) - set(SIGNATURES[module]) - _CALLABLES_NOT_IN_SIGNATURES
 
     # --- assert -----------------------
     assert unpinned == set()

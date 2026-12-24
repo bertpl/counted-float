@@ -1,5 +1,5 @@
-"""These tests pin what users of the package can rely on, as literal values.
+"""These tests compare what users of the package can rely on with literal expected values.
 
-They import only the public modules. A change below `_core` is a reason to edit them only if users can
-see it, such as a change of the module path that a pickle records for a class.
+The tests import only the public modules. A change below `_core` is a reason to edit these tests only if
+users can see that change, such as a change of the module path that a pickle records for a class.
 """
