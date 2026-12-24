@@ -41,6 +41,9 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from docs_artifacts import read_lf, rewrite_marked_blocks
 
+from counted_float._core.benchmarking.flops.latency_estimation import LATENCY_FORMULAS
+from counted_float._core.models import FlopType
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MACHINE_CODE_DOCS_DIR = REPO_ROOT / "docs" / "machine_code"
 
@@ -187,27 +190,39 @@ class MachineCodePage:
     """One flop cost's page: the probe pair whose latency difference prices it.
 
     Attributes:
-        doc_name: Page file name under docs/machine_code/, without extension.
+        flop_type: The flop type whose latency formula gives the page its probe pair.
         kind: The overview page's grouping bucket the flop cost belongs to.
-        base_probe: The subtracted probe (diff "before" side).
-        extended_probe: The probe carrying the extra operation (diff "after" side).
         rationale: Cost-model table note for grey-zone cases — filled only where the pricing
             choice needs defending beyond the kind's default rule.
         range_sensitive: True where the benchmark's input range is load-bearing for the
             weight's validity (a why-comment in the benchmark source marks these); the
             cost-model table then lists rule 4 alongside the kind's default rule.
-        probe_span: Extra coordinates or elements the extended probe carries over the base
-            probe; a per-argument slope is their latency difference divided by that span. The
-            default applies where the probes differ by an operation rather than by arity.
     """
 
-    doc_name: str
+    flop_type: FlopType
     kind: str
-    base_probe: str
-    extended_probe: str
     rationale: str = ""
     range_sensitive: bool = False
-    probe_span: int = 1
+
+    @property
+    def doc_name(self) -> str:
+        """Return the file name of the page under docs/machine_code/, without extension."""
+        return self.flop_type.lower()
+
+    @property
+    def base_probe(self) -> str:
+        """Return the function name of the subtracted probe (diff "before" side), the first one if there are several."""
+        return f"f_{LATENCY_FORMULAS[self.flop_type].subtracted_probes[0]}"
+
+    @property
+    def extended_probe(self) -> str:
+        """Return the function name of the probe carrying the extra operation (diff "after" side)."""
+        return f"f_{LATENCY_FORMULAS[self.flop_type].probe}"
+
+    @property
+    def probe_span(self) -> int:
+        """Return the number of extra operations, coordinates or elements that the latency difference is divided by."""
+        return LATENCY_FORMULAS[self.flop_type].divisor
 
 
 # The overview page's grouping buckets, in display order, and the cost-model rule each one
@@ -218,18 +233,15 @@ KIND_ARITY = "Arity-scaled algorithms"
 KINDS: list[str] = [KIND_HARDWARE, KIND_LIBM, KIND_ARITY]
 RULE_BY_KIND: dict[str, str] = {KIND_HARDWARE: "1", KIND_LIBM: "2", KIND_ARITY: "2"}
 
-# One page per benchmarked flop cost; the probe pairs mirror the subtractions in
-# FlopsBenchmarkSuite.run()'s estimated_flop_latencies. COMP's true subtrahend is the average of
-# the ADD and SUB single-op probes; its page diffs against f_add and explains the average.
+# One page per benchmarked flop cost. COMP's true subtrahend is the average of the ADD and SUB
+# single-op probes; its page diffs against the first of them, f_add, and explains the average.
 PAGES: list[MachineCodePage] = [
     # hardware instructions
-    MachineCodePage("abs", kind=KIND_HARDWARE, base_probe="f_add", extended_probe="f_add_abs"),
-    MachineCodePage("add", kind=KIND_HARDWARE, base_probe="f_add", extended_probe="f_add_add"),
+    MachineCodePage(FlopType.ABS, kind=KIND_HARDWARE),
+    MachineCodePage(FlopType.ADD, kind=KIND_HARDWARE),
     MachineCodePage(
-        "comp",
+        FlopType.COMP,
         kind=KIND_HARDWARE,
-        base_probe="f_add",
-        extended_probe="f_lte_addsub",
         rationale=(
             "rule 2 · fmax-shares-comp-weight, rule 3 · classifiers-price-their-question: "
             "the subtrahend is the ADD/SUB average, and the branchy source compiles branchless -- the weight prices "
@@ -241,51 +253,43 @@ PAGES: list[MachineCodePage] = [
             "shared machinery, and so a shared price, not shared semantics"
         ),
     ),
-    MachineCodePage("copysign", kind=KIND_HARDWARE, base_probe="f_add", extended_probe="f_add_copysign"),
-    MachineCodePage("div", kind=KIND_HARDWARE, base_probe="f_div", extended_probe="f_div_div"),
+    MachineCodePage(FlopType.COPYSIGN, kind=KIND_HARDWARE),
+    MachineCodePage(FlopType.DIV, kind=KIND_HARDWARE),
     MachineCodePage(
-        "fma",
+        FlopType.FMA,
         kind=KIND_HARDWARE,
-        base_probe="f_fma",
-        extended_probe="f_fma_fma",
         rationale="rule 1 · fma-stays-as-written: the one fusion observable from Python, so the one that is counted",
     ),
-    MachineCodePage("minus", kind=KIND_HARDWARE, base_probe="f_add", extended_probe="f_add_minus"),
-    MachineCodePage("mul", kind=KIND_HARDWARE, base_probe="f_mul", extended_probe="f_mul_mul"),
-    MachineCodePage("rnd", kind=KIND_HARDWARE, base_probe="f_add", extended_probe="f_add_round"),
-    MachineCodePage("sqrt", kind=KIND_HARDWARE, base_probe="f_add", extended_probe="f_add_sqrt"),
-    MachineCodePage("sub", kind=KIND_HARDWARE, base_probe="f_add", extended_probe="f_add_sub"),
+    MachineCodePage(FlopType.MINUS, kind=KIND_HARDWARE),
+    MachineCodePage(FlopType.MUL, kind=KIND_HARDWARE),
+    MachineCodePage(FlopType.RND, kind=KIND_HARDWARE),
+    MachineCodePage(FlopType.SQRT, kind=KIND_HARDWARE),
+    MachineCodePage(FlopType.SUB, kind=KIND_HARDWARE),
     # library calls
-    MachineCodePage("acos", kind=KIND_LIBM, base_probe="f_add_sin", extended_probe="f_add_sin_acos"),
-    MachineCodePage("acosh", kind=KIND_LIBM, base_probe="f_add", extended_probe="f_add_acosh", range_sensitive=True),
-    MachineCodePage("asin", kind=KIND_LIBM, base_probe="f_add_sin", extended_probe="f_add_sin_asin"),
-    MachineCodePage("asinh", kind=KIND_LIBM, base_probe="f_add", extended_probe="f_add_asinh", range_sensitive=True),
-    MachineCodePage("atan", kind=KIND_LIBM, base_probe="f_add", extended_probe="f_add_atan", range_sensitive=True),
-    MachineCodePage("atan2", kind=KIND_LIBM, base_probe="f_add", extended_probe="f_add_atan2", range_sensitive=True),
-    MachineCodePage("atanh", kind=KIND_LIBM, base_probe="f_add_halfsin", extended_probe="f_add_halfsin_atanh"),
+    MachineCodePage(FlopType.ACOS, kind=KIND_LIBM),
+    MachineCodePage(FlopType.ACOSH, kind=KIND_LIBM, range_sensitive=True),
+    MachineCodePage(FlopType.ASIN, kind=KIND_LIBM),
+    MachineCodePage(FlopType.ASINH, kind=KIND_LIBM, range_sensitive=True),
+    MachineCodePage(FlopType.ATAN, kind=KIND_LIBM, range_sensitive=True),
+    MachineCodePage(FlopType.ATAN2, kind=KIND_LIBM, range_sensitive=True),
+    MachineCodePage(FlopType.ATANH, kind=KIND_LIBM),
     MachineCodePage(
-        "cbrt",
+        FlopType.CBRT,
         kind=KIND_LIBM,
-        base_probe="f_add",
-        extended_probe="f_add_cbrt",
         rationale=(
             "rule 2 · measurement-fallbacks: numba's `np.cbrt` wraps the libm call in NaN/sign handling "
             "CPython's `math.cbrt` never executes, "
             "so the probe calls libm through a ctypes binding -- the bare call CPython executes"
         ),
     ),
-    MachineCodePage("cos", kind=KIND_LIBM, base_probe="f_add", extended_probe="f_add_cos", range_sensitive=True),
+    MachineCodePage(FlopType.COS, kind=KIND_LIBM, range_sensitive=True),
+    MachineCodePage(FlopType.COSH, kind=KIND_LIBM, range_sensitive=True),
+    MachineCodePage(FlopType.ERF, kind=KIND_LIBM, range_sensitive=True),
+    MachineCodePage(FlopType.ERFC, kind=KIND_LIBM, range_sensitive=True),
+    MachineCodePage(FlopType.EXP, kind=KIND_LIBM),
     MachineCodePage(
-        "cosh", kind=KIND_LIBM, base_probe="f_add_acosh", extended_probe="f_add_acosh_cosh", range_sensitive=True
-    ),
-    MachineCodePage("erf", kind=KIND_LIBM, base_probe="f_add", extended_probe="f_add_erf", range_sensitive=True),
-    MachineCodePage("erfc", kind=KIND_LIBM, base_probe="f_add", extended_probe="f_add_erfc", range_sensitive=True),
-    MachineCodePage("exp", kind=KIND_LIBM, base_probe="f_add_log", extended_probe="f_add_log_exp"),
-    MachineCodePage(
-        "exp2",
+        FlopType.EXP2,
         kind=KIND_LIBM,
-        base_probe="f_add_log2",
-        extended_probe="f_add_log2_exp2",
         rationale=(
             "rule 2 · exp10-is-pow: `2 ** x` strength-reduces here because a standard-C port emits C99 `exp2`; "
             "the weight is measured on the "
@@ -293,41 +297,35 @@ PAGES: list[MachineCodePage] = [
         ),
     ),
     MachineCodePage(
-        "exp10",
+        FlopType.EXP10,
         kind=KIND_LIBM,
-        base_probe="f_add_log10",
-        extended_probe="f_add_log10_exp10",
         rationale=(
             "rule 2 · exp10-is-pow: `10 ** x` cannot strength-reduce to an `exp10` call -- `exp10` is not standard C "
             "-- so a port emits "
             "`pow(10, x)`, and that is exactly what the weight measures"
         ),
     ),
-    MachineCodePage("expm1", kind=KIND_LIBM, base_probe="f_add_log1p", extended_probe="f_add_log1p_expm1"),
-    MachineCodePage("fmod", kind=KIND_LIBM, base_probe="f_add", extended_probe="f_add_fmod", range_sensitive=True),
-    MachineCodePage("gamma", kind=KIND_LIBM, base_probe="f_add_gammabase", extended_probe="f_add_gammabase_gamma"),
+    MachineCodePage(FlopType.EXPM1, kind=KIND_LIBM),
+    MachineCodePage(FlopType.FMOD, kind=KIND_LIBM, range_sensitive=True),
+    MachineCodePage(FlopType.GAMMA, kind=KIND_LIBM),
     MachineCodePage(
-        "hypot",
+        FlopType.HYPOT,
         kind=KIND_LIBM,
-        base_probe="f_add",
-        extended_probe="f_add_hypot",
         rationale=(
             "rule 2 · measurement-fallbacks: the 2-argument base weight is the real libm call; the hand-rolled "
             "scaled probes only supply the per- "
             "extra-coordinate slope, validated against this base (within ~10%)"
         ),
     ),
-    MachineCodePage("lgamma", kind=KIND_LIBM, base_probe="f_add_gammabase", extended_probe="f_add_gammabase_lgamma"),
-    MachineCodePage("log", kind=KIND_LIBM, base_probe="f_add", extended_probe="f_add_log"),
-    MachineCodePage("log1p", kind=KIND_LIBM, base_probe="f_add", extended_probe="f_add_log1p"),
-    MachineCodePage("log2", kind=KIND_LIBM, base_probe="f_add", extended_probe="f_add_log2"),
-    MachineCodePage("log10", kind=KIND_LIBM, base_probe="f_add", extended_probe="f_add_log10"),
-    MachineCodePage("pow", kind=KIND_LIBM, base_probe="f_pow", extended_probe="f_pow_pow"),
+    MachineCodePage(FlopType.LGAMMA, kind=KIND_LIBM),
+    MachineCodePage(FlopType.LOG, kind=KIND_LIBM),
+    MachineCodePage(FlopType.LOG1P, kind=KIND_LIBM),
+    MachineCodePage(FlopType.LOG2, kind=KIND_LIBM),
+    MachineCodePage(FlopType.LOG10, kind=KIND_LIBM),
+    MachineCodePage(FlopType.POW, kind=KIND_LIBM),
     MachineCodePage(
-        "remainder",
+        FlopType.REMAINDER,
         kind=KIND_LIBM,
-        base_probe="f_add",
-        extended_probe="f_add_remainder",
         rationale=(
             "rule 2 · measurement-fallbacks: numba has no `math.remainder`, so the probe calls libm through a ctypes "
             "binding -- still the bare call "
@@ -335,18 +333,14 @@ PAGES: list[MachineCodePage] = [
         ),
         range_sensitive=True,
     ),
-    MachineCodePage("sin", kind=KIND_LIBM, base_probe="f_add", extended_probe="f_add_sin", range_sensitive=True),
-    MachineCodePage(
-        "sinh", kind=KIND_LIBM, base_probe="f_add_asinh", extended_probe="f_add_asinh_sinh", range_sensitive=True
-    ),
-    MachineCodePage("tan", kind=KIND_LIBM, base_probe="f_add", extended_probe="f_add_tan", range_sensitive=True),
-    MachineCodePage("tanh", kind=KIND_LIBM, base_probe="f_add", extended_probe="f_add_tanh", range_sensitive=True),
+    MachineCodePage(FlopType.SIN, kind=KIND_LIBM, range_sensitive=True),
+    MachineCodePage(FlopType.SINH, kind=KIND_LIBM, range_sensitive=True),
+    MachineCodePage(FlopType.TAN, kind=KIND_LIBM, range_sensitive=True),
+    MachineCodePage(FlopType.TANH, kind=KIND_LIBM, range_sensitive=True),
     # arity-scaled algorithms
     MachineCodePage(
-        "dist",
+        FlopType.DIST,
         kind=KIND_ARITY,
-        base_probe="f_add",
-        extended_probe="f_add_dist2",
         rationale=(
             "rule 2 · measurement-fallbacks: hand-rolled overflow-safe port (no libm `dist` exists); prices the "
             "scaled algorithm `math.dist` executes, "
@@ -354,18 +348,13 @@ PAGES: list[MachineCodePage] = [
         ),
     ),
     MachineCodePage(
-        "dist_xarg",
+        FlopType.DIST_XARG,
         kind=KIND_ARITY,
-        base_probe="f_add_dist2",
-        extended_probe="f_add_dist8",
         rationale="per-extra-coordinate slope of the same overflow-safe port as `DIST`",
-        probe_span=6,
     ),
     MachineCodePage(
-        "sumprod",
+        FlopType.SUMPROD,
         kind=KIND_ARITY,
-        base_probe="f_add",
-        extended_probe="f_add_sumprod2",
         rationale=(
             "rule 2 · measurement-fallbacks: faithful port of CPython's extended-precision (TripleLength) "
             "accumulation, error terms emitted "
@@ -373,24 +362,18 @@ PAGES: list[MachineCodePage] = [
         ),
     ),
     MachineCodePage(
-        "sumprod_xelem",
+        FlopType.SUMPROD_XELEM,
         kind=KIND_ARITY,
-        base_probe="f_add_sumprod2",
-        extended_probe="f_add_sumprod8",
         rationale="per-extra-element slope of the same TripleLength port as `SUMPROD`",
-        probe_span=6,
     ),
     MachineCodePage(
-        "hypot_xarg",
+        FlopType.HYPOT_XARG,
         kind=KIND_ARITY,
-        base_probe="f_add_hypot_scaled2",
-        extended_probe="f_add_hypot_scaled8",
         rationale=(
             "rule 2 · measurement-fallbacks: hand-rolled overflow-safe port (numba cannot compile n-ary `hypot`); "
             "deterministic per-coordinate cost, "
             "so rule 2 applies to the port"
         ),
-        probe_span=6,
     ),
 ]
 
