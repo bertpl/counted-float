@@ -41,7 +41,9 @@ def test_round_number(value: float, mode: RoundingMode | None, expected_value: i
 @pytest.mark.parametrize("mode", ["nearest", "10"])
 def test_round_number_rejects_an_unknown_mode(mode: str):
     # --- act / assert -----------------
-    with pytest.raises(ValueError, match=rf"^unknown rounding mode '{mode}': it must be one of 'nearest_int', '10%'$"):
+    with pytest.raises(
+        ValueError, match=rf"^unknown rounding mode '{mode}': it must be one of 'nearest_int', '10%', None$"
+    ):
         round_number(1.7, mode)
 
 

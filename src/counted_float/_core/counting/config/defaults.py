@@ -2,7 +2,7 @@ from functools import cache
 
 from counted_float._core.counting.builtin_data import BuiltInData
 from counted_float._core.models import FlopWeights
-from counted_float._core.utils import RoundingMode
+from counted_float._core.utils import RoundingMode, require_supported_rounding_mode
 
 
 # =================================================================================================
@@ -42,6 +42,8 @@ def get_builtin_flop_weights(
         ValueError: If no built-in data matches the given key_filter, or if `rounding_mode` is neither None
             nor a supported mode.
     """
+    # checked here, because `FlopWeights.round` doesn't accept None and wouldn't name it in its message
+    require_supported_rounding_mode(rounding_mode, allows_none=True)
     return _get_builtin_flop_weights_cached(key_filter, rounding_mode).model_copy(deep=True)
 
 

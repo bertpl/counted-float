@@ -38,13 +38,19 @@ __ALLOWED_10PERC_ROUNDING_VALUES = [
 ]
 
 
-def require_supported_rounding_mode(mode: RoundingMode) -> None:
+def require_supported_rounding_mode(mode: RoundingMode | None, *, allows_none: bool = False) -> None:
     """Check that `mode` is a supported rounding mode.
 
+    Args:
+        mode: The rounding mode to check.
+        allows_none: Whether the caller also accepts None, which stands for no rounding.
+
     Raises:
-        ValueError: If `mode` is not a supported rounding mode. None is not supported either.
+        ValueError: If `mode` is not supported. The message lists the supported values.
     """
     supported_modes = get_args(RoundingMode)
+    if allows_none:
+        supported_modes = (*supported_modes, None)
     if mode not in supported_modes:
         raise ValueError(f"unknown rounding mode {mode!r}: it must be one of {', '.join(map(repr, supported_modes))}")
 
@@ -59,9 +65,9 @@ def round_number(value: float, mode: RoundingMode | None) -> float:
     Raises:
         ValueError: If `mode` is neither None nor a supported rounding mode.
     """
+    require_supported_rounding_mode(mode, allows_none=True)
     if mode is None:
         return value
-    require_supported_rounding_mode(mode)
 
     match mode:
         case "nearest_int":

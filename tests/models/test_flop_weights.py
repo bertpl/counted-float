@@ -168,7 +168,7 @@ def test_round_rejects_an_unknown_mode(mode: str | None):
     flop_weights = FlopWeights(weights={})
 
     # --- act / assert -----------------
-    with pytest.raises(ValueError, match="unknown rounding mode"):
+    with pytest.raises(ValueError, match=r"it must be one of 'nearest_int', '10%'$"):
         flop_weights.round(mode)
 
 
