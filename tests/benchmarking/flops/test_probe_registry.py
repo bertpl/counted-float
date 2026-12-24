@@ -8,7 +8,7 @@ from counted_float._core.models import FlopsBenchmarkType
 FBT = FlopsBenchmarkType
 
 # The timing of a probe can depend on the range of its input values, so latencies that were measured with different
-# ranges can't be compared. These literal values make a changed range fail a test.
+# ranges can't be compared. The ranges are written out here, so that a test fails when a range in the registry changes.
 BENCHMARK_TYPES_BY_INPUT_RANGE = {
     (ArrayGeneratorLinear, 1.0, 2.0): (FBT.BASELINE,),
     (ArrayGeneratorLinear, -1e16, 1e16): (
@@ -77,6 +77,7 @@ BENCHMARK_TYPES_BY_INPUT_RANGE = {
 
 
 def test_the_registry_has_every_probe_in_the_order_of_the_enum():
+    """The registry has 1 spec per benchmark type, in the order of `FlopsBenchmarkType`."""
     # --- act --------------------------
     specs = flops_probe_specs()
 
@@ -85,17 +86,23 @@ def test_the_registry_has_every_probe_in_the_order_of_the_enum():
 
 
 def test_each_spec_holds_the_probe_function_of_its_benchmark_type():
+    """Each spec holds the probe function that is named after its benchmark type."""
     # --- act --------------------------
-    function_names = {spec.benchmark_type: spec.probe.__name__ for spec in flops_probe_specs()}
+    function_names = {spec.benchmark_type: spec.probe_function.__name__ for spec in flops_probe_specs()}
 
     # --- assert -----------------------
     assert function_names == {benchmark_type: f"f_{benchmark_type}" for benchmark_type in FlopsBenchmarkType}
 
 
 def test_each_probe_has_its_input_range():
+    """Each probe is timed on the expected distribution and range of input values."""
     # --- act --------------------------
     input_ranges = {
-        spec.benchmark_type: (type(spec.inputs), spec.inputs.min_value, spec.inputs.max_value)
+        spec.benchmark_type: (
+            type(spec.input_generator),
+            spec.input_generator.min_value,
+            spec.input_generator.max_value,
+        )
         for spec in flops_probe_specs()
     }
 
@@ -108,7 +115,7 @@ def test_each_probe_has_its_input_range():
 
 
 def test_importing_the_flops_package_loads_no_probes():
-    """Importing the package works without a C math library, which the probes need when they are imported."""
+    """Importing the flops package loads neither numba nor the probes, so it needs no C math library."""
     # --- arrange ----------------------
     script = """
 import sys

@@ -9,7 +9,7 @@ from counted_float._core.benchmarking.flops import flops_probes as probes
 from counted_float._core.models import FlopsBenchmarkResults, FlopsBenchmarkType, FlopType
 
 
-def test_flops_benchmarking_suite_get():
+def test_create_benchmarks_covers_every_benchmark_type():
     # --- arrange ----------------------
     suite = FlopsBenchmarkSuite(array_size=12345)
 

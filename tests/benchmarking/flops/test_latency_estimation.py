@@ -15,12 +15,13 @@ from counted_float._core.models import FlopsBenchmarkType, FlopType, FlopWeights
 #  estimate_flop_latencies
 # ==================================================================================================
 def test_every_flop_type_except_f2i_and_i2f_has_a_formula():
+    """Only F2I and I2F, which no probe measures, have no latency formula."""
     # --- act / assert -----------------
     assert set(FlopType) - set(LATENCY_FORMULAS) == {FlopType.F2I, FlopType.I2F}
 
 
 def test_estimate_flop_latencies_raises_low_latencies_to_the_minimum():
-    """Only the ADD latency differs from zero here, so every other latency ends at the minimum."""
+    """Every latency below the minimum is raised to it, and the ADD latency keeps its value."""
     # --- arrange ----------------------
     q10s = dict.fromkeys(FlopsBenchmarkType, 1.0) | {FlopsBenchmarkType.ADD_ADD: 3.0}
 

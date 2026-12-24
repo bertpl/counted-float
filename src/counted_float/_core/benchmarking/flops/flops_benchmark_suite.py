@@ -44,7 +44,7 @@ class FlopsBenchmarkSuite:
         Args:
             array_size: The number of input values per probe.
             t_slice_target_ms: The target duration of 1 slice, which is the time that a probe runs per round.
-            n_rounds_measure: The number of rounds that are recorded.
+            n_rounds_measure: The number of recorded rounds.
             n_rounds_warmup: The number of rounds that run before the recorded ones.
             seed: A seed makes the inputs and the order of the probes in each round reproducible.
 
@@ -70,11 +70,13 @@ class FlopsBenchmarkSuite:
 
         All benchmarks run round-robin interleaved (see InterleavedBenchmarkRunner): each
         measurement round runs every benchmark for one ~t_slice_target_ms slice, in an
-        order re-shuffled per round, so machine-wide disturbances cancel in the pairwise
-        differences of the latency formulas. Per-benchmark latency is estimated from the q10 of its
-        recorded slices: contention is strictly additive noise, so a low quantile
-        approaches the uncontended latency (q10 rather than the minimum, so a single
-        too-low CPU-frequency sample cannot select the worst conversion outlier).
+        order re-shuffled per round, so machine-wide disturbances cancel when a latency formula
+        subtracts the timing of one probe from that of another.
+
+        Per-benchmark latency is estimated from the q10 of its recorded slices: contention is
+        strictly additive noise, so a low quantile approaches the uncontended latency (q10
+        rather than the minimum, so a single too-low CPU-frequency sample cannot select the
+        worst conversion outlier).
 
         Progress goes to the shared benchmark console (silenced via output_quiet).
         """
@@ -112,7 +114,7 @@ class FlopsBenchmarkSuite:
         )
         raw_results = runner.run()
 
-        # cycles per array element: each probe executes its operations once per element
+        # The timings are in cycles per array element, because each probe executes its operations once per element.
         q10s = {
             benchmark_type: result.get_cycles_per_exec_quantile(q=0.10) / self.array_size
             for benchmark_type, result in raw_results.items()
@@ -149,7 +151,10 @@ class FlopsBenchmarkSuite:
         """Return a benchmark for each registered probe, in the order of the registry."""
         return {
             spec.benchmark_type: FlopsMicroBenchmark(
-                name=str(spec.benchmark_type), size=self.array_size, f=spec.probe, array_init=spec.inputs
+                name=str(spec.benchmark_type),
+                size=self.array_size,
+                f=spec.probe_function,
+                array_init=spec.input_generator,
             )
             for spec in flops_probe_specs()
         }

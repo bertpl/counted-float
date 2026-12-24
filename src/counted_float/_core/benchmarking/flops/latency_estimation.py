@@ -26,7 +26,8 @@ class LatencyFormula:
     Attributes:
         probe: The probe that executes the flop type on top of the work of the subtracted probes.
         subtracted_probes: The probes whose mean timing is subtracted.
-        divisor: The number of times that `probe` executes the flop type on top of that work.
+        divisor: The number of times that `probe` executes the flop type on top of the work of the subtracted
+            probes.
     """
 
     probe: FlopsBenchmarkType
@@ -44,6 +45,8 @@ LATENCY_FORMULAS: dict[FlopType, LatencyFormula] = {
     FlopType.ABS: LatencyFormula(FBT.ADD_ABS, subtracted_probes=(FBT.ADD,)),
     FlopType.MINUS: LatencyFormula(FBT.ADD_MINUS, subtracted_probes=(FBT.ADD,)),
     FlopType.COPYSIGN: LatencyFormula(FBT.ADD_COPYSIGN, subtracted_probes=(FBT.ADD,)),
+    # the COMP probe either adds or subtracts for each element, depending on the comparison, so the
+    # mean of the ADD and SUB timings is subtracted
     FlopType.COMP: LatencyFormula(FBT.LTE_ADDSUB, subtracted_probes=(FBT.ADD, FBT.SUB)),
     FlopType.RND: LatencyFormula(FBT.ADD_ROUND, subtracted_probes=(FBT.ADD,)),
     FlopType.ADD: LatencyFormula(FBT.ADD_ADD, subtracted_probes=(FBT.ADD,)),
@@ -100,15 +103,17 @@ LATENCY_FORMULAS: dict[FlopType, LatencyFormula] = {
 
 # Noise can make the difference between 2 timings zero or negative for a cheap flop type, such as ABS, MINUS or COMP.
 # No estimated latency is therefore lower than this fraction of the ADD latency. The fraction lies well below the
-# latency of the cheapest flop types, so it only replaces estimates that noise has spoiled.
+# latency of the cheapest flop types, so it only replaces estimates that noise has made too low.
 MIN_LATENCY_ADD_FRACTION = 0.1
 
 
 def estimate_flop_latencies(q10s: Mapping[FlopsBenchmarkType, float]) -> dict[FlopType, float]:
     """Return the estimated latency of each flop type that has a formula, in the unit of the timings.
 
+    A latency below `MIN_LATENCY_ADD_FRACTION` times the ADD latency is raised to that minimum.
+
     Args:
-        q10s: The timing of each probe, as the value that 10% of its runs stay below.
+        q10s: The timing of each probe per array element, as the 10% quantile of its runs.
     """
     latencies = {flop_type: formula.compute_latency(q10s) for flop_type, formula in LATENCY_FORMULAS.items()}
     return floor_latencies(latencies)
