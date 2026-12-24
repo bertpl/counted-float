@@ -1,7 +1,7 @@
-"""These functions count powers, divisions, and multiplications by 1.0 or -1.0, with a constant operand.
+"""Each function in this module counts the flops of 1 kind of operation with a constant operand.
 
 A constant is any operand that is not a `CountedFloat`. The compiled port knows its value at build time,
-so it may need a cheaper operation, or none: `x ** 2` becomes `x * x`, which counts MUL and not POW.
+so a cheaper operation may do, or none at all: `x ** 2` becomes `x * x`, which counts MUL and not POW.
 docs/cost_model_rules.md and docs/cost_model_interpretations.md hold the rules.
 
 `**` and `math.pow` call the same functions, so both count the same.
@@ -119,6 +119,34 @@ def count_mul_with_identity_multiplier(multiplier: float) -> None:
         cnt: CountsTarget = _create_thread_state()
     cnt.note("constant multiplier -1.0 -> sign flip")
     cnt.MINUS += 1
+
+
+def count_mod_with_constant_divisor(cnt: CountsTarget, divisor: float) -> None:
+    """Register the flops a compiled port would execute for `x % divisor` with a constant divisor.
+
+    `divmod(x, divisor)` counts the same flops, because its quotient is a step of the remainder
+    `x - divisor*floor(x/divisor)`. The constant takes part in 2 of the 4 operations:
+      - the division folds as in a bare `/` (rule 1 - reciprocal-exactness-bound);
+      - the multiplication folds only for a divisor of 1.0, which counts nothing, or -1.0, which counts
+        MINUS (rule 1 - identity-folds-are-sign-exact). For any other divisor it counts MUL, because the
+        floor is only known at runtime;
+      - the floor and the subtraction always count RND and SUB.
+
+    Args:
+        cnt: The calling thread's `_TLS.flop_counts`. Another object would get only part of the flops,
+            because the functions called here for the division and for a divisor of 1.0 or -1.0 look up
+            the thread's object themselves.
+        divisor: The constant divisor.
+    """
+    # At Verbosity.INFO, each increment prints a line, so the order of the increments is visible to
+    # users. `%` and `divmod` use the same order for a counted divisor.
+    count_div_with_constant_divisor(divisor)
+    if divisor == 1.0 or divisor == -1.0:
+        count_mul_with_identity_multiplier(divisor)
+    else:
+        cnt.MUL += 1
+    cnt.RND += 1
+    cnt.SUB += 1
 
 
 def count_pow_with_constant_base(base: float) -> None:
