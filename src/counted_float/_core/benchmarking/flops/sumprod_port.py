@@ -21,14 +21,14 @@ double-rounded product and would then be measuring a different algorithm from th
 
 from collections.abc import Callable
 
-import numba  # ty: ignore[unresolved-import] -- numba comes with the benchmarking extra, which this sub-package requires
+import numba  # ty: ignore[import-not-found] -- numba comes with the benchmarking extra, which this sub-package requires
 
 
 def _make_fma_single() -> Callable[[float, float, float], float]:
     """Build the fused multiply-add used inside the njit probes."""
-    from llvmlite import ir  # ty: ignore[unresolved-import] -- ships with the optional numba dependency
-    from numba.core import types  # ty: ignore[unresolved-import] -- numba is an optional dependency
-    from numba.extending import intrinsic  # ty: ignore[unresolved-import] -- numba is an optional dependency
+    from llvmlite import ir  # ty: ignore[import-not-found] -- ships with the optional numba dependency
+    from numba.core import types  # ty: ignore[import-not-found] -- numba is an optional dependency
+    from numba.extending import intrinsic  # ty: ignore[import-not-found] -- numba is an optional dependency
 
     @intrinsic
     def fma_intrinsic(typingctx: object, x: object, y: object, z: object) -> object:
@@ -43,7 +43,7 @@ def _make_fma_single() -> Callable[[float, float, float], float]:
 
     # an @intrinsic object is only callable from numba-compiled code; the declared signature is the
     # contract it satisfies there
-    return fma_intrinsic  # ty: ignore[invalid-return-type]
+    return fma_intrinsic  # ty: ignore[invalid-explicit-return]
 
 
 _fma_single = _make_fma_single()

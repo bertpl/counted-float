@@ -193,7 +193,7 @@ def _loop_div(pool: _Pool) -> None:
 def _loop_fma(pool: _Pool) -> None:
     """One `math.fma(x, y, z)` per pool element."""
     for x, y, z in pool:
-        _ = math.fma(x, y, z)  # ty: ignore[unresolved-attribute] -- registered only where math.fma exists (3.13+)
+        _ = math.fma(x, y, z)  # ty: ignore[missing-attribute] -- registered only where math.fma exists (3.13+)
 
 
 def _loop_sqrt(pool: _Pool) -> None:
@@ -367,7 +367,7 @@ def _loop_dist(pool: _Pool) -> None:
 def _loop_sumprod(pool: _Pool) -> None:
     """One `math.sumprod(p, q)` per pool element."""
     for p, q in pool:
-        _ = math.sumprod(p, q)  # ty: ignore[unresolved-attribute] -- registered only where math.sumprod exists (3.12+)
+        _ = math.sumprod(p, q)  # ty: ignore[missing-attribute] -- registered only where math.sumprod exists (3.12+)
 
 
 def _loop_gamma(pool: _Pool) -> None:

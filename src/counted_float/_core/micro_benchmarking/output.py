@@ -11,7 +11,7 @@ existing output contains literal square brackets that rich markup would otherwis
 to parse as style tags.
 """
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 
 from rich.console import Console
@@ -20,7 +20,7 @@ console = Console(markup=False, highlight=False)
 
 
 @contextmanager
-def output_quiet(quiet: bool) -> Iterator[None]:
+def output_quiet(quiet: bool) -> Generator[None]:
     """Set the shared console's quiet flag for the duration of the block, restoring it on exit.
 
     Args:
