@@ -5,7 +5,8 @@ import pytest
 from counted_float._core.counting import math_patching
 from counted_float._core.counting.verbosity import uncounted_operation_reports
 
-# EXTRA_ARGUMENTS holds what each function needs after its first (counted) argument
+# EXTRA_ARGUMENTS holds the arguments that an uncounted math function needs after its first (counted)
+# one; a function that is not listed needs none
 EXTRA_ARGUMENTS = {"ldexp": (2,), "nextafter": (3.0,)}
 
 

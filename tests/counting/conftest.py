@@ -24,7 +24,8 @@ def incr_flop():
     counts, the discard sink, a logging target) is exercised the same way real counting sites
     exercise it.
     """
-    # imported here, so that renaming either one fails only the tests that use this fixture
+    # the fixture imports these 2 private names itself, so that renaming one fails only the tests that
+    # use the fixture
     from counted_float._core.counting.thread_counter import _TLS, _create_thread_state
 
     def incr(field: str, n: int = 1) -> None:

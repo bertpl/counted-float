@@ -47,11 +47,6 @@ def record_corpus_coverage() -> CorpusCoverage:
     return coverage
 
 
-def patched_math_names() -> set[str]:
-    """Return the `math` names that carry a counting replacement on this interpreter."""
-    return set(PATCHED_FUNCTION_NAMES)
-
-
 def reachable_dunders() -> set[str]:
     """Return the `CountedFloat` dunders a corpus probe can reach."""
     own = {name for name, value in vars(CountedFloat).items() if name.startswith("__") and callable(value)}
@@ -66,7 +61,7 @@ def _recording(coverage: CorpusCoverage) -> Iterator[None]:
     counting replacements the context installed, so unwrapping restores the patch rather
     than the stdlib original.
     """
-    original_math = {name: getattr(math, name) for name in patched_math_names()}
+    original_math = {name: getattr(math, name) for name in PATCHED_FUNCTION_NAMES}
     original_dunders = {name: getattr(CountedFloat, name) for name in reachable_dunders()}
     try:
         for name, original in original_math.items():

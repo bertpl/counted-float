@@ -1,7 +1,12 @@
-"""The names of the `math` functions that a counting context replaces, read from `math` itself.
+"""This module lists the `math` functions that a counting context replaces, read from `math` itself.
 
-Both lists are computed once, at import, because no context may be open while they are: inside a
-context, `math` already holds the replacements, so a comparison would find no difference.
+- `PATCHED_FUNCTION_NAMES` holds the functions that every counting context replaces with a version that
+  counts flops.
+- `UNCOUNTED_FUNCTION_NAMES` holds the functions that a context replaces only when its verbosity reports
+  uncounted operations; their replacements count nothing.
+
+Import this module only while no counting context is open. Each list comes from comparing `math` outside
+a context with `math` inside one, and an open context would already have replaced the functions.
 """
 
 import math
@@ -10,10 +15,13 @@ from counted_float import FlopCountingContext, Verbosity
 
 
 def _replaced_math_names(verbosity: Verbosity) -> set[str]:
-    """Return the names whose function in `math` differs inside a context at this verbosity."""
-    outside = {name: getattr(math, name) for name in dir(math)}
+    """Return the names whose function in `math` differs inside a context at this verbosity.
+
+    Call it only while no counting context is open.
+    """
+    original_math = {name: getattr(math, name) for name in dir(math)}
     with FlopCountingContext(verbosity=verbosity):
-        return {name for name, function in outside.items() if getattr(math, name) is not function}
+        return {name for name, function in original_math.items() if getattr(math, name) is not function}
 
 
 PATCHED_FUNCTION_NAMES = sorted(_replaced_math_names(Verbosity.OFF))
