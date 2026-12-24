@@ -65,11 +65,11 @@ def test_shared_returns_the_process_wide_singleton():
 def test_shared_returns_one_writer_when_two_threads_create_it(monkeypatch: pytest.MonkeyPatch) -> None:
     """When another thread stores its writer first, `shared` returns that writer and not its own."""
     # --- arrange ----------------------
-    monkeypatch.setattr(VerbosityWriter, "_shared", {})
+    monkeypatch.setattr(VerbosityWriter, "_shared_writer_dict", {})
     writer_of_other_thread = VerbosityWriter()
 
     def store_writer_of_other_thread(_self: VerbosityWriter) -> None:
-        VerbosityWriter._shared["writer"] = writer_of_other_thread
+        VerbosityWriter._shared_writer_dict["writer"] = writer_of_other_thread
 
     monkeypatch.setattr(VerbosityWriter, "__init__", store_writer_of_other_thread)
 

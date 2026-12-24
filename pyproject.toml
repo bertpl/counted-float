@@ -342,9 +342,9 @@ do_not_mutate = [
 #   - tests/docs/ reads docs/ and scripts/ files mutmut does not copy into the sandbox.
 #   - tests/tooling/ checks the scripts/ files, the source tree and this file. The scripts/ files are not
 #     copied either, and these tests run no src/ code, so they could kill no mutants anyway.
-#   - test_interrupted_contexts.py interrupts the package between any 2 bytecode steps. The trampoline adds
-#     steps around every function, at which nothing can handle an interrupt. test_context_managers.py
-#     interrupts chosen calls instead, and does run here.
+#   - test_interrupted_contexts.py interrupts the package between any 2 bytecode steps. mutmut wraps every
+#     function in code of its own, which adds steps where nothing can handle an interrupt.
+#     test_context_managers.py interrupts chosen calls instead, and does run here.
 pytest_add_cli_args = [
     "-n", "0",
     "--ignore=tests/docs",

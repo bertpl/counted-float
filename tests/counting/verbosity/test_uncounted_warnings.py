@@ -4,7 +4,6 @@ import threading
 import pytest
 
 from counted_float import CountedFloat, FlopCountingContext, PauseFlopCounting, Verbosity
-from counted_float._core.counting import math_originals
 from counted_float._core.counting.math_patching import COUNTING_PATCHES, REPORTING_PATCHES
 from counted_float._core.counting.math_replacements_reporting import REPORTING_REPLACEMENTS
 from tests.counting.patched_math_names import UNCOUNTED_FUNCTION_NAMES
@@ -311,10 +310,10 @@ def test_a_silent_context_nested_in_a_reporting_one_suspends_reporting(logged_li
     assert "nextafter" in line, "The silent inner context should have suspended reporting entirely."
 
 
-def test_reporting_bookkeeping_survives_concurrent_context_churn():
+def test_reporting_patches_are_removed_after_concurrent_contexts():
     # --- arrange ----------------------
-    # the reporting analog of the counting patches' churn test: the reporting replacements are a
-    # patch set of their own, so they get their own hammer
+    # the counterpart of the concurrency test of the counting replacements: the reporting replacements
+    # are a separate patch set, so they need a test of their own
     ulp_before = math.ulp
     x = CountedFloat(2.5)
     n_threads = 8
@@ -337,20 +336,6 @@ def test_reporting_bookkeeping_survives_concurrent_context_churn():
     assert math.ulp is ulp_before, "after the last reporting context closed, math.ulp must be restored"
     assert REPORTING_PATCHES._contexts == {}
     assert COUNTING_PATCHES._contexts == {}
-
-
-def test_replacements_delegate_to_what_they_displaced():
-    # --- arrange ----------------------
-    # the same property the counting replacements' snapshot carries: a replacement must delegate
-    # to the function it replaced, never to a stale reference
-    originals = {name: getattr(math, name) for name in UNCOUNTED_FUNCTION_NAMES}
-
-    # --- act --------------------------
-    with FlopCountingContext(verbosity=Verbosity.WARNING):
-        captured = {name: getattr(math_originals, name) for name in UNCOUNTED_FUNCTION_NAMES}
-
-    # --- assert -----------------------
-    assert captured == originals
 
 
 def test_the_two_patch_sets_are_disjoint():

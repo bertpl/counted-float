@@ -125,7 +125,7 @@ def test_math_functions_do_not_count_outside_context():
 #  MathPatchSet
 # ==================================================================================================
 # These tests build a MathPatchSet of their own. COUNTING_PATCHES and REPORTING_PATCHES are built when the
-# package is imported, and mutation testing gives no credit for code that runs before a test starts.
+# package is imported, and mutation testing doesn't link code that runs before a test starts to that test.
 REPLACED_NAMES = ["sqrt", "erf", "exp"]
 
 
@@ -144,16 +144,18 @@ class FakeMath(SimpleNamespace):
 
 
 def _original_function(x: float) -> float:
+    """Stand in for each original `math` function."""
     return x
 
 
 def _replacement(x: float) -> float:
+    """Stand in for each replacement, with another result than the original."""
     return -x
 
 
 @pytest.fixture
 def fake_math(monkeypatch: pytest.MonkeyPatch) -> FakeMath:
-    """Let `math_patching` work on this stand-in instead of on `math`, and restore `math_originals` afterwards."""
+    """Replace `math` with a stand-in inside `math_patching`, and restore `math_originals` afterward."""
     fake_math = FakeMath(**dict.fromkeys(REPLACED_NAMES, _original_function))
     monkeypatch.setattr(math_patching, "math", fake_math)
     for name in REPLACED_NAMES:
@@ -163,6 +165,7 @@ def fake_math(monkeypatch: pytest.MonkeyPatch) -> FakeMath:
 
 @pytest.fixture
 def patch_set(fake_math: FakeMath) -> MathPatchSet:
+    """Build a patch set that replaces the functions of the stand-in for `math`."""
     return MathPatchSet(dict.fromkeys(REPLACED_NAMES, _replacement))
 
 
@@ -178,6 +181,7 @@ REPLACEMENTS = [_replacement] * len(REPLACED_NAMES)
 def test_patch_set_installs_for_the_first_context_and_restores_after_the_last(
     fake_math: FakeMath, patch_set: MathPatchSet
 ) -> None:
+    """The replacements stay installed from the first added context until the last one is removed."""
     # --- arrange ----------------------
     first, second = object(), object()
     functions_over_time = [_functions_in(fake_math)]
@@ -200,7 +204,7 @@ def test_patch_set_installs_for_the_first_context_and_restores_after_the_last(
 def test_patch_set_remembers_contexts_by_identity(fake_math: FakeMath, patch_set: MathPatchSet) -> None:
     """Adding or removing a context twice, or removing an unknown one, has no effect on the other contexts."""
     # --- arrange ----------------------
-    first, second = [], []  # equal and unhashable, but not the same
+    first, second = [], []  # these are equal and unhashable, but not the same object
     patch_set.add_context(first)
     patch_set.add_context(first)
     patch_set.add_context(second)
@@ -215,7 +219,7 @@ def test_patch_set_remembers_contexts_by_identity(fake_math: FakeMath, patch_set
 
 
 def test_patch_set_keeps_its_contexts_alive(patch_set: MathPatchSet) -> None:
-    """Python could give the id of a deleted context to a new one, and the set would take the 2 for the same."""
+    """The set keeps each context alive, because Python could give the id of a deleted context to a new one."""
 
     # --- arrange ----------------------
     class Context:
@@ -253,7 +257,7 @@ def test_patch_set_changes_nothing_when_a_context_is_removed_while_not_installed
 
 
 def test_patch_set_never_saves_its_own_replacement_as_an_original(fake_math: FakeMath, patch_set: MathPatchSet) -> None:
-    """A replacement that someone put back into `math` must not become its own original, and call itself."""
+    """A replacement that is put back into `math` is not saved as its own original, because it would call itself."""
     # --- arrange ----------------------
     context = object()
     patch_set.add_context(context)
@@ -273,6 +277,7 @@ def test_patch_set_never_saves_its_own_replacement_as_an_original(fake_math: Fak
 def test_patch_set_saves_all_originals_before_it_installs_a_replacement(
     fake_math: FakeMath, patch_set: MathPatchSet
 ) -> None:
+    """An interrupt at the first replacement leaves `math` unchanged and all originals saved."""
     # --- act --------------------------
     fake_math.n_functions_until_interrupt = 0
     with pytest.raises(KeyboardInterrupt):
@@ -306,13 +311,13 @@ def test_patch_set_recovers_from_an_interrupt(
     has_lock_been_released = not thread.is_alive()
     functions_with_other_context = _functions_in(fake_math)
     patch_set.remove_context(context)
-    functions_after_removing_first = _functions_in(fake_math)
+    functions_after_removing_context = _functions_in(fake_math)
     patch_set.remove_context(other_context)
 
     # --- assert -----------------------
     assert has_lock_been_released
     assert functions_with_other_context == REPLACEMENTS
-    assert functions_after_removing_first == REPLACEMENTS
+    assert functions_after_removing_context == REPLACEMENTS
     assert _functions_in(fake_math) == ORIGINALS
     assert _functions_in(math_originals) == ORIGINALS
 
@@ -322,6 +327,7 @@ def test_patch_set_recovers_from_an_interrupt(
 def test_patch_set_completes_the_restore_after_an_interrupt(
     fake_math: FakeMath, patch_set: MathPatchSet, interrupted_method: str, n_functions_before_interrupt: int
 ) -> None:
+    """After an interrupt, `remove_context` restores all originals when no other context is open."""
     # --- arrange ----------------------
     context = object()
     if interrupted_method == "remove_context":
@@ -340,7 +346,7 @@ def test_patch_set_completes_the_restore_after_an_interrupt(
 def test_patch_set_passes_on_an_interrupt_that_arrives_before_it_has_the_lock(
     monkeypatch: pytest.MonkeyPatch, patch_set: MathPatchSet
 ) -> None:
-    """The interrupt itself must come out, and not the error about releasing a lock that is not held."""
+    """The caller must get the interrupt itself, not the error about releasing a lock that is not held."""
 
     # --- arrange ----------------------
     class InterruptedLock:
@@ -348,7 +354,7 @@ def test_patch_set_passes_on_an_interrupt_that_arrives_before_it_has_the_lock(
             raise KeyboardInterrupt
 
         def release(self) -> None:
-            threading.RLock().release()  # raises the RuntimeError of a lock that is not held
+            threading.RLock().release()  # this raises the RuntimeError of a lock that is not held
 
     monkeypatch.setattr(patch_set, "_lock", InterruptedLock())
 

@@ -226,7 +226,7 @@ def test_pause_flop_counting_exit_confined_to_owner_thread():
 # ==================================================================================================
 #  Math-patch bookkeeping under concurrency
 # ==================================================================================================
-def test_patch_bookkeeping_survives_concurrent_context_churn():
+def test_counting_patches_are_removed_after_concurrent_contexts():
     # --- arrange ----------------------
     from counted_float._core.counting.math_patching import COUNTING_PATCHES
 

@@ -46,7 +46,7 @@ class MathPatchSet:
 
     An interrupt, such as Ctrl-C, can stop `add_context` or `remove_context` at any step. The caller must then
     call `remove_context`, which undoes an interrupted `add_context` and completes an interrupted
-    `remove_context`. 2 properties make this safe while other contexts are open:
+    `remove_context`. The call is safe while other contexts are open, because of 2 properties:
 
     - The contexts are remembered, not counted. Removing a context a second time, or one that was never
       added, changes nothing for the other contexts.
@@ -70,8 +70,8 @@ class MathPatchSet:
         # that Python can't give the id of one of them to a new object.
         self._contexts: dict[int, object] = {}
 
-        # True from just before the first replacement is installed until all originals are restored
-        self._is_installed = False
+        # The flag is True from just before the first replacement is installed until all originals are restored
+        self._needs_restore = False
 
         # Contexts of several threads share the set. The lock is an RLock, because only that type raises
         # an error when a thread releases it without holding it; `_run_locked` relies on that error.
@@ -81,12 +81,18 @@ class MathPatchSet:
     #  Main API
     # --------------------------------------------------------------------------
     def add_context(self, context: object) -> None:
-        """Remember that a context needs the replacements, and install them if it is the first one."""
-        self._run_locked(self._add, context)
+        """Remember that a context needs the replacements, and install them if it is the first one.
+
+        If an interrupt stops this call, the caller must call `remove_context` for the same context.
+        """
+        self._run_locked(self._add_context_locked, context)
 
     def remove_context(self, context: object) -> None:
-        """Forget a context, and restore the original functions if no other context needs the replacements."""
-        self._run_locked(self._remove, context)
+        """Forget a context, and restore the original functions if no other context needs the replacements.
+
+        If an interrupt stops this call, the caller must call it again for the same context.
+        """
+        self._run_locked(self._remove_context_locked, context)
 
     # --------------------------------------------------------------------------
     #  Helpers
@@ -107,47 +113,53 @@ class MathPatchSet:
             except RuntimeError:
                 pass  # the interrupt arrived before this thread had the lock
 
-    def _add(self, context: object) -> None:
-        """Install the replacements if no context needs them yet, and then remember the context."""
+    def _add_context_locked(self, context: object) -> None:
+        """Install the replacements if no context needs them yet, and then remember the context.
+
+        The context is remembered last: if the installation is interrupted, a context on another thread must
+        still install all replacements.
+        """
         if not self._contexts:
-            self._install()
+            self._install_replacements()
         self._contexts[id(context)] = context
 
-    def _remove(self, context: object) -> None:
+    def _remove_context_locked(self, context: object) -> None:
         """Forget the context, and then restore the original functions if no context is left.
 
-        The context is forgotten first: if the restore is interrupted, no context counts as open, and the next
-        one installs all replacements again.
+        The context is forgotten first: if restoring `math` is interrupted, no context counts as open, and the
+        next one installs all replacements again.
         """
         self._contexts.pop(id(context), None)
-        if self._is_installed and not self._contexts:
-            self._restore()
+        if self._needs_restore and not self._contexts:
+            self._restore_originals()
 
-    def _install(self) -> None:
+    def _install_replacements(self) -> None:
         """Save the current functions of `math` in `math_originals`, and then replace them.
 
-        All functions are saved before the first one is replaced. If only some of them were, a restore after an
-        interrupt would put functions from an earlier context back for the others.
+        All functions are saved before the first one is replaced. Otherwise, an interrupt could leave some
+        functions unsaved, and restoring `math` would then put outdated functions, saved for an earlier
+        context, into it.
         """
         for name, replacement in self.replacements.items():
             current = getattr(math, name)
-            # `math` can hold our replacement already: after an interrupted restore, or when a patch that was
-            # applied inside a context is removed after it. Saved as its own original, the replacement would
-            # call itself without end. The function that was saved before is still the right one.
+            # `math` can hold our replacement already: after installing or restoring was interrupted, or when
+            # another package applied a patch inside a context and removes it after that context has closed.
+            # If we saved the replacement as its own original, it would call itself without end. The function
+            # that was saved before is still the right one.
             if current is not replacement:
                 setattr(math_originals, name, current)
-        self._is_installed = True
+        self._needs_restore = True
         for name, replacement in self.replacements.items():
             setattr(math, name, replacement)
 
-    def _restore(self) -> None:
+    def _restore_originals(self) -> None:
         """Put the saved functions back into `math`.
 
         `math_originals` keeps them, because a replacement can still be running on another thread.
         """
         for name in self.replacements:
             setattr(math, name, getattr(math_originals, name))
-        self._is_installed = False
+        self._needs_restore = False
 
 
 # ==================================================================================================

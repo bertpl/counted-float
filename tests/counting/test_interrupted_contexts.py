@@ -1,13 +1,14 @@
 """These tests interrupt a `FlopCountingContext` or `PauseFlopCounting` while it opens or closes.
 
-An interrupt such as Ctrl-C raises an exception at an arbitrary moment. Later counts must still be right.
+An interrupt such as Ctrl-C raises an exception at an arbitrary moment. Counts in later contexts must still be
+right.
 
 - The **step tests** raise before every single bytecode step of opening and closing, 1 step per run.
 - The **timer tests** raise from a real timer signal, at random moments. Python handles a signal only between
   some of the steps, so they show what a user can meet.
 
 No Python code can protect every step. The functions `_is_unprotected` and `_is_releasing_the_lock` define the
-places where an interrupt may leave something behind, and the tests state what that may be.
+places where an interrupt may leave a block open or a lock held.
 """
 
 import ast
@@ -20,6 +21,7 @@ import signal
 import sys
 import textwrap
 import threading
+import traceback
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -35,14 +37,16 @@ from counted_float._core.counting.thread_counter import THREAD_COUNTER
 
 PACKAGE_DIR = str(Path(counted_float.__file__).parent)
 
-# The tests patch only these functions, because more of them add steps but no new kinds of steps.
+# The tests patch only these functions, because patching more functions would make the tests slower without
+# testing any other code.
 COUNTED_NAMES = ["sqrt", "erf"]
 REPORTED_NAMES = ["ulp", "frexp"]
 
 N_TIMER_INTERRUPTS = 300
 
-# The code and the current line of each active function, from the innermost one outward
-Place = list[tuple[CodeType, int]]
+# A call stack holds the code and the current line of each active function, from the innermost one outward. The
+# lines are copied, because the line number of a frame changes as the frame runs on.
+CallStack = list[tuple[CodeType, int]]
 
 
 class Interrupt(BaseException):
@@ -52,15 +56,6 @@ class Interrupt(BaseException):
 # ==================================================================================================
 #  Places that can't be protected
 # ==================================================================================================
-def _place_of(frame: FrameType | None) -> Place:
-    """Return the place that a frame has reached. The frame itself moves on, so it can't be kept."""
-    place = []
-    while frame is not None:
-        place.append((frame.f_code, frame.f_lineno))
-        frame = frame.f_back
-    return place
-
-
 @functools.cache
 def _statement_lines(method: Callable, statement: type[ast.stmt]) -> list[int]:
     """Return the line in the source file of each statement of one type in a method."""
@@ -69,13 +64,13 @@ def _statement_lines(method: Callable, statement: type[ast.stmt]) -> list[int]:
     return [first_line - 1 + node.lineno for node in ast.walk(tree) if isinstance(node, statement)]
 
 
-def _is_unprotected(place: Place, manager_type: type) -> bool:
-    """Whether the interrupt arrived before the `try` of `__exit__`, or at the `return` of `__enter__`.
+def _is_unprotected(call_stack: CallStack, manager_type: type) -> bool:
+    """Return whether the interrupt arrived before the `try` of `__exit__`, or at the `return` of `__enter__`.
 
-    The block then stays open: no code in `__exit__` can handle the interrupt yet, or Python never calls
-    `__exit__`, because the with-block has not started.
+    The block then stays open, and a context keeps counting: no code in `__exit__` can handle the interrupt
+    yet, or Python never calls `__exit__`, because the with-block has not started.
     """
-    for code, line in place:
+    for code, line in call_stack:
         if code is manager_type.__exit__.__code__:
             return line <= min(_statement_lines(manager_type.__exit__, ast.Try))
         if code is manager_type.__enter__.__code__:
@@ -83,13 +78,13 @@ def _is_unprotected(place: Place, manager_type: type) -> bool:
     return False
 
 
-def _is_releasing_the_lock(place: Place) -> bool:
-    """Whether the interrupt arrived in the `finally` block that releases the lock of a `MathPatchSet`.
+def _is_releasing_the_lock(call_stack: CallStack) -> bool:
+    """Return whether the interrupt arrived in the `finally` block that releases the lock of a `MathPatchSet`.
 
     The lock then stays held. A real interrupt can't do that, because Python handles no signal between the
     start of that block and the end of the release.
     """
-    code, line = place[0]
+    code, line = call_stack[0]
     # the inner one of the 2 `try` statements is the content of the `finally` block
     release_line = max(_statement_lines(MathPatchSet._run_locked, ast.Try))
     return code is MathPatchSet._run_locked.__code__ and line >= release_line
@@ -98,22 +93,22 @@ def _is_releasing_the_lock(place: Place) -> bool:
 # ==================================================================================================
 #  Interrupts
 # ==================================================================================================
-def _interrupt_at_step(step: int, run: Callable[[], None]) -> Place | None:
+def _interrupt_at_step(step: int, run: Callable[[], None]) -> CallStack | None:
     """Run a function, and interrupt it before the given bytecode step of this package.
 
     Returns:
-        The place of the interrupt, or None when the function needed fewer steps.
+        The call stack at the interrupt, or None when the function needed fewer steps.
     """
     tool_id = next(i for i in range(6) if sys.monitoring.get_tool(i) is None)
     steps_left = step
-    place = None
+    call_stack = None
 
     def on_instruction(code: CodeType, _offset: int) -> None:
-        nonlocal steps_left, place
-        if place is None and code.co_filename.startswith(PACKAGE_DIR):
+        nonlocal steps_left, call_stack
+        if call_stack is None and code.co_filename.startswith(PACKAGE_DIR):
             steps_left -= 1
             if steps_left == 0:
-                place = _place_of(sys._getframe(1))
+                call_stack = [(frame.f_code, line) for frame, line in traceback.walk_stack(sys._getframe(1))]
                 raise Interrupt
 
     sys.monitoring.use_tool_id(tool_id, "interrupt tests")
@@ -126,20 +121,20 @@ def _interrupt_at_step(step: int, run: Callable[[], None]) -> Place | None:
     finally:
         sys.monitoring.set_events(tool_id, sys.monitoring.events.NO_EVENTS)
         sys.monitoring.free_tool_id(tool_id)
-    return place
+    return call_stack
 
 
-def _interrupt_by_timer(delay_sec: float, run: FunctionType) -> Place:
+def _interrupt_by_timer(delay_sec: float, run: FunctionType) -> CallStack:
     """Run a function again and again, until a timer signal interrupts it after the given delay."""
-    place: Place = []
+    call_stack: CallStack = []
 
     def on_signal(_signum: int, frame: FrameType) -> None:
         if not (frame.f_code is run.__code__ or frame.f_code.co_filename.startswith(PACKAGE_DIR)):
-            # Try again a moment later. The signal arrived in code of another tool, such as coverage, which
-            # must not be interrupted, or in this handler, which can itself run inside such code.
+            # Try again a moment later. The signal arrived in code that must not be interrupted: that of
+            # another tool, such as coverage, or this handler, which may have interrupted such a tool.
             signal.setitimer(signal.ITIMER_REAL, 1e-5)
             return
-        place.extend(_place_of(frame))
+        call_stack.extend((active.f_code, line) for active, line in traceback.walk_stack(frame))
         raise Interrupt
 
     previous_handler = signal.signal(signal.SIGALRM, on_signal)
@@ -151,7 +146,7 @@ def _interrupt_by_timer(delay_sec: float, run: FunctionType) -> Place:
         pass
     finally:
         signal.signal(signal.SIGALRM, previous_handler)
-    return place
+    return call_stack
 
 
 # ==================================================================================================
@@ -159,7 +154,7 @@ def _interrupt_by_timer(delay_sec: float, run: FunctionType) -> Place:
 # ==================================================================================================
 @contextmanager
 def _separate_state(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[MathPatchSet]]:
-    """Give the contexts new patch sets, and restore `math` and this thread's counter afterwards."""
+    """Give the contexts new patch sets, and restore `math` and this thread's counter afterward."""
     patch_sets = [
         MathPatchSet({name: COUNTING_PATCHES.replacements[name] for name in COUNTED_NAMES}),
         MathPatchSet({name: REPORTING_PATCHES.replacements[name] for name in REPORTED_NAMES}),
@@ -178,13 +173,11 @@ def _separate_state(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[MathPatchS
             THREAD_COUNTER.resume()
 
 
-def _current_functions() -> list[Callable]:
-    """Return what `math` holds now for the functions that these tests patch."""
-    return [getattr(math, name) for name in COUNTED_NAMES + REPORTED_NAMES]
+def _is_lock_available(patch_set: MathPatchSet, timeout_sec: float = 0.0) -> bool:
+    """Return whether another thread can get the lock of a patch set.
 
-
-def _is_free(patch_set: MathPatchSet, timeout_sec: float = 0.0) -> bool:
-    """Whether another thread can get the lock of a patch set; this thread could also get it while holding it."""
+    This thread can't check that itself, because an RLock lets its holder acquire it again.
+    """
     results = []
 
     def try_lock() -> None:
@@ -213,6 +206,7 @@ EXPECTED_IN_NEW_CONTEXT = FlopCounts(SQRT=1, ERF=1, ADD=1)
 #  FlopCountingContext
 # ==================================================================================================
 def _third_party_sqrt(x: float) -> float:
+    """Stand in for the patch of another package, which computes a square root."""
     return float(x) ** 0.5
 
 
@@ -235,19 +229,19 @@ def test_context_interrupted_at_any_step(
     is_reentered: bool,
     sqrt: Callable,
 ):
-    """Whatever step is interrupted, no count is too low, and all but the unprotected steps leave nothing open."""
+    """Whatever step is interrupted, later contexts count right, and only an unprotected step leaves the block open."""
     for step in itertools.count(1):
         with _separate_state(monkeypatch) as patch_sets:
-            # --- arrange ----------------------
+            # --- arrange --------------
             math.sqrt = sqrt
-            functions_before = _current_functions()
+            functions_before = vars(math).copy()
             ctx = FlopCountingContext(verbosity)
             with ctx:
                 _ = CountedFloat(2.0) * 3.0  # a later block must keep this count
             outer = None if outer_verbosity is None else FlopCountingContext(outer_verbosity)
             if outer is not None:
                 outer.__enter__()
-            functions_inside_outer = _current_functions()
+            functions_inside_outer = vars(math).copy()
 
             def open_and_close(ctx: FlopCountingContext = ctx) -> None:
                 with ctx:
@@ -255,22 +249,22 @@ def test_context_interrupted_at_any_step(
                         with ctx:
                             pass
 
-            # --- act --------------------------
-            place = _interrupt_at_step(step, open_and_close)
+            # --- act ------------------
+            call_stack = _interrupt_at_step(step, open_and_close)
             own_counts = ctx.flop_counts()
-            functions_after = _current_functions()
+            functions_after = vars(math).copy()
             verbosity_after = THREAD_COUNTER.verbosity()
 
-            # --- assert -----------------------
-            where = f"step {step}: {place}"
+            # --- assert ---------------
+            where = f"step {step}: {call_stack}"
             assert own_counts == FlopCounts(MUL=1), where
             assert THREAD_COUNTER.is_active(), where
             assert _count_in_new_context() == EXPECTED_IN_NEW_CONTEXT, where
-            if place is None:
+            if call_stack is None:
                 break
-            if not _is_releasing_the_lock(place):
-                assert all(_is_free(patch_set) for patch_set in patch_sets), where
-            if not _is_unprotected(place, FlopCountingContext):
+            if not _is_releasing_the_lock(call_stack):
+                assert all(_is_lock_available(patch_set) for patch_set in patch_sets), where
+            if not _is_unprotected(call_stack, FlopCountingContext):
                 assert not ctx.is_active(), where
                 assert functions_after == functions_inside_outer, where
                 assert verbosity_after is (outer_verbosity or Verbosity.OFF), where
@@ -279,15 +273,15 @@ def test_context_interrupted_at_any_step(
                 _ = math.sqrt(CountedFloat(4.0))
                 assert outer.flop_counts() - counts_before == FlopCounts(SQRT=1), where
                 outer.__exit__(None, None, None)
-            if not _is_unprotected(place, FlopCountingContext):
-                assert _current_functions() == functions_before, where
+            if not _is_unprotected(call_stack, FlopCountingContext):
+                assert vars(math) == functions_before, where
 
     assert step > 100, "The steps of opening and closing were not counted."
 
 
 @pytest.fixture
 def fast_thread_switches() -> Iterator[None]:
-    """Let Python switch between threads after 10 microseconds; at the default of 5 ms, a test mostly waits."""
+    """Let Python switch between threads much sooner than by default, because a test mostly waits otherwise."""
     default_interval = sys.getswitchinterval()
     sys.setswitchinterval(1e-5)
     yield
@@ -298,11 +292,7 @@ def fast_thread_switches() -> Iterator[None]:
 @pytest.mark.usefixtures("fast_thread_switches")
 @pytest.mark.parametrize("has_busy_thread", [False, True])
 def test_context_interrupted_by_a_timer(monkeypatch: pytest.MonkeyPatch, has_busy_thread: bool):
-    """After a real interrupt, counts are right, no lock is held, and `math` is restored once all blocks are closed.
-
-    The busy thread opens contexts of its own the whole time, so that interrupts also arrive while the main
-    thread waits for the lock.
-    """
+    """After an interrupt, new contexts count right, no lock is held, and closing all blocks restores `math`."""
     # --- arrange ----------------------
     rng = random.Random(1)
     must_stop = threading.Event()
@@ -319,31 +309,33 @@ def test_context_interrupted_by_a_timer(monkeypatch: pytest.MonkeyPatch, has_bus
             pass
 
     with _separate_state(monkeypatch) as patch_sets:
-        functions_before = _current_functions()
+        functions_before = vars(math).copy()
+        # this thread opens contexts the whole time, so that interrupts also arrive while the main thread
+        # waits for the lock
         thread = threading.Thread(target=count_until_stopped, daemon=True)
         if has_busy_thread:
             thread.start()
 
-        # --- act / assert -----------------
+        # --- act / assert -------------
         try:
             for _ in range(N_TIMER_INTERRUPTS):
                 ctx = FlopCountingContext(Verbosity.WARNING)
-                place = _interrupt_by_timer(rng.uniform(1e-6, 2e-4), open_and_close)
+                call_stack = _interrupt_by_timer(rng.uniform(1e-6, 2e-4), open_and_close)
 
-                assert all(_is_free(patch_set, timeout_sec=10) for patch_set in patch_sets), place
-                assert _count_in_new_context() == EXPECTED_IN_NEW_CONTEXT, place
-                if _is_unprotected(place, FlopCountingContext):
+                assert all(_is_lock_available(patch_set, timeout_sec=10) for patch_set in patch_sets), call_stack
+                assert _count_in_new_context() == EXPECTED_IN_NEW_CONTEXT, call_stack
+                if _is_unprotected(call_stack, FlopCountingContext):
                     ctx.__exit__(None, None, None)
-                assert not ctx.is_active(), place
-                assert THREAD_COUNTER.verbosity() is Verbosity.OFF, place
+                assert not ctx.is_active(), call_stack
+                assert THREAD_COUNTER.verbosity() is Verbosity.OFF, call_stack
                 if not has_busy_thread:
-                    assert _current_functions() == functions_before, place
+                    assert vars(math) == functions_before, call_stack
         finally:
             must_stop.set()
         if has_busy_thread:
             thread.join()
         assert wrong_counts_of_thread == []
-        assert _current_functions() == functions_before
+        assert vars(math) == functions_before
 
 
 # ==================================================================================================
@@ -355,7 +347,7 @@ def test_pause_interrupted_at_any_step(monkeypatch: pytest.MonkeyPatch, verbosit
     """Whatever step is interrupted, the thread counts again if it did before, except at the unprotected steps."""
     for step in itertools.count(1):
         with _separate_state(monkeypatch), FlopCountingContext(verbosity) as ctx:
-            # --- arrange ----------------------
+            # --- arrange --------------
             pause = PauseFlopCounting()
             outer_pause = PauseFlopCounting()
             if is_paused_before:
@@ -365,24 +357,24 @@ def test_pause_interrupted_at_any_step(monkeypatch: pytest.MonkeyPatch, verbosit
                 with pause:
                     pass
 
-            # --- act --------------------------
-            place = _interrupt_at_step(step, open_and_close)
+            # --- act ------------------
+            call_stack = _interrupt_at_step(step, open_and_close)
             is_active_after = THREAD_COUNTER.is_active()
             if is_paused_before:
                 outer_pause.__exit__(None, None, None)
             _ = math.sqrt(CountedFloat(4.0))
 
-            # --- assert -----------------------
-            where = f"step {step}: {place}"
-            if place is None:
+            # --- assert ---------------
+            where = f"step {step}: {call_stack}"
+            if call_stack is None:
                 break
             if is_paused_before:
                 assert not is_active_after, where
                 assert ctx.flop_counts() == FlopCounts(SQRT=1), where
-            elif not _is_unprotected(place, PauseFlopCounting):
+            elif not _is_unprotected(call_stack, PauseFlopCounting):
                 assert is_active_after, where
                 assert ctx.flop_counts() == FlopCounts(SQRT=1), where
-            if not _is_unprotected(place, PauseFlopCounting):
+            if not _is_unprotected(call_stack, PauseFlopCounting):
                 with pause:  # the instance can be used again
                     assert not THREAD_COUNTER.is_active(), where
 
@@ -391,7 +383,7 @@ def test_pause_interrupted_at_any_step(monkeypatch: pytest.MonkeyPatch, verbosit
 
 @pytest.mark.skipif(not hasattr(signal, "setitimer"), reason="needs timer signals, which Windows lacks")
 def test_pause_interrupted_by_a_timer():
-    """After a real interrupt, the thread counts again, unless the interrupt arrived at the start of `__exit__`."""
+    """After a real interrupt, the thread counts again, once a pause that the interrupt left open is closed."""
     # --- arrange ----------------------
     rng = random.Random(1)
 
@@ -402,9 +394,9 @@ def test_pause_interrupted_by_a_timer():
     # --- act / assert -----------------
     for _ in range(N_TIMER_INTERRUPTS):
         pause = PauseFlopCounting()
-        place = _interrupt_by_timer(rng.uniform(1e-6, 2e-5), open_and_close)
+        call_stack = _interrupt_by_timer(rng.uniform(1e-6, 2e-5), open_and_close)
 
-        if _is_unprotected(place, PauseFlopCounting):
+        if _is_unprotected(call_stack, PauseFlopCounting):
             pause.__exit__(None, None, None)
-        assert THREAD_COUNTER.is_active(), place
-        assert _count_in_new_context() == EXPECTED_IN_NEW_CONTEXT, place
+        assert THREAD_COUNTER.is_active(), call_stack
+        assert _count_in_new_context() == EXPECTED_IN_NEW_CONTEXT, call_stack

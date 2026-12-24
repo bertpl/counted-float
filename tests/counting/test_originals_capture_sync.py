@@ -3,11 +3,11 @@
 `math_originals` writes out a module-level name per patched function. That leaves the list of names written
 in 2 places: these declarations and the tables of replacements.
 
-When a context opens and no other is open, the names are set to the current functions of `math`. The code loops
-over the replacements for that, so it needs no list of names of its own.
+Each time that a set of replacements is installed, its names are set to the current functions of `math`. The
+code loops over the replacements for that, so it needs no list of names of its own.
 
 The tests here check that the 2 lists agree, and that every name that a replacement reads is set again. Static
-analysis can't check that, because the names are set as module attributes by a computed name.
+analysis can't check that, because the code sets them with `setattr`, and computes each name at runtime.
 """
 
 import ast
@@ -41,12 +41,12 @@ def _declared_original_names() -> set[str]:
 # ==================================================================================================
 #  Tests
 # ==================================================================================================
-def test_the_patch_table_matches_the_declared_originals():
+def test_the_replacements_match_the_declared_originals():
     """Every patched function has a name in `math_originals`, and vice versa.
 
     The test compares only the functions that this interpreter has. `math_originals` declares every name (with
-    a stand-in where the function is absent), while the table of counting replacements registers the
-    version-gated functions only when they exist.
+    a stand-in where the function is absent), while the replacements include the version-gated
+    functions only when they exist.
     """
     # --- arrange ----------------------
     declared = _declared_original_names()
