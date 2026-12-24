@@ -18,7 +18,7 @@ first).
 Each case here spawns a pristine thread whose first action is exactly one op, and asserts it
 counts what the same op counts on the (warm) main thread — so the `except` branch is checked
 against the `try` branch, per site. The op list is the arithmetic/comparison/unary operators
-and the patch registry's own keys, so a newly instrumented op or patch is covered automatically.
+and the replaced `math` functions, so a newly instrumented op or patch is covered automatically.
 
 One half of the handler stays invisible even to that: since `_create_thread_state()` hands back
 a zeroed counter, `<field> = 1` there would behave exactly like `<field> += 1`. The last
@@ -33,13 +33,12 @@ from collections.abc import Callable
 import pytest
 
 from counted_float import CountedFloat, FlopCountingContext, FlopCounts
-from counted_float._core.counting import math_patching
 from counted_float._core.counting.thread_counter import THREAD_COUNTER
 
+from .patched_math_names import PATCHED_FUNCTION_NAMES
 from .thread_state_creating_modules import THREAD_STATE_CREATING_MODULES
 
 CF = CountedFloat
-_PATCH_NAMES = sorted(math_patching._PATCHES.keys())  # excludes fma on interpreters without it
 
 
 # ==================================================================================================
@@ -156,8 +155,8 @@ def test_operator_first_op_on_fresh_thread(op_id: str, call: Callable[[], object
 #  Patched math.* functions
 # ==================================================================================================
 # one in-domain call per registered patch, with CountedFloat args so counting actually fires;
-# the version-gated entries are listed unconditionally but only exercised where _PATCHES
-# registers them
+# the version-gated entries are listed unconditionally but only exercised where `math` has the
+# function
 _PATCH_ARGS: dict[str, tuple[object, ...]] = {
     "sqrt": (CF(2.0),),
     "cbrt": (CF(2.0),),
@@ -210,7 +209,7 @@ _PATCH_ARGS: dict[str, tuple[object, ...]] = {
 }
 
 
-@pytest.mark.parametrize("fname", _PATCH_NAMES)
+@pytest.mark.parametrize("fname", PATCHED_FUNCTION_NAMES)
 def test_math_patch_first_op_on_fresh_thread(fname: str) -> None:
     def call() -> object:
         return getattr(math, fname)(*_PATCH_ARGS[fname])
@@ -230,10 +229,10 @@ def test_math_patch_first_op_on_fresh_thread(fname: str) -> None:
 def test_patch_args_cover_every_registered_patch() -> None:
     # a newly registered patch must gain a _PATCH_ARGS entry, or its fresh-thread case would KeyError
     # --- assert -----------------------
-    assert set(math_patching._PATCHES) <= set(_PATCH_ARGS)
+    assert set(PATCHED_FUNCTION_NAMES) <= set(_PATCH_ARGS)
 
 
-# alternate patch code paths the registry-keyed test above misses (it uses one argument tuple per
+# alternate patch code paths the test above misses (it uses one argument tuple per
 # function): math.log's two-arg runtime-base form, and math.fma's constant-product (z-only) branch
 _ALT_PATCH_CASES: list[tuple[str, Callable[[], object]]] = [
     ("log_runtime_base", lambda: math.log(CF(8.0), CF(2.0))),
@@ -291,8 +290,8 @@ def _lazy_init_counts_with_preloaded_state(call: Callable[[], object]) -> dict[s
             captured["error"] = exc
 
     # each counting module imports `_create_thread_state` into its own namespace, so the function has
-    # to be replaced in every counting module. Replacing it only in math_patching is not enough: the
-    # patched math.pow, for example, counts a constant exponent in constant_folding
+    # to be replaced in every counting module. Replacing it only in the module of the patched function
+    # is not enough: math.pow, for example, counts a constant exponent in constant_folding
     originals = {m: m._create_thread_state for m in THREAD_STATE_CREATING_MODULES}
     for m in THREAD_STATE_CREATING_MODULES:
         m._create_thread_state = lambda: preloaded
@@ -308,7 +307,7 @@ def _lazy_init_counts_with_preloaded_state(call: Callable[[], object]) -> dict[s
     return {name: getattr(preloaded, name) for name in FlopCounts.field_names()}
 
 
-@pytest.mark.parametrize("fname", _PATCH_NAMES)
+@pytest.mark.parametrize("fname", PATCHED_FUNCTION_NAMES)
 def test_math_patch_lazy_init_accumulates_onto_a_preloaded_counter(fname: str) -> None:
     def call() -> object:
         return getattr(math, fname)(*_PATCH_ARGS[fname])

@@ -5,11 +5,12 @@ and each addition that nobody classifies becomes a silently uncounted hole: cont
 the total comes out wrong, and nothing anywhere says so. Pinning the surface turns that from a
 defect someone eventually notices into a test failure at the moment the interpreter changes.
 
-The three tables are exhaustive and disjoint by construction:
+The tables below have to be exhaustive and disjoint:
 
-* `_PATCHES`           - replaced while counting, so the call registers its flops;
-* `_UNCOUNTED_MATH`    - deliberately uninstrumented, and reported at WARNING verbosity;
-* `_MATH_NOT_PATCHED`  - needs no replacement at all, with the reason per entry.
+* `FIXED_COUNT_REPLACEMENTS`         - replaced while counting; every call registers the same flops;
+* `ARGUMENT_DEPENDENT_REPLACEMENTS`  - replaced while counting; the flops depend on the arguments;
+* `_UNCOUNTED_MATH`                  - deliberately uninstrumented, and reported at WARNING verbosity;
+* `_MATH_NOT_PATCHED`                - needs no replacement at all, with the reason per entry.
 
 Version-conditional functions need no handling here: the tables register them conditionally
 themselves, so both directions of the comparison hold on every supported Python.
@@ -17,10 +18,16 @@ themselves, so both directions of the comparison hold on every supported Python.
 
 import math
 
-from counted_float._core.counting.math_patching import _MATH_NOT_PATCHED, _PATCHES, _UNCOUNTED_MATH
+from counted_float._core.counting.math_replacements_argument_dependent import ARGUMENT_DEPENDENT_REPLACEMENTS
+from counted_float._core.counting.math_replacements_fixed_count import FIXED_COUNT_REPLACEMENTS
+from counted_float._core.counting.math_replacements_reporting import _UNCOUNTED_MATH
+from counted_float._core.counting.math_surface import _MATH_NOT_PATCHED
 
 _TABLES = {
-    "_PATCHES (instrument it, and give it a FlopType)": set(_PATCHES),
+    "FIXED_COUNT_REPLACEMENTS (instrument it; every call counts the same flops)": set(FIXED_COUNT_REPLACEMENTS),
+    "ARGUMENT_DEPENDENT_REPLACEMENTS (instrument it; the arguments decide the flops)": set(
+        ARGUMENT_DEPENDENT_REPLACEMENTS
+    ),
     "_UNCOUNTED_MATH (leave it uncounted, and report it at WARNING verbosity)": set(_UNCOUNTED_MATH),
     "_MATH_NOT_PATCHED (needs no replacement - say why)": set(_MATH_NOT_PATCHED),
 }

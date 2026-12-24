@@ -5,6 +5,7 @@ import pytest
 
 from counted_float import CountedFloat, FlopCountingContext, PauseFlopCounting, Verbosity
 from counted_float._core.counting import math_patching
+from counted_float._core.counting.math_replacements_reporting import REPORTING_REPLACEMENTS, _uncounted_originals
 from tests.counting.patched_math_names import UNCOUNTED_FUNCTION_NAMES
 
 from .conftest import EXTRA_ARGUMENTS
@@ -254,7 +255,7 @@ def test_reporting_survives_another_reporting_thread_finishing(logged_lines):
     assert worker_is_reporting.wait(timeout=5)
     with FlopCountingContext(verbosity=Verbosity.WARNING):
         pass  # a second reporting thread comes and goes
-    still_installed = math.ulp is math_patching._UNCOUNTED_PATCHES["ulp"]
+    still_installed = math.ulp is REPORTING_REPLACEMENTS["ulp"]
     worker_may_finish.set()
     thread.join()
 
@@ -288,7 +289,7 @@ def test_patched_while_reporting_and_restored_after(function_name):
     # --- act / assert -----------------
     with FlopCountingContext():
         with FlopCountingContext(verbosity=Verbosity.WARNING):
-            assert getattr(math, function_name) is math_patching._UNCOUNTED_PATCHES[function_name]
+            assert getattr(math, function_name) is REPORTING_REPLACEMENTS[function_name]
         # the enclosing context is still open, but nobody is reporting through it any more
         assert getattr(math, function_name) is original
     assert getattr(math, function_name) is original
@@ -345,7 +346,7 @@ def test_replacements_delegate_to_what_they_displaced():
 
     # --- act --------------------------
     with FlopCountingContext(verbosity=Verbosity.WARNING):
-        captured = dict(math_patching._uncounted_originals)
+        captured = dict(_uncounted_originals)
 
     # --- assert -----------------------
     assert captured == originals
@@ -355,7 +356,7 @@ def test_the_two_patch_sets_are_disjoint():
     # --- arrange ----------------------
     # they patch the same module, so an overlap would mean one silently overriding the other
     counting = set(math_patching._PATCHES)
-    reporting = set(math_patching._UNCOUNTED_PATCHES)
+    reporting = set(REPORTING_REPLACEMENTS)
 
     # --- act / assert -----------------
     assert counting & reporting == set()
@@ -371,7 +372,7 @@ def test_uncounted_functions_exist_in_math(function_name):
 # ==================================================================================================
 #  The wrapper factory itself
 # ==================================================================================================
-# Direct tests of _make_uncounted_wrapper: the module-level _UNCOUNTED_PATCHES registry is built at
+# Direct tests of _make_uncounted_wrapper: the module-level REPORTING_REPLACEMENTS table is built at
 # import time, so only a factory call made inside a test exercises the closure where mutation
 # attribution can see it.
 def test_a_wrapper_delegates_untouched_when_nobody_reports(make_probe_wrapper, logged_lines):

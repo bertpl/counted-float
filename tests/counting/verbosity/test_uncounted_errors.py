@@ -13,7 +13,7 @@ from counted_float import (
     UncountedOperationError,
     Verbosity,
 )
-from counted_float._core.counting import math_patching
+from counted_float._core.counting.math_replacements_reporting import _UNCOUNTED_MATH
 from tests.counting.patched_math_names import UNCOUNTED_FUNCTION_NAMES
 
 from .conftest import EXTRA_ARGUMENTS
@@ -35,7 +35,7 @@ def test_every_uncounted_math_function_raises(function_name):
 
     # --- assert -----------------------
     assert exc_info.value.operation == function_name
-    assert exc_info.value.consequence == math_patching._UNCOUNTED_MATH[function_name]
+    assert exc_info.value.consequence == _UNCOUNTED_MATH[function_name]
     assert re.fullmatch(r"[^:]+\.py:\d+", exc_info.value.location)
 
 
