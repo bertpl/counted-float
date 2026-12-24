@@ -98,8 +98,8 @@ def test_the_help_of_every_command_starts_with_a_description(command: click.Comm
     result = CliRunner().invoke(command, ["--help"])
 
     # --- assert -----------------------
-    first_line_of_description = result.output.split("\n\n")[1]
-    assert first_line_of_description.split() == command.help.split("\n\n")[0].split()
+    first_paragraph_of_description = result.output.split("\n\n")[1]
+    assert first_paragraph_of_description.split() == command.help.split("\n\n")[0].split()
 
 
 def test_the_old_command_name_is_hidden_from_help():

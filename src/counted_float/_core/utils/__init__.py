@@ -3,5 +3,5 @@ from .geo_mean import geo_mean
 from .latency import FALLBACK_CPU_FREQ_MHZ, convert_nsecs_to_cycles
 from .missing_data import impute_missing_data
 from .quantile import quantile
-from .rounding import RoundingMode, check_rounding_mode, round_number
+from .rounding import RoundingMode, require_supported_rounding_mode, round_number
 from .timer import Timer

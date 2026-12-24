@@ -46,7 +46,7 @@ def show_data(key_filter: str) -> None:
     """Show the built-in flop weights per CPU, and their averages per group of CPUs."""
     try:
         BuiltInData.show(key_filter=key_filter)
-    except ValueError as e:  # the filter matches nothing: 1 line says so better than a traceback
+    except ValueError as e:  # the key filter matches nothing: a 1-line error is easier to read
         raise click.ClickException(str(e)) from None
     # a first-time reader can mistake these weights for absolute truth; the one-line footer names
     # them as model-relative and points at the cost model rather than restating its caveats here

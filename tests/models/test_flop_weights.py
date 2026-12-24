@@ -158,10 +158,13 @@ def test_round_nearest_int_floors_at_one_and_returns_int(weight: float, expected
 
 
 @pytest.mark.parametrize("mode", ["nearest", None])
-def test_round_rejects_an_unsupported_mode(mode: str | None):
-    """None is refused too: it means "no rounding" elsewhere, and rounding by it would be a silent no-op."""
+def test_round_rejects_an_unknown_mode(mode: str | None):
+    """An unknown mode raises, None included.
+
+    None means "no rounding" in `round_number`, so a caller who passes it here must not get rounded weights.
+    """
     # --- arrange ----------------------
-    flop_weights = FlopWeights(weights={})  # without a single known weight, so that the mode itself is checked
+    flop_weights = FlopWeights(weights={})  # no weight is known, so only the check of the mode can raise
 
     # --- act / assert -----------------
     with pytest.raises(ValueError, match="unknown rounding mode"):

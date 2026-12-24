@@ -377,7 +377,7 @@ def test_flop_counting_context_exit_without_an_open_block_raises_and_changes_not
 
     # --- assert -----------------------
     assert other.flop_counts().SQRT == 1  # the other open context still counts `math` functions
-    assert fcc.flop_counts().SQRT == 1  # and so does the next block of the context itself
+    assert fcc.flop_counts().SQRT == 1  # a later block of `fcc` still counts them too
 
 
 def test_pause_flop_counting_exit_from_another_thread_names_the_confinement():

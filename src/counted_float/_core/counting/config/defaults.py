@@ -11,12 +11,12 @@ from counted_float._core.utils import RoundingMode
 def get_default_consensus_flop_weights(rounding_mode: RoundingMode | None = "10%") -> FlopWeights:
     """Get the default CONSENSUS flop weights.
 
-    Computed as the geo-mean of the unrounded empirical and theoretical weights, and then rounded as `rounding_mode`
-    says: by default to a round number within about 10%.
+    The weights are the geo-mean of the unrounded empirical and theoretical weights, rounded according to
+    `rounding_mode` (see `FlopWeights.round`), or left unrounded if it is None.
     Returns a fresh copy; mutating it does not affect later calls.
 
     Raises:
-        ValueError: If `rounding_mode` is neither None nor a supported mode (see `FlopWeights.round`).
+        ValueError: If `rounding_mode` is neither None nor a supported mode.
     """
     return get_builtin_flop_weights(key_filter="", rounding_mode=rounding_mode)
 

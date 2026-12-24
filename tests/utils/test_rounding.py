@@ -1,8 +1,6 @@
-from typing import Literal
-
 import pytest
 
-from counted_float._core.utils import round_number
+from counted_float._core.utils import RoundingMode, round_number
 
 
 @pytest.mark.parametrize(
@@ -27,9 +25,7 @@ from counted_float._core.utils import round_number
     ],
 )
 @pytest.mark.parametrize("negative", [False, True])
-def test_round_number(
-    value: float, mode: Literal["nearest_int", "10%"] | None, expected_value: int | float, negative: bool
-):
+def test_round_number(value: float, mode: RoundingMode | None, expected_value: int | float, negative: bool):
     # --- arrange -----------------------------------------
     if negative:
         value = -value

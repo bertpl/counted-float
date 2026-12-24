@@ -82,7 +82,7 @@ def test_show_data_prints_the_selected_weights_on_stdout(option: str) -> None:
     assert "x86" not in result.stdout
 
 
-def test_show_data_reports_a_filter_without_matches_on_stderr() -> None:
+def test_show_data_reports_a_key_filter_without_matches_on_stderr() -> None:
     # --- act --------------------------
     result = _run_command("show-data", "--key-filter", "no-such-cpu")
 
