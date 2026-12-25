@@ -1,3 +1,5 @@
+"""This module defines the timings of a benchmark."""
+
 from __future__ import annotations
 
 from counted_float._core.utils import quantile
@@ -6,26 +8,31 @@ from .base import JsonReprModel
 
 
 class SingleRunResult(JsonReprModel):
-    """Result of a single run of our micro-benchmark_runs for a give # of executions."""
+    """A `SingleRunResult` holds the time of 1 run, in which the benchmark was executed `n_executions` times.
+
+    Attributes:
+        n_executions: Number of executions in the run.
+        t_nsecs: Time of the whole run, in nanoseconds.
+        t_cycles: Time of the whole run, in clock cycles, or None if the caller gave no CPU frequency.
+    """
 
     n_executions: int
-    t_nsecs: float  # total elapsed time in nanoseconds
-    # total elapsed time in cpu cycles, or None when the caller supplied no CPU frequency —
-    # timing is what this records, and cycles are a view only a caller that knows the clock can ask for
+    t_nsecs: float
     t_cycles: float | None
 
     def nsecs_per_exec(self) -> float:
+        """Return the time per execution, in nanoseconds."""
         return self.t_nsecs / self.n_executions
 
     def cycles_per_exec(self) -> float | None:
+        """Return the time per execution, in clock cycles, or None if the CPU frequency is not known."""
         return None if self.t_cycles is None else self.t_cycles / self.n_executions
 
 
 class Quantiles(JsonReprModel):
-    """Class to represent a fixed set of quantiles of an (empirical) distribution.
+    """A `Quantiles` object holds 4 quantiles of a set of measurements.
 
-    q10 is optional for backward compatibility: results collected before interleaved
-    execution (which uses q10 as its latency estimator) only carry q25/q50/q75.
+    `q10` is None in results from older versions, which did not run the benchmarks in turn.
     """
 
     q10: float | None = None
@@ -34,12 +41,10 @@ class Quantiles(JsonReprModel):
     q75: float
 
     def format_uncertainty_suffix(self) -> str:
-        """' ± X.X%' to append after the median, or '' when the median is zero.
+        """Return a text such as " ±  1.2%" to print behind the median.
 
-        The uncertainty is half the inter-quartile range as a percentage of the median. A zero
-        median arises when most runs measure zero elapsed time (e.g. a dead-code-eliminated probe
-        on a coarse-resolution clock); no percentage of it is meaningful, so the suffix — separator
-        included, which is why the method owns the '±' — is omitted entirely.
+        The percentage is half the distance between `q25` and `q75`, relative to the median. For a median of
+        0, the text is empty. That happens when most runs are too short for the clock.
         """
         if self.q50 == 0:
             return ""
@@ -48,20 +53,23 @@ class Quantiles(JsonReprModel):
 
 
 class MicroBenchmarkResult(JsonReprModel):
-    """Results of all runs in the micro-benchmark_runs (warmup_runs + actual benchmark_runs runs)."""
+    """A `MicroBenchmarkResult` holds the timings of all runs of 1 benchmark.
+
+    The quantiles use only the benchmark runs, not the warmup runs before them.
+    """
 
     warmup_runs: list[SingleRunResult]
     benchmark_runs: list[SingleRunResult]
 
     def get_nsecs_per_exec_quantile(self, q: float) -> float:
-        """Returns a specific quantile of all results in the 'benchmark_runs' category expressed as nsecs/execution."""
+        """Return a quantile of the time per execution, in nanoseconds."""
         return quantile([el.nsecs_per_exec() for el in self.benchmark_runs], q)
 
     def get_cycles_per_exec_quantile(self, q: float) -> float:
-        """Returns a specific quantile of all results in the 'benchmark_runs' category expressed as cycles/execution.
+        """Return a quantile of the time per execution, in clock cycles.
 
-        Only meaningful when every run carries a CPU frequency; asking otherwise is a caller error
-        rather than a reason to invent a nominal clock.
+        Raises:
+            ValueError: If the CPU frequency was not known for every run.
         """
         per_exec = [el.cycles_per_exec() for el in self.benchmark_runs]
         if any(value is None for value in per_exec):
@@ -69,7 +77,7 @@ class MicroBenchmarkResult(JsonReprModel):
         return quantile([value for value in per_exec if value is not None], q)
 
     def summary_stats_nsecs_per_exec(self) -> Quantiles:
-        """Return quantiles of the time per execution, in nanoseconds, over the benchmark runs without the warmup.
+        """Return the quantiles of the time per execution, in nanoseconds.
 
         Outliers affect quantiles less than a mean and a standard deviation.
         """
@@ -81,11 +89,15 @@ class MicroBenchmarkResult(JsonReprModel):
         )
 
     def has_cycle_counts(self) -> bool:
-        """Whether these runs were measured against a known CPU frequency."""
+        """Return whether the CPU frequency was known for every benchmark run."""
         return all(el.t_cycles is not None for el in self.benchmark_runs)
 
     def summary_stats_cycles_per_exec(self) -> Quantiles:
-        # summary statistics of cycles_per_exec
+        """Return the quantiles of the time per execution, in clock cycles.
+
+        Raises:
+            ValueError: If the CPU frequency was not known for every run.
+        """
         return Quantiles(
             q10=self.get_cycles_per_exec_quantile(q=0.10),
             q25=self.get_cycles_per_exec_quantile(q=0.25),

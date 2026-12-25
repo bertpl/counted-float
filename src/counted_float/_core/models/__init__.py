@@ -1,3 +1,5 @@
+"""This package holds the data classes that the other packages share, such as counts, weights and benchmark results."""
+
 from .base import JsonReprModel
 from .flop_counts import FlopCounts
 from .flop_type import FlopType

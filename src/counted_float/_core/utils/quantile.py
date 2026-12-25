@@ -1,21 +1,19 @@
+"""This module computes quantiles without numpy, which is only installed with the `benchmarking` extra."""
+
 import math
 
 
 def quantile(values: list[float], q: float) -> float:
-    """Linear-interpolated quantile of a sample, matching numpy's default method exactly.
+    """Return a quantile of the values, interpolated linearly between the 2 nearest ones.
 
-    The sample is ordered and `q` addressed as a virtual index into it, blending the two
-    neighbouring order statistics when that index falls between them.
+    The result is the same as that of `numpy.quantile` with its default settings.
 
     Args:
-        values: The sample; left unmodified. A single value is enough — it is its own quantile.
-        q: Quantile to take, in [0, 1].
-
-    Returns:
-        The interpolated value at `q`.
+        values: The values, in any order.
+        q: The quantile as a number from 0 to 1, such as 0.5 for the median.
 
     Raises:
-        ValueError: If `values` is empty, or `q` lies outside [0, 1].
+        ValueError: If `values` is empty, or if `q` is not between 0 and 1.
     """
     if not values:
         raise ValueError("quantile of an empty sample is undefined")
@@ -28,9 +26,8 @@ def quantile(values: list[float], q: float) -> float:
     if below == above:
         return ordered[below]
 
-    # Interpolate from whichever endpoint is nearer, which is what numpy does: the single
-    # `low + span * fraction` form loses the upper endpoint exactly at fraction 1.0 for large
-    # spans, so approaching each endpoint from its own side is what keeps the two agreeing.
+    # The interpolation starts from the nearer of the 2 values, as in numpy. Always starting from `low` would
+    # give another rounding error near `high`.
     low, high = ordered[below], ordered[above]
     span = high - low
     fraction = virtual_index - below

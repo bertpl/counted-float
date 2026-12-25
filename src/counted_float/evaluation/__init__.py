@@ -1,4 +1,4 @@
-"""Public evaluation API: measure what counting costs, on this machine, for this workload."""
+"""This package measures how much slower code runs on this machine when its flops are counted."""
 
 from counted_float._core.evaluation import (
     CountingOverheadResults,

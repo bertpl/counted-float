@@ -1,3 +1,5 @@
+"""This module runs all probes of the flops benchmark, and turns their timings into results."""
+
 import warnings
 from importlib.metadata import version
 
@@ -21,10 +23,9 @@ from .probe_registry import flops_probe_specs
 class FlopsBenchmarkSuite:
     """The suite times all benchmark probes and estimates the latency of each flop type from the timings."""
 
-    # The arity probes read a window of elements behind the current index via negative offsets
-    # (the widest, the arity-8 sumprod form, reaches 15 back), so arrays below this size would
-    # index out of bounds — an IndexError in pure Python, a silent out-of-bounds read under
-    # numba's default unchecked indexing.
+    # Some probes also read earlier values of the input array, up to 15 positions back. In a smaller array,
+    # the index of such an earlier value would lie outside the array. numba doesn't check that, so the probe
+    # would read other memory without an error.
     MIN_ARRAY_SIZE = 16
 
     # --------------------------------------------------------------------------
@@ -42,7 +43,8 @@ class FlopsBenchmarkSuite:
         """Store the settings of the benchmark run.
 
         Args:
-            array_size: The number of input values per probe.
+            array_size: The number of input values per probe. The 3 arrays of a probe take 24 bytes per value
+                together, and should fit in the L1 data cache.
             t_slice_target_ms: The target duration of 1 slice, which is the time that a probe runs per round.
             n_rounds_measure: The number of recorded rounds.
             n_rounds_warmup: The number of rounds that run before the recorded ones.
@@ -66,29 +68,26 @@ class FlopsBenchmarkSuite:
     #  Main API
     # --------------------------------------------------------------------------
     def run(self) -> FlopsBenchmarkResults:
-        """Run the entire flops benchmark suite and return its results.
+        """Run all probes, and return the timings and the latency of each flop type.
 
-        All benchmarks run round-robin interleaved (see InterleavedBenchmarkRunner): each
-        measurement round runs every benchmark for one ~t_slice_target_ms slice, in an
-        order re-shuffled per round, so machine-wide disturbances cancel when a latency formula
-        subtracts the timing of one probe from that of another.
+        The probes run in turn, in short slices (see `InterleavedBenchmarkRunner`), so that a disturbance of
+        the machine cancels when a latency formula subtracts the timing of one probe from that of another.
 
-        Per-benchmark latency is estimated from the q10 (10% quantile) of its recorded slices.
-        Contention only ever adds time, so a low quantile approaches the uncontended latency.
-        The minimum is not used, because a single CPU-frequency sample that is too low would make
-        1 slice look too fast in cycles.
+        The timing of a probe is the 10% quantile (q10) of its slices. Other programs can only make a slice
+        slower, so a low quantile is close to the undisturbed time.
 
-        Progress goes to the shared benchmark console (silenced via output_quiet).
+        The minimum is not used, because the number of cycles is computed from the CPU frequency: a single
+        frequency that is read too low would make 1 slice look too fast.
 
-        If the CPU frequency is unavailable, the run issues a `RuntimeWarning` and reports nanoseconds,
-        not cycles.
+        Progress is printed to the shared benchmark console, which `output_quiet` silences.
+
+        If the CPU frequency is not known, the results are in nanoseconds, not in clock cycles, and a
+        `RuntimeWarning` says so.
 
         Raises:
             RuntimeError: If the C math library, which some probes call directly, is not found.
         """
-        # a missing CPU-frequency reading makes the ns->cycles conversion fall back to 1 GHz
-        # (see convert_nsecs_to_cycles), so the reported per-op "cycle" figures are then really
-        # nanoseconds — surface that; only the derived flop-weight ratios (scale-invariant) stay valid
+        # Without a CPU frequency, the run uses FALLBACK_CPU_FREQ_MHZ, with which 1 cycle takes 1 ns.
         if get_cpu_frequency_mhz_current() is None:
             warnings.warn(
                 "CPU frequency is unavailable; benchmark per-op figures are reported in nanoseconds, "
@@ -106,16 +105,13 @@ class FlopsBenchmarkSuite:
         )
         console.print()
 
-        # run actual benchmarks (round-robin interleaved)
         runner = InterleavedBenchmarkRunner(
             benchmarks=self._create_benchmarks(),
             t_slice_target_ms=self.t_slice_target_ms,
             n_rounds_measure=self.n_rounds_measure,
             n_rounds_warmup=self.n_rounds_warmup,
             seed=self.seed,
-            # absolute per-op cost is this suite's deliverable, so it is the caller that wants cycles —
-            # and the one that accepts the fallback clock when the real one cannot be read, having
-            # warned about it above
+            # the results are in clock cycles, so the runner needs the CPU frequency
             cpu_freq_source=lambda: get_cpu_frequency_mhz_current() or FALLBACK_CPU_FREQ_MHZ,
         )
         raw_results = runner.run()
@@ -136,7 +132,6 @@ class FlopsBenchmarkSuite:
             for benchmark_type, result in raw_results.items()
         }
 
-        # put results in appropriate format
         return FlopsBenchmarkResults(
             system=SystemInfo.from_system(),
             benchmark_settings=BenchmarkSettings(

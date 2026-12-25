@@ -1,4 +1,4 @@
-"""The latency of each flop type is estimated from the timings of the benchmark probes.
+"""This module estimates the latency of each flop type from the timings of the benchmark probes.
 
 A probe can't time 1 operation alone, because its loop also executes other operations. The latency of an operation
 is therefore the difference between the timings of 2 probes: 1 with the operation, and 1 without it.
@@ -75,16 +75,19 @@ LATENCY_FORMULAS: dict[FlopType, LatencyFormula] = {
     FlopType.ATAN: LatencyFormula(FBT.ADD_ATAN, subtracted_probes=(FBT.ADD,)),
     FlopType.ATAN2: LatencyFormula(FBT.ADD_ATAN2, subtracted_probes=(FBT.ADD,)),
     FlopType.HYPOT: LatencyFormula(FBT.ADD_HYPOT, subtracted_probes=(FBT.ADD,)),
-    # per-extra-coordinate cost of the overflow-safe (scaled) form: the arity-2 probe cancels
-    # the shared scaling + sqrt + chained coordinate, so dividing the arity-8 minus arity-2 gap
-    # by the 6 extra coordinates isolates the slope. The scaled arity-2 form reproduces the libm
-    # HYPOT above, so base and slope are one algorithm.
+    # HYPOT_XARG is the cost of each coordinate after the second. Its 2 probes compute a hypot that scales the
+    # coordinates to avoid overflow, with 8 and with 2 coordinates, so their difference is the cost of 6
+    # coordinates.
+    #
+    # With 2 coordinates, this hypot takes about as long as the `hypot` of the C library, which HYPOT
+    # measures. The cost of a hypot with more coordinates is therefore HYPOT, plus HYPOT_XARG for each
+    # coordinate after the second.
     FlopType.HYPOT_XARG: LatencyFormula(FBT.ADD_HYPOT_SCALED8, subtracted_probes=(FBT.ADD_HYPOT_SCALED2,), divisor=6),
-    # dist carries its own 2-D offset (it counts a subtraction per coordinate that hypot does not)
+    # DIST has a probe of its own, because dist also subtracts the coordinates of the 2 points
     FlopType.DIST: LatencyFormula(FBT.ADD_DIST2, subtracted_probes=(FBT.ADD,)),
     FlopType.DIST_XARG: LatencyFormula(FBT.ADD_DIST8, subtracted_probes=(FBT.ADD_DIST2,), divisor=6),
-    # sumprod mirrors the arity scheme: the 2-element base includes the close-out, and the
-    # arity-8 minus arity-2 gap over the 6 extra elements isolates the per-element slope
+    # SUMPROD is the cost of 2 elements, including the last step that turns the extended-precision sum into a
+    # float. SUMPROD_XELEM is the cost of each further element, and its 2 probes differ by 6 elements.
     FlopType.SUMPROD: LatencyFormula(FBT.ADD_SUMPROD2, subtracted_probes=(FBT.ADD,)),
     FlopType.SUMPROD_XELEM: LatencyFormula(FBT.ADD_SUMPROD8, subtracted_probes=(FBT.ADD_SUMPROD2,), divisor=6),
     FlopType.LOG1P: LatencyFormula(FBT.ADD_LOG1P, subtracted_probes=(FBT.ADD,)),
@@ -97,8 +100,8 @@ LATENCY_FORMULAS: dict[FlopType, LatencyFormula] = {
     FlopType.ACOSH: LatencyFormula(FBT.ADD_ACOSH, subtracted_probes=(FBT.ADD,)),
     FlopType.COSH: LatencyFormula(FBT.ADD_ACOSH_COSH, subtracted_probes=(FBT.ADD_ACOSH,)),
     FlopType.ATANH: LatencyFormula(FBT.ADD_HALFSIN_ATANH, subtracted_probes=(FBT.ADD_HALFSIN,)),
-    # gamma/lgamma subtract the shared sin-bounding baseline (not ADD): it cancels the
-    # sin + shift the two probes carry to keep the chain finite, leaving the function cost
+    # The gamma and lgamma probes first compute 1.5 + 0.5*sin(x), which keeps the argument between 1 and 2.
+    # ADD_GAMMABASE computes only that argument, so the difference is the cost of the function.
     FlopType.GAMMA: LatencyFormula(FBT.ADD_GAMMABASE_GAMMA, subtracted_probes=(FBT.ADD_GAMMABASE,)),
     FlopType.LGAMMA: LatencyFormula(FBT.ADD_GAMMABASE_LGAMMA, subtracted_probes=(FBT.ADD_GAMMABASE,)),
     FlopType.ERF: LatencyFormula(FBT.ADD_ERF, subtracted_probes=(FBT.ADD,)),
@@ -126,9 +129,8 @@ def estimate_flop_latencies(q10s: Mapping[FlopsBenchmarkType, float]) -> dict[Fl
 def floor_latencies(latencies: Mapping[FlopType, float]) -> dict[FlopType, float]:
     """Raise every latency below `MIN_LATENCY_ADD_FRACTION` times the ADD latency to that minimum.
 
-    All returned latencies are positive, so that flop weights can be computed from them: a geometric mean with a
-    negative weight would be a complex number. When the ADD latency itself is not positive, the minimum is a tiny
-    positive number.
+    All returned latencies are positive, because `FlopWeights.from_abs_flop_costs` raises an error for a
+    negative one. When the ADD latency itself is not positive, the minimum is a tiny positive number.
     """
     min_latency = MIN_LATENCY_ADD_FRACTION * max(latencies[FlopType.ADD], sys.float_info.min)
     return {flop_type: max(latency, min_latency) for flop_type, latency in latencies.items()}

@@ -1,13 +1,18 @@
+"""This module computes geometric means."""
+
 import math
 
 
 def geo_mean(values: list[float | int]) -> float:
-    """Take the geometric mean of a list of values, computed in log-space.
+    """Return the geometric mean of the values.
 
-    Log-space summation avoids the overflow the naive product-then-root form hits for
-    large corpora or large raw costs.  nan values propagate (nan in -> nan out), a zero
-    yields 0.0, negative values and an empty list are rejected: both would silently
-    poison downstream aggregates (a negative product can turn a fractional root complex).
+    - If a value is 0, the result is 0.0.
+    - Otherwise, if a value is NaN, the result is NaN.
+
+    The mean is computed from logarithms, because the product of many or large values can overflow.
+
+    Raises:
+        ValueError: If there are no values, or if a value is negative.
     """
     if len(values) == 0:
         raise ValueError("geo_mean of an empty list is undefined")

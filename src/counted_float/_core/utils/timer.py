@@ -1,15 +1,21 @@
+"""This module measures elapsed time."""
+
 import time
 from types import TracebackType
 from typing import Self
 
 
 class Timer:
-    """Class acting as a context manager to measure time elapsed. Elapsed time can be retrieved using t_elapsed()."""
+    """A `Timer` measures how long its with-block takes.
+
+    Use each timer for 1 block only. In a second block, the elapsed time is wrong until that block ends.
+    """
 
     # --------------------------------------------------------------------------
     #  Constructor
     # --------------------------------------------------------------------------
     def __init__(self) -> None:
+        """Create a timer that has not started yet."""
         self._start: float | None = None
         self._end: float | None = None
 
@@ -17,6 +23,7 @@ class Timer:
     #  Context manager
     # --------------------------------------------------------------------------
     def __enter__(self) -> Self:
+        """Start the timer."""
         self._start = time.perf_counter_ns()
         return self
 
@@ -26,20 +33,26 @@ class Timer:
         exc_val: BaseException | None,
         exc_tb: TracebackType | None,
     ) -> None:
+        """Stop the timer."""
         self._end = time.perf_counter_ns()
 
     # --------------------------------------------------------------------------
-    #  Extract results
+    #  Elapsed time
     # --------------------------------------------------------------------------
     def t_elapsed_nsec(self) -> float:
+        """Return the duration of the block in nanoseconds, or the time since its start while the block still runs.
+
+        Raises:
+            RuntimeError: If the block has not started.
+        """
         if self._start is None:
             raise RuntimeError("Timer has not been started.")
 
         if self._end is None:
-            # timer still running
             return time.perf_counter_ns() - self._start
         else:
             return self._end - self._start
 
     def t_elapsed_sec(self) -> float:
+        """Return the duration of the block in seconds, as `t_elapsed_nsec` does in nanoseconds."""
         return self.t_elapsed_nsec() / 1e9

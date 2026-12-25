@@ -1,4 +1,4 @@
-"""Evaluating the library itself, as opposed to benchmarking the machine it runs on."""
+"""This package measures how much slower code runs when its flops are counted."""
 
 from .practical_workload import BisectionWorkload
 from .results import CountingOverheadResults, ExcludedFlopType, PerFlopTypeOverhead

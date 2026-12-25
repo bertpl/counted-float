@@ -1,4 +1,4 @@
-"""The flops benchmark entry point: the one place the suite is reached from."""
+"""This module holds the function that runs the flops benchmark if the `benchmarking` extra is installed."""
 
 from counted_float._core.compatibility import Capability
 from counted_float._core.micro_benchmarking import console, output_quiet
@@ -12,13 +12,28 @@ def run_flops_benchmark(
     seed: int | None = None,
     verbose: bool = True,
 ) -> FlopsBenchmarkResults:
-    """Run the flops benchmark suite (round-robin interleaved) and return a FlopsBenchmarkResults object.
+    """Measure the cost of the flop types on this machine. This takes several minutes with the default settings.
 
-    An optional seed makes input pools and per-round shuffles reproducible. Progress output is
-    printed unless verbose is False.
+    The benchmark times small loops, the probes, in turn: each round runs every probe once, for a short time.
+    The time of a probe is the 10% quantile over the recorded rounds, because other programs can only slow a
+    probe down. The cost of a flop type is computed from the times of a few probes.
+
+    If psutil gives no CPU frequency, the results are in nanoseconds, not in clock cycles, and a
+    `RuntimeWarning` says so. An error that psutil raises while it reads the frequency is passed on.
+
+    Args:
+        t_slice_target_ms: Target time that each probe runs per round, in milliseconds.
+        n_rounds_measure: Number of recorded rounds.
+        n_rounds_warmup: Number of rounds that run before the recorded ones.
+        seed: A seed makes the inputs and the order of the probes in each round reproducible.
+        verbose: Whether to print the progress.
+
+    Raises:
+        ImportError: If the `benchmarking` extra is not installed. The message says what to install.
+        RuntimeError: If the C math library, which some probes call directly, is not found.
     """
-    # imported here, behind the guard, so that importing this module costs nothing and an install
-    # without the extra is told what to install rather than shown a raw import error
+    # The import sits inside the function, so that importing this module works without the extra. If the extra
+    # is missing, `required()` raises an error that says what to install.
     with Capability.FLOPS_BENCHMARKING.required():
         from .flops import FlopsBenchmarkSuite
 

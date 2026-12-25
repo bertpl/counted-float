@@ -1,3 +1,5 @@
+"""This module defines the class that holds the number of flops of each type."""
+
 from __future__ import annotations
 
 import dataclasses
@@ -12,15 +14,17 @@ if TYPE_CHECKING:
 
 @dataclasses.dataclass(slots=True)
 class FlopCounts:
-    """Class to keep track of flop counts per flop type.
+    """A `FlopCounts` object holds the number of counted flops per flop type.
 
-    The implementation is different from the FlopWeights class, for two reasons:
-        - there's no need for (de)serialization, hence no usage of Pydantic
-        - we want to minimize overhead of flop counting, hence use no dict in favor of explicit fields per flop type.
+    Counting adds to these numbers at every counted operation, so each flop type has a field of its own:
+    adding to a field is faster than adding to an entry of a dict.
+
+    Unlike `FlopWeights`, this class is not a pydantic model, because the package doesn't read counts from
+    files or write them to files.
     """
 
     # --------------------------------------------------------------------------
-    #  Counting fields
+    #  Count fields
     # --------------------------------------------------------------------------
     ABS: int = 0
     MINUS: int = 0
@@ -75,21 +79,21 @@ class FlopCounts:
     #  Math
     # --------------------------------------------------------------------------
     def __add__(self, other: FlopCounts) -> FlopCounts:
+        """Return the sum of 2 sets of counts, per flop type."""
         return FlopCounts(**{attr: getattr(self, attr) + getattr(other, attr) for attr in _FIELD_NAMES})
 
     def __sub__(self, other: FlopCounts) -> FlopCounts:
-        # raw element-wise difference: subtracting larger counts yields negative ones, which are
-        # meaningless as counts but are how a context derives its own total from two snapshots
+        """Return the difference of 2 sets of counts, per flop type; a difference can be negative."""
         return FlopCounts(**{attr: getattr(self, attr) - getattr(other, attr) for attr in _FIELD_NAMES})
 
     # --------------------------------------------------------------------------
-    #  Extract info
+    #  Dictionary and totals
     # --------------------------------------------------------------------------
     def as_dict(self, nonzero_only: bool = False) -> dict[FlopType, int]:
-        """Return the flop counts as a dictionary with FlopType keys.
+        """Return the counts as a dictionary with a `FlopType` per key.
 
         Args:
-            nonzero_only: When True, omit flop types whose count is zero.
+            nonzero_only: When True, leave out the flop types that were not counted.
         """
         counts = {flop_type: getattr(self, flop_type.name) for flop_type in FlopType}
         if nonzero_only:
@@ -98,25 +102,27 @@ class FlopCounts:
             return counts
 
     def total_count(self) -> int:
-        """Sum of all flop counts."""
+        """Return the sum of the counts of all flop types."""
         return sum(getattr(self, attr) for attr in _FIELD_NAMES)
 
     def total_weighted_cost(self, weights: FlopWeights | None = None) -> float:
-        """Return a weighted total count of all flops (counterpart of the unweighted total_count() method).
+        """Return the sum of all counts, each multiplied by the weight of its flop type.
 
-        Uses the provided weights in the computations.
-        When omitted, the active weights will be used (see `counted_float.config.get_active_flop_weights`).
+        A missing weight is NaN, and makes the result NaN if its flop type was counted.
+
+        Args:
+            weights: The weights to use. If omitted, these are the active weights (see
+                `counted_float.config.get_active_flop_weights`).
         """
         if weights is None:
-            # This import sits inside the function, because the `weights` package imports `models`: at
-            # module level, the import would be circular. Pass `weights` explicitly, as show() does, to
-            # keep the call independent of global config.
+            # This import sits inside the function, because the `weights` package imports `models`: at module
+            # level, the import would be circular.
             from counted_float._core.weights import get_active_flop_weights
 
             weights = get_active_flop_weights()
 
-        # zero counts are skipped rather than multiplied: 0 * nan is nan, so a missing (NaN)
-        # weight must only affect totals whose counts actually used that flop type
+        # A count of 0 is skipped, because 0 * nan is nan: a missing weight would then make the total NaN even
+        # when its flop type was not counted.
         return sum(
             count * weights.weights[flop_type] for flop_type in FlopType if (count := getattr(self, flop_type.name))
         )
@@ -125,9 +131,9 @@ class FlopCounts:
     #  Rendering
     # --------------------------------------------------------------------------
     def __str__(self) -> str:
-        """Render only the nonzero counts, as the constructor call that would rebuild them.
+        """Return the counts that are not 0, in the form of a call of the constructor.
 
-        The dataclass `repr` (all fields, zeros included) stays available for debugging.
+        `repr()` also includes the counts that are 0.
         """
         nonzero = ", ".join(
             f"{flop_type.name}={count}" for flop_type in FlopType if (count := getattr(self, flop_type.name))
@@ -135,16 +141,14 @@ class FlopCounts:
         return f"FlopCounts({nonzero})"
 
     def show(self, weights: FlopWeights | None = None) -> None:
-        """Print the nonzero counts in FlopType order, followed by a total row.
+        """Print the counts that are not 0, followed by the total.
 
         Args:
-            weights: When given, each row gains a weighted-cost column and the total row a
-                weighted total (NaN when a used flop type has a missing weight, matching
-                `total_weighted_cost`). When omitted, only counts are shown —
-                the active config weights are deliberately not pulled in, so plain `show()`
-                never depends on global state.
+            weights: If given, each line also shows the weight and the weighted cost of the flop type, and the
+                last line the total weighted cost. If omitted, only the counts are printed, and the active
+                weights are not used.
         """
-        # The padding matches FlopWeights.show(), so the two renderings line up when read together.
+        # `FlopWeights.show()` uses the same width, so that the 2 outputs line up.
         name_pad = 4 + max(len(flop_type.long_name()) for flop_type in FlopType) + 2
         print("{")
         for flop_type in FlopType:
@@ -163,39 +167,39 @@ class FlopCounts:
         print("}")
 
     # --------------------------------------------------------------------------
-    #  Increment-target contract
+    #  Explanations
     # --------------------------------------------------------------------------
     def note(self, rationale: str) -> None:
-        """No-op counterpart of `FlopCountsWithLogging.note()`: the rationale is dropped.
+        """Do nothing with the explanation of the next flop.
 
-        Counting sites explain their less obvious decisions unconditionally, so plain counts have
-        to accept a rationale too — they simply have nowhere to render it.
+        Code that counts a flop by a rule that is not obvious calls this method first, at every verbosity
+        level. Only `FlopCountsWithLogging`, which takes the place of this class at `Verbosity.INFO`, prints
+        the explanation.
 
         Args:
-            rationale: Why the next flop is counted the way it is; unused here. Keep it a
-                constant string: every call builds one, including the calls that discard it.
+            rationale: Short explanation of the rule that decides which flop is counted. Pass a constant
+                string, because formatting a text would slow down the counting.
         """
 
     # --------------------------------------------------------------------------
     #  Other
     # --------------------------------------------------------------------------
     def reset(self) -> None:
-        """Reset all counts to 0."""
+        """Set all counts to 0."""
         for attr in _FIELD_NAMES:
             setattr(self, attr, 0)
 
     def copy(self) -> FlopCounts:
         """Return an independent copy of these counts."""
-        # every field is an int, so a shallow copy is already independent — asdict() would walk
-        # the deepcopy machinery over them for nothing
+        # A shallow copy is independent, because all fields are ints. It is faster than a deep copy.
         return shallow_copy(self)
 
     @classmethod
     def field_names(cls) -> list[str]:
-        """Return the names of the per-flop-type count fields."""
+        """Return the names of the count fields, which are the names of the flop types."""
         return list(_FIELD_NAMES)
 
 
-# the field names are fixed at class-creation time; resolving them through dataclasses.fields()
-# on every call showed up in the reporting path, which reads them once per count readout
+# The names are read once, because `dataclasses.fields()` is slow for code that runs each time that counts are
+# read.
 _FIELD_NAMES: tuple[str, ...] = tuple(field.name for field in dataclasses.fields(FlopCounts))

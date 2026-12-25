@@ -1,7 +1,15 @@
+"""This module defines the names of the benchmark probes."""
+
 from enum import StrEnum
 
 
 class FlopsBenchmarkType(StrEnum):
+    """Each member names 1 probe of the flops benchmark, which is a loop with 1 combination of operations.
+
+    The name lists the operations. The latency of a flop type is the difference between the timings of probes,
+    such as ADD_SQRT minus ADD for SQRT (see `latency_estimation`).
+    """
+
     BASELINE = "baseline"
     ADD = "add"
     ADD_MINUS = "add_minus"
@@ -26,18 +34,14 @@ class FlopsBenchmarkType(StrEnum):
     ADD_ATAN = "add_atan"
     ADD_ATAN2 = "add_atan2"
     ADD_HYPOT = "add_hypot"
-    # overflow-safe (scaled) hypot at two arities: their difference gives the per-extra-coordinate
-    # slope (HYPOT_XARG); the 2-arg libm ADD_HYPOT above stays the HYPOT base weight (the scaled
-    # arity-2 form reproduces it to within ~10%, so base and slope share one algorithm)
+    # These 2 probes compute the `hypot` of 2 and of 8 coordinates, and scale the coordinates to avoid
+    # overflow. ADD_HYPOT calls the C library.
     ADD_HYPOT_SCALED2 = "add_hypot_scaled2"
     ADD_HYPOT_SCALED8 = "add_hypot_scaled8"
-    # overflow-safe (scaled) Euclidean dist at two arities: DIST base weight from arity 2,
-    # DIST_XARG slope from the pair
+    # These 2 probes compute a distance in 2 and in 8 dimensions, with the same scaling.
     ADD_DIST2 = "add_dist2"
     ADD_DIST8 = "add_dist8"
-    # faithful ports of CPython's extended-precision sumprod loop (TripleLength accumulation,
-    # error terms via hardware fma) at two arities: SUMPROD base weight (incl. the close-out)
-    # from arity 2, SUMPROD_XELEM slope from the pair
+    # These 2 probes run CPython's extended-precision algorithm for `math.sumprod` on 2 and on 8 elements.
     ADD_SUMPROD2 = "add_sumprod2"
     ADD_SUMPROD8 = "add_sumprod8"
     ADD_LOG1P = "add_log1p"
@@ -51,8 +55,9 @@ class FlopsBenchmarkType(StrEnum):
     ADD_ACOSH_COSH = "add_acosh_cosh"
     ADD_HALFSIN = "add_halfsin"
     ADD_HALFSIN_ATANH = "add_halfsin_atanh"
-    # shared baseline for gamma/lgamma: 1.5 + 0.5*sin bounds the fed-back argument to [1, 2] near
-    # gamma's minimum, so the chain can't run away into the OverflowError a naive f(tmp+x) chain hits
+    # This probe computes 1.5 + 0.5*sin(x), a value between 1 and 2. ADD_GAMMABASE_GAMMA and
+    # ADD_GAMMABASE_LGAMMA pass that value to gamma or lgamma, so that the results can't grow until they
+    # overflow.
     ADD_GAMMABASE = "add_gammabase"
     ADD_GAMMABASE_GAMMA = "add_gammabase_gamma"
     ADD_GAMMABASE_LGAMMA = "add_gammabase_lgamma"

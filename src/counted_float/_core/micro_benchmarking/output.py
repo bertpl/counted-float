@@ -1,14 +1,9 @@
-"""Centralized console for all benchmark progress output.
+"""This module holds the console on which all benchmarks print their progress.
 
-A single module-global rich Console funnels every benchmark print, so verbosity is
-governed in exactly one place — its `quiet` flag — rather than by per-call guards
-scattered across the suite, runner, and entry points. Benchmarks run single-threaded,
-so a shared mutable console is an accepted trade-off (unlike the FLOP counter, which
-keeps per-thread state).
+They share 1 console, so `output_quiet` can silence all of them at once. The flop counts are separate per
+thread, but the console is not, because benchmarks run on 1 thread.
 
-Markup and highlighting are disabled so the console is a faithful plain-text sink:
-existing output contains literal square brackets that rich markup would otherwise try
-to parse as style tags.
+Markup is off, because the texts contain square brackets, which rich would read as style tags.
 """
 
 from collections.abc import Generator
@@ -21,10 +16,9 @@ console = Console(markup=False, highlight=False)
 
 @contextmanager
 def output_quiet(quiet: bool) -> Generator[None]:
-    """Set the shared console's quiet flag for the duration of the block, restoring it on exit.
+    """Silence the console during the with-block if `quiet` is True, and restore its earlier state afterward.
 
-    Args:
-        quiet: When True, silence all console output within the block.
+    If `quiet` is False, the console prints during the block, even if it was silent before.
     """
     previous = console.quiet
     console.quiet = quiet
