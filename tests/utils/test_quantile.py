@@ -13,7 +13,7 @@ skips.
 import math
 
 import pytest
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from counted_float._core.utils import quantile
@@ -32,6 +32,9 @@ _FINITE_SAMPLES = st.lists(
 # ==================================================================================================
 #  Equivalence with numpy
 # ==================================================================================================
+# Both tests run without a time limit per example, because the first call of `np.quantile` can take longer than
+# hypothesis's default limit when the machine is busy.
+@settings(deadline=None)
 @given(values=_FINITE_SAMPLES, q=st.sampled_from(_QUANTILES_USED))
 def test_matches_numpy_on_the_quantiles_the_library_takes(values: list[float], q: float):
     # --- act --------------------------
@@ -41,6 +44,7 @@ def test_matches_numpy_on_the_quantiles_the_library_takes(values: list[float], q
     assert ours == theirs, f"q={q} over {values}: {ours!r} != {theirs!r}"
 
 
+@settings(deadline=None)
 @given(values=_FINITE_SAMPLES, q=st.floats(min_value=0.0, max_value=1.0))
 def test_matches_numpy_on_any_quantile(values: list[float], q: float):
     # --- act --------------------------
