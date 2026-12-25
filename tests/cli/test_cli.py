@@ -65,27 +65,25 @@ def test_evaluate_overhead_invokes_the_evaluation(monkeypatch):
     assert "fake evaluation shown" in result.output  # and rendered its result via .show()
 
 
-def test_the_old_command_name_still_runs_and_warns(monkeypatch):
-    """`benchmark-counted-float` still does the work, but says what to move to."""
+def test_the_old_command_name_still_runs_and_warns(monkeypatch, capsys):
+    """`benchmark-counted-float` still does the work, and says on stderr what to move to."""
 
     # --- arrange -----------------------------------------
     class _FakeResult:
         def show(self) -> None:
             click.echo("fake evaluation shown")
 
-    def _fake_evaluation() -> _FakeResult:
-        return _FakeResult()
-
-    monkeypatch.setattr(cli, "evaluate_counting_overhead", _fake_evaluation)
+    monkeypatch.setattr(cli, "evaluate_counting_overhead", _FakeResult)
 
     # --- act ---------------------------------------------
-    result = CliRunner().invoke(benchmark_counted_float)
+    # capsys keeps stdout and stderr apart, which CliRunner can't do on the oldest supported click version
+    benchmark_counted_float.main([], standalone_mode=False)
 
     # --- assert ------------------------------------------
-    assert result.exit_code == 0
-    assert "fake evaluation shown" in result.output  # the alias still does the work
-    assert "deprecated" in result.output
-    assert "evaluate-overhead" in result.output  # and names its replacement
+    captured = capsys.readouterr()
+    assert captured.out == "fake evaluation shown\n"  # the alias still does the work, without a notice in the report
+    assert "deprecated" in captured.err
+    assert "evaluate-overhead" in captured.err  # the notice names the replacement
 
 
 def test_a_subcommand_dispatches_through_the_group():
@@ -103,7 +101,7 @@ def test_the_old_command_name_is_hidden_from_help():
 
 
 def test_benchmark_output_round_trip(tmp_path: Path, monkeypatch):
-    """`benchmark --output` writes JSON that loads back through the built-in-data path unchanged."""
+    """`benchmark --output` writes indented JSON that loads back through the built-in-data path unchanged."""
 
     # --- arrange -----------------------------------------
     # patch out the actual benchmark run (slow) with a realistic built-in result
@@ -116,8 +114,9 @@ def test_benchmark_output_round_trip(tmp_path: Path, monkeypatch):
 
     # --- assert ------------------------------------------
     assert result.exit_code == 0
-    round_tripped = FlopsBenchmarkResults.model_validate_json(output_path.read_text(encoding="utf-8"))
-    assert round_tripped == results
+    written = output_path.read_text(encoding="utf-8")
+    assert written == results.model_dump_json(indent=4) + "\n"
+    assert FlopsBenchmarkResults.model_validate_json(written) == results
 
 
 def test_benchmark_echoes_the_output_path(tmp_path: Path, monkeypatch):

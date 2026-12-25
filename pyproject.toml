@@ -331,12 +331,15 @@ do_not_mutate = [
 ]
 # -n 0 runs the suite serially (mutmut parallelizes across mutants itself); it overrides the
 # addopts `-n auto` -- `-p no:xdist` would instead make `-n` unrecognized and pytest refuse to start.
-# The --deselect entries drop the tests that assert on the *real* call-site filename, which the
-# trampoline reports as `trampoline.py` (they pass under a normal `make test`). The --ignore
-# entries drop whole folders the sandbox cannot run:
+#
+# The --deselect entries drop the tests that fail under mutmut but pass under a normal `make test`:
+#   - Most assert on the *real* call-site filename, which the trampoline reports as `trampoline.py`.
+#   - One lists the public methods of each class, where mutmut adds a method per mutant.
+#
+# The --ignore entries drop whole folders the sandbox cannot run:
 #   - tests/docs/ reads docs/ and scripts/ files mutmut does not copy into the sandbox.
-#   - tests/tooling/ tests the scripts/ files themselves, equally uncopied -- and mutation scope
-#     is src/ only, so these tests could kill no mutants anyway.
+#   - tests/tooling/ checks the scripts/ files, the source tree and this file. The scripts/ files are not
+#     copied either, and these tests run no src/ code, so they could kill no mutants anyway.
 pytest_add_cli_args = [
     "-n", "0",
     "--ignore=tests/docs",
@@ -347,6 +350,8 @@ pytest_add_cli_args = [
     "--deselect=tests/counting/verbosity/test_info_counting.py::test_logged_lines_locate_the_user_expression_not_the_library",
     "--deselect=tests/counting/verbosity/test_uncounted_warnings.py::test_each_call_site_is_reported_separately",
     "--deselect=tests/counting/verbosity/test_uncounted_errors.py::test_the_error_locates_the_calling_line",
+    "--deselect=tests/public_api/test_deprecated_alias.py::test_the_deprecation_warning_points_at_the_line_that_uses_the_alias",
+    "--deselect=tests/public_api/test_signatures.py::test_every_public_callable_has_a_pinned_signature",
 ]
 # The whole suite, minus what the sandbox genuinely cannot run (see --ignore above). Exclusion, not
 # inclusion, for the reason given at only_mutate's old home: a listed set of directories stops being
