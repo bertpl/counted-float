@@ -1,4 +1,4 @@
-"""These tests check how MicroBenchmark prepares and times 1 run for each of its runners."""
+"""These tests check how `run_once` and `run_slice` of MicroBenchmark prepare and time 1 run."""
 
 import time
 
@@ -28,11 +28,11 @@ class RecordingBenchmark(MicroBenchmark):
         self.calls.append(("run", n_executions))
 
 
-class UnpreparedBenchmark(MicroBenchmark):
+class NoPreparationBenchmark(MicroBenchmark):
     """This benchmark implements only the timed method."""
 
     def __init__(self) -> None:
-        super().__init__(name="unprepared")
+        super().__init__(name="no-preparation")
         self.n_executions_per_run: list[int] = []
 
     def _run_benchmark(self, n_executions: int) -> None:
@@ -67,7 +67,7 @@ def test_a_run_prepares_first_and_times_only_the_benchmark(monkeypatch, method_n
 def test_a_benchmark_without_preparation_runs_in_both_ways():
     """The preparation hooks are optional: a subclass needs only the timed method."""
     # --- arrange ----------------------
-    benchmark = UnpreparedBenchmark()
+    benchmark = NoPreparationBenchmark()
 
     # --- act --------------------------
     benchmark.run_once(n_executions=3)

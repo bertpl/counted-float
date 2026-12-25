@@ -85,13 +85,14 @@ def test_bisection_workload_selects_its_variant(
 ):
     """The flag selects the number type, and each execution runs the whole bisection again.
 
-    The type also shows that the counted variant opens a context of its own: without one, math.lgamma
-    returns a plain float.
+    The type of the zero function's results also shows that the counted variant opens a
+    FlopCountingContext of its own: without one, math.lgamma returns a plain float.
     """
     # --- arrange ----------------------
     result_types = []
 
     def recording_zero_function(x: float) -> float:
+        """Call the real zero function and record the type of its result."""
         result = _zero_function(x)
         result_types.append(type(result))
         return result

@@ -29,14 +29,12 @@ class ContiguousBenchmarkRunner:
     Each run repeats the benchmark `n_executions` times, a number that is adapted to a target time
     per run. The first runs are warmup: they let this number settle, and bring the processor and its
     caches into a stable state. The timing statistics leave the warmup runs out.
-
-    Python's own `timeit` is similar, but has no warmup. The statistics here are a median and a
-    quantile-based range, which outliers affect less than a mean and a standard deviation.
     """
 
     MAX_N_EXECUTIONS_FACTOR = 10  # never adjust n_executions by more than this factor (up or down)
-    MAX_N_EXECUTIONS = 10**12  # absolute cap; unbounded growth (e.g. when a jit-compiled probe is
-    #                            dead-code-eliminated and runtime stays flat) would overflow int64
+    MAX_N_EXECUTIONS = 10**12  # absolute cap: when the runtime stays flat, e.g. because jit compilation
+    #                            removed the timed code as dead code, n_executions would otherwise
+    #                            grow until it overflows int64
 
     def __init__(
         self,
@@ -49,7 +47,8 @@ class ContiguousBenchmarkRunner:
         """Create a runner for 1 benchmark.
 
         Args:
-            benchmark: The benchmark to run. The printed progress shows its name and its unit of execution.
+            benchmark: The benchmark to run. The printed progress shows its `name` and its `single_execution`,
+                a text that says what 1 execution is.
             n_runs_total: Total number of runs, warmup included.
             n_runs_warmup: How many of these runs, counted from the first, are warmup.
             n_seconds_per_run_target: Target wall time per run, preparation included.

@@ -1,11 +1,13 @@
 """These tests cover ContiguousBenchmarkRunner's control logic: adaptive sizing, the warmup split, and quantile stats.
 
 The subject is a feedback controller — each run rescales n_executions from the previous run's
-Timer reading toward the per-run time target. Timing enters only through time.perf_counter_ns(),
-so most of these tests drive a fake clock that only the benchmark's simulated work advances:
-every assertion is exact and immune to a loaded machine. One test at the bottom does exercise the
-real clock, asserting only a minimum time, so faking cannot hide a benchmark loop that never times
-anything.
+Timer reading toward the per-run time target.
+
+Timing enters only through time.perf_counter_ns(), so most of these tests drive a fake clock that only
+the benchmark's simulated work advances: every assertion is exact, also on a loaded machine.
+
+`test_run_measures_the_real_clock` uses the real clock and asserts only a minimum time, so that the
+fake clock cannot hide a benchmark loop that never times anything.
 """
 
 import time

@@ -31,7 +31,7 @@ def _zero_function(x: float) -> float:
 
 
 class BisectionWorkload(MicroBenchmark):
-    """This benchmark runs the practical workload on plain floats, or on CountedFloats that are counted.
+    """This benchmark runs the practical workload on plain floats, or on CountedFloats in a FlopCountingContext.
 
     The counted variant needs an open FlopCountingContext: math.lgamma is patched only while one is
     open, and only the patched function counts the call and returns a CountedFloat. The workload opens

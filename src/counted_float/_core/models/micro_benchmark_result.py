@@ -69,7 +69,10 @@ class MicroBenchmarkResult(JsonReprModel):
         return quantile([value for value in per_exec if value is not None], q)
 
     def summary_stats_nsecs_per_exec(self) -> Quantiles:
-        # summary statistics of nsecs_per_exec
+        """Return quantiles of the time per execution, in nanoseconds, over the benchmark runs without the warmup.
+
+        Outliers affect quantiles less than a mean and a standard deviation.
+        """
         return Quantiles(
             q10=self.get_nsecs_per_exec_quantile(q=0.10),
             q25=self.get_nsecs_per_exec_quantile(q=0.25),
