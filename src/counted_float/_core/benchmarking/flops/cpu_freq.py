@@ -1,4 +1,8 @@
-"""This module reads the CPU frequency of this machine."""
+"""This module reads the CPU frequency of this machine.
+
+The functions return None if psutil gives no frequency. An error that psutil raises is passed on, such as the
+FileNotFoundError of version 5.9.4 on a Mac with an Apple chip.
+"""
 
 import math
 
@@ -7,17 +11,17 @@ import math
 #  CPU frequencies
 # ==================================================================================================
 def get_cpu_frequency_mhz_min() -> float | None:
-    """Return the lowest CPU frequency in MHz, or None if psutil can't determine it."""
+    """Return the lowest CPU frequency in MHz, or None if psutil gives none."""
     return _get_psutil_cpu_freq_attribute_mhz("min")
 
 
 def get_cpu_frequency_mhz_max() -> float | None:
-    """Return the highest CPU frequency in MHz, or None if psutil can't determine it."""
+    """Return the highest CPU frequency in MHz, or None if psutil gives none."""
     return _get_psutil_cpu_freq_attribute_mhz("max")
 
 
 def get_cpu_frequency_mhz_current() -> float | None:
-    """Return the current CPU frequency in MHz, or None if psutil can't determine it."""
+    """Return the current CPU frequency in MHz, or None if psutil gives none."""
     return _get_psutil_cpu_freq_attribute_mhz("current")
 
 

@@ -12,13 +12,14 @@ def run_flops_benchmark(
     seed: int | None = None,
     verbose: bool = True,
 ) -> FlopsBenchmarkResults:
-    """Measure the cost of each flop type on this machine. This takes several minutes with the default settings.
+    """Measure the cost of the flop types on this machine. This takes several minutes with the default settings.
 
     The benchmark times small loops, the probes, in turn: each round runs every probe once, for a short time.
-    See `FlopsBenchmarkSuite.run`.
+    The time of a probe is the 10% quantile over the recorded rounds, because other programs can only slow a
+    probe down. The cost of a flop type is computed from the times of a few probes.
 
-    If the CPU frequency is not known, the results are in nanoseconds, not in clock cycles, and a
-    `RuntimeWarning` says so.
+    If psutil gives no CPU frequency, the results are in nanoseconds, not in clock cycles, and a
+    `RuntimeWarning` says so. An error that psutil raises while it reads the frequency is passed on.
 
     Args:
         t_slice_target_ms: Target time that each probe runs per round, in milliseconds.
@@ -28,7 +29,7 @@ def run_flops_benchmark(
         verbose: Whether to print the progress.
 
     Raises:
-        MissingCapabilityError: If the `benchmarking` extra is not installed.
+        ImportError: If the `benchmarking` extra is not installed. The message says what to install.
         RuntimeError: If the C math library, which some probes call directly, is not found.
     """
     # The import sits inside the function, so that importing this module works without the extra. If the extra
