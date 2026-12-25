@@ -4,7 +4,7 @@ Counterpart of the docs-content drift test, for the machine-code listings under 
 the generator recompiles the probes and this test fails on any difference with the committed
 listings. Unlike that test, this one can only run where the listings were generated — the pages
 are committed as ARM64 machine code and need numba to compile — so it skips everywhere else and
-guards the listings on the regen machine rather than in CI.
+guards the listings on the machine that generated them, not in CI.
 """
 
 import os

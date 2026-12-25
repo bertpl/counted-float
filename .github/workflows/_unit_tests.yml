@@ -18,12 +18,12 @@ jobs:
         # dependency bump can change their behavior on Windows -- so one Windows matrix job runs
         # those paths in pull-request CI, not only in the manual benchmark workflows.
         #
-        # The combos cover every value of each axis (every supported Python, highest and lowest-direct
-        # resolution, extras on/off, Linux and Windows), but not every combination of those values.
+        # The combos cover every value of each axis (supported Python version, dependency resolution,
+        # extras, OS), but not every combination of those values.
         #
         # There is no macOS job: GitHub often has no macOS runner free, and because the coverage job
-        # waits for every combo, a missing runner would block merges and releases. `make release`
-        # runs the test suite on the maintainer's Mac.
+        # needs every combo to succeed, a missing runner would block merges and releases.
+        # `make release` runs the test suite on the maintainer's Mac.
         #
         # The ubuntu matrix jobs run on arm runners, which are faster. One stays on x86: libm is found
         # through a lookup whose path is architecture-specific, and the FMA probes are checked

@@ -26,7 +26,7 @@ runs:
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          # Distinct cache key per combo so parallel legs don't race to save one shared key.
+          # Distinct cache key per combo so parallel jobs don't race to save one shared key.
           cache-suffix: ${{ inputs.dependency_resolution }}-extras-${{ inputs.include_all_extra_deps }}
 
       - name: Determine Python version
@@ -48,21 +48,21 @@ runs:
         shell: bash
         env:
           # uv-managed builds only, never the runner's system interpreter: the interpreter each
-          # leg runs should be exactly the version we ask for, not whatever build the runner
+          # job runs should be exactly the version we ask for, not whatever build the runner
           # image happens to carry.
           UV_PYTHON_PREFERENCE: only-managed
           PY: ${{ env.PYTHON_EFFECTIVE_VERSION }}
           RES: ${{ inputs.dependency_resolution }}
           EXTRAS: ${{ inputs.include_all_extra_deps }}
           COV: ${{ inputs.coverage }}
-          # Each combo writes its own data file, so that the coverage job can combine them all. The
-          # runner OS is part of the name because the same python/resolution/extras combo can run on
-          # several OSes. Their data files would otherwise share a name and overwrite each other at
-          # combine time, which silently drops the coverage of all but one of those jobs.
+          # Each job writes its own data file, so that the coverage job can combine them all. The
+          # runner OS is part of the name because jobs on different OSes can run the same
+          # python/resolution/extras combo. Without the OS, their files would overwrite each other
+          # and silently lose coverage.
           COVERAGE_FILE: .coverage.${{ runner.os }}-${{ inputs.python_version }}-${{ inputs.dependency_resolution }}-${{ inputs.include_all_extra_deps }}
           # The benchmark probes only ever execute compiled, so coverage.py cannot see inside them --
           # numba reports the compiled source lines itself instead. Older numba does not know this
-          # variable and ignores it, so the legs pinned to a floor release are unaffected; the legs
+          # variable and ignores it, so the jobs pinned to a floor release are unaffected; the jobs
           # that do support it are what supply the probe coverage the cumulative gate unions.
           NUMBA_JIT_COVERAGE: "1"
         run: |
