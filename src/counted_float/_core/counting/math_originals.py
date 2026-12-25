@@ -1,16 +1,18 @@
-"""This module holds the original `math` functions that the counting replacements call.
+"""This module holds the original `math` functions that our replacements call.
 
 While a counting context is open, `math.sqrt` is a replacement that counts flops. It calls
 `math_originals.sqrt` to compute the result.
 
 At import, each name gets the function that `math` holds at that moment, or a stand-in when this Python version
-lacks the function. When a context opens and no other is open, `math_patching` sets the names again, because
-another package may have patched `math` in the meantime.
+lacks the function.
+
+Each time that `math_patching` installs replacements, it first saves the current functions of `math` under the
+same names in this module, because another package may have patched `math` in the meantime. `math_patching`
+restores `math` from these names afterward.
 
 The names are written out, because a type checker can't resolve a name that is created at runtime. A test
-checks that they match the tables of replacements in `math_replacements_fixed_count` and
-`math_replacements_argument_dependent`. The functions are not stored in a dict, because reading a module
-attribute is faster.
+checks that they match the replacements in `math_patching`. The functions are not stored in a dict, because
+reading a module attribute is faster.
 """
 
 from __future__ import annotations
@@ -108,3 +110,10 @@ fmin = getattr(math, "fmin", _math_fmin_unavailable)
 isnormal = getattr(math, "isnormal", _math_isnormal_unavailable)
 issubnormal = getattr(math, "issubnormal", _math_issubnormal_unavailable)
 signbit = getattr(math, "signbit", _math_signbit_unavailable)
+
+# These functions can't be counted; their replacements only report the call.
+frexp = math.frexp
+ldexp = math.ldexp
+modf = math.modf
+nextafter = math.nextafter
+ulp = math.ulp

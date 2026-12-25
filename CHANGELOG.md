@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fix the error message of `BuiltInData.show()` and `show-data` for a key filter that matches nothing
 - Fix the documentation link that `show-data` prints
+- Fix wrong counts after an interrupt, such as Ctrl-C, while `FlopCountingContext` opens or closes
+- Fix endless recursion in a `math` function when another package removes its patch of that function after the `FlopCountingContext` has closed
 
 ### Security
 

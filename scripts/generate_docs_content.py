@@ -64,8 +64,7 @@ from flop_weight_chart import build_svg as build_chart_svg
 
 from counted_float import BuiltInData
 from counted_float._core.counting.float_surface import _FLOAT_DEFINED_UNPATCHED, _OBJECT_DEFINED_UNPATCHED
-from counted_float._core.counting.math_replacements_argument_dependent import ARGUMENT_DEPENDENT_REPLACEMENTS
-from counted_float._core.counting.math_replacements_fixed_count import FIXED_COUNT_REPLACEMENTS
+from counted_float._core.counting.math_patching import COUNTING_PATCHES
 from counted_float._core.counting.math_replacements_reporting import _UNCOUNTED_MATH
 from counted_float._core.counting.math_surface import _MATH_NOT_PATCHED, _NOT_PATCHED_DUNDER
 from counted_float._core.models import FlopType
@@ -335,7 +334,7 @@ def _math_names_by_reason(reason: str) -> list[str]:
 def generate_math_coverage_table() -> str:
     """The `math`-coverage table in the patching docs, derived from the classification tables."""
     presented_as_instrumented = set(_MATH_INSTRUMENTED_ORDER) | set(_MATH_DECOMPOSED)
-    patched_names = FIXED_COUNT_REPLACEMENTS.keys() | ARGUMENT_DEPENDENT_REPLACEMENTS.keys()
+    patched_names = COUNTING_PATCHES.replacements.keys()
     if unpresented := patched_names - presented_as_instrumented:
         raise ValueError(f"patched but missing from the coverage table: {sorted(unpresented)}")
     if fictional := presented_as_instrumented - patched_names - _MATH_VERSION_GATED:

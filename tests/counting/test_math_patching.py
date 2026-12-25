@@ -1,12 +1,18 @@
+import gc
 import math
 import subprocess
 import sys
+import threading
+import weakref
+from collections.abc import Callable
+from types import SimpleNamespace
 
 import pytest
 
-from counted_float import FlopCountingContext
+from counted_float import FlopCountingContext, Verbosity
 from counted_float._core.counting import math_originals, math_patching
 from counted_float._core.counting.counted_float import CountedFloat
+from counted_float._core.counting.math_patching import COUNTING_PATCHES, MathPatchSet
 
 from .conftest import STDLIB_MATH_FUNCTIONS
 from .patched_math_names import PATCHED_FUNCTION_NAMES
@@ -27,7 +33,7 @@ def test_import_does_not_patch_math():
 @pytest.mark.parametrize("fname", PATCHED_FUNCTION_NAMES)
 def test_math_module_patched_inside_context_only(fname):
     original = STDLIB_MATH_FUNCTIONS[fname]
-    replacement = math_patching._PATCHES[fname]
+    replacement = COUNTING_PATCHES.replacements[fname]
 
     # --- before any context ---------------------
     assert getattr(math, fname) is original
@@ -73,6 +79,31 @@ def test_third_party_math_patches_are_delegated_through_and_restored():
         math.sqrt = stdlib_sqrt
 
 
+@pytest.mark.parametrize("fname", ["sqrt", "ulp"])
+def test_third_party_math_patch_applied_between_two_contexts(monkeypatch: pytest.MonkeyPatch, fname: str) -> None:
+    """The second context calls a patch that was applied after the first one, and restores that patch."""
+    # --- arrange ----------------------
+    stdlib_function = getattr(math, fname)
+    third_party_calls = []
+
+    def third_party_function(x: float) -> float:
+        third_party_calls.append(float(x))
+        return stdlib_function(x)
+
+    # --- act --------------------------
+    # at this verbosity, a context replaces both the counted and the uncounted functions
+    with FlopCountingContext(Verbosity.WARNING):
+        getattr(math, fname)(4.0)
+    monkeypatch.setattr(math, fname, third_party_function)
+    with FlopCountingContext(Verbosity.WARNING):
+        result = getattr(math, fname)(9.0)
+
+    # --- assert -----------------------
+    assert result == stdlib_function(9.0)
+    assert third_party_calls == [9.0]
+    assert getattr(math, fname) is third_party_function
+
+
 # ==================================================================================================
 #  Behavior outside a counting context
 # ==================================================================================================
@@ -91,52 +122,275 @@ def test_math_functions_do_not_count_outside_context():
 
 
 # ==================================================================================================
-#  Patch snapshot capture and restore
+#  MathPatchSet
 # ==================================================================================================
-def test_unbalanced_remove_math_patches_does_not_clobber_a_later_patch():
-    """An unbalanced removal must not re-apply the snapshot over a third-party patch."""
+# These tests build a MathPatchSet of their own, so that mutation testing links its constructor to them.
+# Mutation testing links code only to the tests that run it, and COUNTING_PATCHES and REPORTING_PATCHES are
+# built before any test starts, when the package is imported.
+REPLACED_NAMES = ["sqrt", "erf", "exp"]
+
+
+class FakeMath(SimpleNamespace):
+    """This stand-in for `math` can raise a KeyboardInterrupt when one of its functions is about to be replaced."""
+
+    n_functions_until_interrupt: int | None = None
+
+    def __setattr__(self, name: str, value: object) -> None:
+        """Set an attribute, or raise the interrupt once when the countdown of replaced functions is at 0."""
+        if name in REPLACED_NAMES and self.n_functions_until_interrupt is not None:
+            if self.n_functions_until_interrupt == 0:
+                self.n_functions_until_interrupt = None
+                raise KeyboardInterrupt
+            self.n_functions_until_interrupt -= 1
+        super().__setattr__(name, value)
+
+
+def _original_function(x: float) -> float:
+    """Stand in for each original `math` function."""
+    return x
+
+
+def _replacement(x: float) -> float:
+    """Stand in for each replacement, with another result than the original."""
+    return -x
+
+
+@pytest.fixture
+def fake_math(monkeypatch: pytest.MonkeyPatch) -> FakeMath:
+    """Replace `math` with a stand-in inside `math_patching`, and restore `math_originals` afterward."""
+    fake_math = FakeMath(**dict.fromkeys(REPLACED_NAMES, _original_function))
+    monkeypatch.setattr(math_patching, "math", fake_math)
+    for name in REPLACED_NAMES:
+        monkeypatch.setattr(math_originals, name, getattr(math_originals, name))
+    return fake_math
+
+
+@pytest.fixture
+def patch_set(fake_math: FakeMath) -> MathPatchSet:
+    """Build a patch set that replaces the functions of the stand-in for `math`."""
+    return MathPatchSet(dict.fromkeys(REPLACED_NAMES, _replacement))
+
+
+def _functions_in(namespace: object) -> list[Callable]:
+    """Return what `math`, `math_originals` or the stand-in holds for the replaced names."""
+    return [getattr(namespace, name) for name in REPLACED_NAMES]
+
+
+ORIGINALS = [_original_function] * len(REPLACED_NAMES)
+REPLACEMENTS = [_replacement] * len(REPLACED_NAMES)
+
+
+def test_patch_set_installs_for_the_first_context_and_restores_after_the_last(
+    fake_math: FakeMath, patch_set: MathPatchSet
+) -> None:
+    """The replacements stay installed from the first added context until the last one is removed."""
     # --- arrange ----------------------
-    with FlopCountingContext():
-        pass  # patches applied and restored; the snapshot has served its purpose
-
-    def third_party_sqrt(x: float) -> float:
-        return x
-
-    original_sqrt = math.sqrt
-    math.sqrt = third_party_sqrt  # ty: ignore[invalid-assignment]
+    first, second = object(), object()
+    functions_over_time = [_functions_in(fake_math)]
 
     # --- act --------------------------
-    try:
-        math_patching.remove_math_patches()  # unbalanced: no context is open
-        survived = math.sqrt is third_party_sqrt
-    finally:
-        math.sqrt = original_sqrt  # ty: ignore[invalid-assignment]
+    for action, context in [
+        (patch_set.add_context, first),
+        (patch_set.add_context, second),
+        (patch_set.remove_context, first),
+        (patch_set.remove_context, second),
+    ]:
+        action(context)
+        functions_over_time.append(_functions_in(fake_math))
 
     # --- assert -----------------------
-    assert survived
+    assert functions_over_time == [ORIGINALS, REPLACEMENTS, REPLACEMENTS, REPLACEMENTS, ORIGINALS]
+    assert _functions_in(math_originals) == ORIGINALS
 
 
-def test_capture_originals_keeps_both_original_tables_in_sync():
-    """For every patched function, `math_originals` and `_saved_originals` must hold the same original function.
+def test_patch_set_remembers_contexts_by_identity(fake_math: FakeMath, patch_set: MathPatchSet) -> None:
+    """Adding or removing a context twice, or removing an unknown one, has no effect on the other contexts."""
+    # --- arrange ----------------------
+    first, second = [], []  # these are equal and unhashable, but not the same object
+    patch_set.add_context(first)
+    patch_set.add_context(first)
+    patch_set.add_context(second)
 
-    The originals are captured twice over: in `math_originals`, whose functions the counting
-    replacements call, and in a dict that is used to restore `math` afterwards. If the 2 differed for
-    a function, its replacement would call another function than the one that is restored later.
-    """
+    # --- act / assert -----------------
+    patch_set.remove_context([])
+    patch_set.remove_context(first)
+    patch_set.remove_context(first)
+    assert _functions_in(fake_math) == REPLACEMENTS
+    patch_set.remove_context(second)
+    assert _functions_in(fake_math) == ORIGINALS
+
+
+def test_patch_set_keeps_its_contexts_alive(patch_set: MathPatchSet) -> None:
+    """The set keeps each context alive, because Python could give the id of a deleted context to a new one."""
+
+    # --- arrange ----------------------
+    class Context:
+        """This stand-in for a context supports weak references, which a plain `object()` doesn't."""
+
+    context = Context()
+    context_ref = weakref.ref(context)
+
     # --- act --------------------------
-    math_patching._capture_originals()
+    patch_set.add_context(context)
+    del context
+    gc.collect()
 
     # --- assert -----------------------
-    for name in math_patching._PATCHES:
-        delegation_target = getattr(math_originals, name, None)
-        assert delegation_target is not None, f"no math_originals.{name} for patched '{name}'"
-        assert delegation_target is math_patching._saved_originals[name], (
-            f"math_originals.{name} does not match the restoration snapshot for '{name}'"
-        )
+    assert context_ref() is not None
+
+
+@pytest.mark.parametrize("was_installed_before", [False, True])
+def test_patch_set_changes_nothing_when_a_context_is_removed_while_not_installed(
+    fake_math: FakeMath, patch_set: MathPatchSet, was_installed_before: bool
+) -> None:
+    """An unmatched removal must not undo a patch that another package applied in the meantime."""
+    # --- arrange ----------------------
+    context = object()
+    if was_installed_before:
+        patch_set.add_context(context)
+        patch_set.remove_context(context)
+    fake_math.sqrt = third_party_function = lambda x: x
+
+    # --- act --------------------------
+    patch_set.remove_context(context)
+
+    # --- assert -----------------------
+    assert fake_math.sqrt is third_party_function
+
+
+def test_patch_set_never_saves_its_own_replacement_as_an_original(fake_math: FakeMath, patch_set: MathPatchSet) -> None:
+    """A replacement that is put back into `math` is not saved as its own original, because it would call itself."""
+    # --- arrange ----------------------
+    context = object()
+    patch_set.add_context(context)
+    patch_set.remove_context(context)
+    fake_math.sqrt = _replacement
+
+    # --- act --------------------------
+    patch_set.add_context(context)
+    originals_while_installed = _functions_in(math_originals)
+    patch_set.remove_context(context)
+
+    # --- assert -----------------------
+    assert originals_while_installed == ORIGINALS
+    assert _functions_in(fake_math) == ORIGINALS
+
+
+def test_patch_set_saves_all_originals_before_it_installs_a_replacement(
+    fake_math: FakeMath, patch_set: MathPatchSet
+) -> None:
+    """An interrupt at the first replacement leaves `math` unchanged and all originals saved."""
+    # --- act --------------------------
+    fake_math.n_functions_until_interrupt = 0
+    with pytest.raises(KeyboardInterrupt):
+        patch_set.add_context(object())
+
+    # --- assert -----------------------
+    assert _functions_in(fake_math) == ORIGINALS
+    assert _functions_in(math_originals) == ORIGINALS
+
+
+@pytest.mark.parametrize("n_functions_before_interrupt", range(len(REPLACED_NAMES)))
+@pytest.mark.parametrize("interrupted_method", ["add_context", "remove_context"])
+def test_patch_set_recovers_from_an_interrupt(
+    fake_math: FakeMath, patch_set: MathPatchSet, interrupted_method: str, n_functions_before_interrupt: int
+) -> None:
+    """After an interrupt, `remove_context` restores all originals, and another context can still install."""
+    # --- arrange ----------------------
+    context, other_context = object(), object()
+    if interrupted_method == "remove_context":
+        patch_set.add_context(context)
+
+    # --- act --------------------------
+    fake_math.n_functions_until_interrupt = n_functions_before_interrupt
+    with pytest.raises(KeyboardInterrupt):
+        getattr(patch_set, interrupted_method)(context)
+
+    # another thread gets the lock now, and opens a context before the interrupted one is removed
+    thread = threading.Thread(target=patch_set.add_context, args=(other_context,), daemon=True)
+    thread.start()
+    thread.join(timeout=10)
+    has_lock_been_released = not thread.is_alive()
+    functions_with_other_context = _functions_in(fake_math)
+    patch_set.remove_context(context)
+    functions_after_removing_context = _functions_in(fake_math)
+    patch_set.remove_context(other_context)
+
+    # --- assert -----------------------
+    assert has_lock_been_released
+    assert functions_with_other_context == REPLACEMENTS
+    assert functions_after_removing_context == REPLACEMENTS
+    assert _functions_in(fake_math) == ORIGINALS
+    assert _functions_in(math_originals) == ORIGINALS
+
+
+@pytest.mark.parametrize("interrupted_method", ["add_context", "remove_context"])
+@pytest.mark.parametrize("n_functions_before_interrupt", range(len(REPLACED_NAMES)))
+def test_patch_set_completes_the_restore_after_an_interrupt(
+    fake_math: FakeMath, patch_set: MathPatchSet, interrupted_method: str, n_functions_before_interrupt: int
+) -> None:
+    """After an interrupt, `remove_context` restores all originals when no other context is open."""
+    # --- arrange ----------------------
+    context = object()
+    if interrupted_method == "remove_context":
+        patch_set.add_context(context)
+    fake_math.n_functions_until_interrupt = n_functions_before_interrupt
+    with pytest.raises(KeyboardInterrupt):
+        getattr(patch_set, interrupted_method)(context)
+
+    # --- act --------------------------
+    patch_set.remove_context(context)
+
+    # --- assert -----------------------
+    assert _functions_in(fake_math) == ORIGINALS
+
+
+def test_patch_set_passes_on_an_interrupt_that_arrives_before_it_has_the_lock(
+    monkeypatch: pytest.MonkeyPatch, patch_set: MathPatchSet
+) -> None:
+    """The caller must get the interrupt itself, not the error about releasing a lock that is not held."""
+
+    # --- arrange ----------------------
+    class InterruptedLock:
+        """This stand-in for the lock is interrupted before the thread acquires it."""
+
+        def acquire(self) -> None:
+            raise KeyboardInterrupt
+
+        def release(self) -> None:
+            threading.RLock().release()  # this raises the RuntimeError of a lock that is not held
+
+    monkeypatch.setattr(patch_set, "_lock", InterruptedLock())
+
+    # --- act / assert -----------------
+    with pytest.raises(KeyboardInterrupt):
+        patch_set.add_context(object())
+
+
+def test_patch_set_passes_on_a_runtime_error_that_a_signal_handler_raises_at_the_release(
+    monkeypatch: pytest.MonkeyPatch, patch_set: MathPatchSet
+) -> None:
+    """Only the error about releasing a lock that is not held is ignored."""
+
+    # --- arrange ----------------------
+    class LockWithSignal:
+        """This stand-in for the lock runs a signal handler that raises an error, right after the release."""
+
+        def acquire(self) -> None:
+            pass
+
+        def release(self) -> None:
+            raise RuntimeError("time limit reached")
+
+    monkeypatch.setattr(patch_set, "_lock", LockWithSignal())
+
+    # --- act / assert -----------------
+    with pytest.raises(RuntimeError, match="time limit reached"):
+        patch_set.add_context(object())
 
 
 # ==================================================================================================
-#  Version-gated stand-ins and teardown guard
+#  Version-gated stand-ins
 # ==================================================================================================
 @pytest.mark.parametrize("fname", ["fma", "fmax", "fmin", "isnormal", "issubnormal", "signbit"])
 def test_version_gated_stand_in_raises(fname: str) -> None:
@@ -149,14 +403,3 @@ def test_version_gated_stand_in_raises(fname: str) -> None:
     # --- act / assert -----------------
     with pytest.raises(NotImplementedError, match=rf"math\.{fname}"):
         stand_in(1.0, 2.0, 3.0)
-
-
-def test_remove_uncounted_math_patches_is_a_noop_when_none_installed() -> None:
-    # the guard returns early when no thread is reporting, so there is nothing to undo
-    # --- arrange ----------------------
-    assert math_patching._reporting_thread_count == 0
-
-    # --- act / assert -----------------
-    # Removing patches that were never applied must not raise or touch the math module.
-    math_patching.remove_uncounted_math_patches()
-    assert math_patching._reporting_thread_count == 0

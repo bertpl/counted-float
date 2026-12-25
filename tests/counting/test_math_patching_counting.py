@@ -2,8 +2,8 @@ import math
 
 import pytest
 
-from counted_float._core.counting import math_patching
 from counted_float._core.counting.counted_float import CountedFloat
+from counted_float._core.counting.math_patching import COUNTING_PATCHES
 
 from .conftest import STDLIB_MATH_FUNCTIONS, FakeCountedFloat
 from .patched_math_names import PATCHED_FUNCTION_NAMES
@@ -171,7 +171,7 @@ def test_an_object_that_fakes_its_class_is_a_constant_beside_a_counted_float(thr
 def test_math_fma_registered_only_where_available():
     """math.fma is patched exactly on the interpreters that have it, and never elsewhere."""
     # --- act / assert -----------------
-    assert ("fma" in math_patching._PATCHES) == hasattr(math, "fma")
+    assert ("fma" in COUNTING_PATCHES.replacements) == hasattr(math, "fma")
 
 
 _PY315_NAMES = ["fmax", "fmin", "isnormal", "issubnormal", "signbit"]
@@ -181,4 +181,4 @@ _PY315_NAMES = ["fmax", "fmin", "isnormal", "issubnormal", "signbit"]
 def test_py315_math_functions_registered_only_where_available(fname):
     """Each 3.15 callable is patched exactly on the interpreters that have it, and never elsewhere."""
     # --- act / assert -----------------
-    assert (fname in math_patching._PATCHES) == hasattr(math, fname)
+    assert (fname in COUNTING_PATCHES.replacements) == hasattr(math, fname)

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from . import math_originals
 from .counted_float import CountedFloat
 from .thread_counter import thread_reporting_level
 from .verbosity import Verbosity, report_uncounted_operation
@@ -28,10 +29,6 @@ _UNCOUNTED_MATH: dict[str, str] = {
     "nextafter": _BREAKS_CONTAGION,
     "ulp": _BREAKS_CONTAGION,
 }
-# This dict maps each name to its original function, for the replacements below to call. `math_patching` fills
-# the dict when it installs the replacements, and never clears it: when `math_patching` removes the
-# replacements from `math`, one of them can still be running on another thread.
-_uncounted_originals: dict[str, Callable[..., object]] = {}
 
 
 def _make_reporting_replacement(name: str, consequence: str) -> Callable[..., object]:
@@ -57,7 +54,7 @@ def _make_reporting_replacement(name: str, consequence: str) -> Callable[..., ob
         level = thread_reporting_level()
         if level is not Verbosity.OFF and any(type(arg) is CountedFloat for arg in (*args, *kwargs.values())):
             report_uncounted_operation(level, name, consequence)
-        return _uncounted_originals[name](*args, **kwargs)
+        return getattr(math_originals, name)(*args, **kwargs)
 
     return replacement
 

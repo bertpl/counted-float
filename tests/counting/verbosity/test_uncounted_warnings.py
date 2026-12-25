@@ -4,8 +4,8 @@ import threading
 import pytest
 
 from counted_float import CountedFloat, FlopCountingContext, PauseFlopCounting, Verbosity
-from counted_float._core.counting import math_patching
-from counted_float._core.counting.math_replacements_reporting import REPORTING_REPLACEMENTS, _uncounted_originals
+from counted_float._core.counting.math_patching import COUNTING_PATCHES, REPORTING_PATCHES
+from counted_float._core.counting.math_replacements_reporting import REPORTING_REPLACEMENTS
 from tests.counting.patched_math_names import UNCOUNTED_FUNCTION_NAMES
 
 from .conftest import EXTRA_ARGUMENTS
@@ -310,10 +310,11 @@ def test_a_silent_context_nested_in_a_reporting_one_suspends_reporting(logged_li
     assert "nextafter" in line, "The silent inner context should have suspended reporting entirely."
 
 
-def test_reporting_refcount_survives_concurrent_context_churn():
+def test_reporting_patches_are_removed_after_concurrent_contexts():
+    """After concurrent reporting contexts close, `math.ulp` is restored and no context is remembered."""
     # --- arrange ----------------------
-    # the reporting analog of the counting patches' churn test: its refcount shares the lock but
-    # is its own counter, so it gets its own hammer
+    # this test is the counterpart of the concurrency test of the counting replacements: the reporting
+    # replacements are a separate patch set, so they need a test of their own
     ulp_before = math.ulp
     x = CountedFloat(2.5)
     n_threads = 8
@@ -334,29 +335,15 @@ def test_reporting_refcount_survives_concurrent_context_churn():
 
     # --- assert -----------------------
     assert math.ulp is ulp_before, "after the last reporting context closed, math.ulp must be restored"
-    assert math_patching._reporting_thread_count == 0
-    assert math_patching._active_context_count == 0
-
-
-def test_replacements_delegate_to_what_they_displaced():
-    # --- arrange ----------------------
-    # the same property the counting replacements' snapshot carries: a replacement must delegate
-    # to the function it replaced, never to a stale reference
-    originals = {name: getattr(math, name) for name in UNCOUNTED_FUNCTION_NAMES}
-
-    # --- act --------------------------
-    with FlopCountingContext(verbosity=Verbosity.WARNING):
-        captured = dict(_uncounted_originals)
-
-    # --- assert -----------------------
-    assert captured == originals
+    assert REPORTING_PATCHES._contexts == {}
+    assert COUNTING_PATCHES._contexts == {}
 
 
 def test_the_two_patch_sets_are_disjoint():
     # --- arrange ----------------------
     # they patch the same module, so an overlap would mean one silently overriding the other
-    counting = set(math_patching._PATCHES)
-    reporting = set(REPORTING_REPLACEMENTS)
+    counting = set(COUNTING_PATCHES.replacements)
+    reporting = set(REPORTING_PATCHES.replacements)
 
     # --- act / assert -----------------
     assert counting & reporting == set()

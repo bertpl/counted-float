@@ -218,8 +218,7 @@ class ThreadLocalFlopCounter:
             level: Level to switch this thread to.
 
         Returns:
-            The level that was replaced, so the caller can restore it — which is how nested
-            counting contexts give the innermost one's level precedence.
+            The level that was replaced.
         """
         self._ensure()
         previous: Verbosity = _TLS.verbosity
