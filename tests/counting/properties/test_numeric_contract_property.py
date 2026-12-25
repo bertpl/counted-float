@@ -2,11 +2,11 @@
 
 For every supported operator and operand type, `CountedFloat(x) op y` must match `x op y` in
 value, result type (contagion), and error behavior. These blanket the numeric contract that the
-hand-written tests probe point-by-point: a point-by-point suite only reaches the operand types and
+golden corpus probes point-by-point: a point-by-point suite only reaches the operand types and
 values someone thought to enumerate, so a hole in the protocol surface — a reflected operator, an
 operand type that silently demotes to plain float — survives until a caller finds it. The
-operators, the conversions to int and `round` are covered here; the patched `math.*` functions
-have their own tests in `test_math_patching.py`.
+operators, the conversions to int and `round` are covered here; the golden corpus checks the
+patched `math.*` functions.
 """
 
 import math

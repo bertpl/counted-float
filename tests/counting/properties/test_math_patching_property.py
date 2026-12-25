@@ -4,8 +4,8 @@ Every patched math function counts on the *success* path only — if the underly
 (domain error, overflow, ...), the active counting context must be left unchanged. Six
 single-argument functions (`sqrt`, `log`, `log2`, `log10`, `exp`, `exp2`) once
 counted *before* the underlying call and leaked a count on the exception path; this property
-blankets the whole patched set so that class of bug can't recur silently. The success-path,
-per-op counting is covered point-by-point in `test_math_patching.py`.
+blankets the whole patched set so that class of bug can't recur silently. The golden
+corpus checks the counts of the calls that succeed.
 """
 
 import math
@@ -15,8 +15,7 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from counted_float import CountedFloat
-
-from .patched_math_names import PATCHED_FUNCTION_NAMES
+from tests.counting.patched_math_names import PATCHED_FUNCTION_NAMES
 
 _ARITY = {
     "atan2": 2,

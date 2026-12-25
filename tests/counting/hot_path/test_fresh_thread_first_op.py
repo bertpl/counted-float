@@ -34,8 +34,8 @@ import pytest
 
 from counted_float import CountedFloat, FlopCountingContext, FlopCounts
 from counted_float._core.counting.thread_counter import THREAD_COUNTER
+from tests.counting.patched_math_names import PATCHED_FUNCTION_NAMES
 
-from .patched_math_names import PATCHED_FUNCTION_NAMES
 from .thread_state_creating_modules import THREAD_STATE_CREATING_MODULES
 
 CF = CountedFloat
