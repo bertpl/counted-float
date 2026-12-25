@@ -1,13 +1,15 @@
+"""This module rounds numbers to values that are easy to read."""
+
 import math
 from typing import Literal, get_args
 
 RoundingMode = Literal["nearest_int", "10%"]
 
-# Values below are used in the "10%" rounding mode and are chosen such...
-#  - they span the range [1.0, 10.0] end-to-end
-#  - they have ±10% increments
-#  - deltas are monotonically increasing and are multiples of 0.1
-#  - all integers are included (2.0, 3.0, ..., 9.0)
+# The rounding mode "10%" uses these values between 1 and 10, and the same values times a power of 10 for
+# other numbers. They are chosen as follows:
+# - each value is about 10% larger than the one before it
+# - the steps never get smaller, and are multiples of 0.1
+# - all whole numbers from 1 to 10 are included
 __ALLOWED_10PERC_ROUNDING_VALUES = [
     1.0,
     1.1,  # +0.1
@@ -56,11 +58,11 @@ def require_supported_rounding_mode(mode: RoundingMode | None, *, allows_none: b
 
 
 def round_number(value: float, mode: RoundingMode | None) -> float:
-    """Round a floating point number according to the specified mode.
+    """Return the number, rounded in the given mode.
 
-    None            -> no rounding, value is returned as is
-    "nearest_int"   -> round to nearest integer
-    "10%"           -> round to nearest n*10^m with n in __ALLOWED_10PERC_ROUNDING_VALUES.
+    - None: the number itself
+    - "nearest_int": the nearest whole number
+    - "10%": the nearest of the values in `__ALLOWED_10PERC_ROUNDING_VALUES`, multiplied by a power of 10
 
     Raises:
         ValueError: If `mode` is neither None nor a supported rounding mode.
@@ -84,6 +86,6 @@ def round_number(value: float, mode: RoundingMode | None) -> float:
 
 
 def _round_to_log_nearest(value: float, candidate_values: list[float]) -> float:
-    """Return the candidate value that is log-closest to value, assuming all are >0."""
+    """Return the candidate with the smallest relative difference from the value; all numbers must be positive."""
     log_value = math.log(value)
     return min(candidate_values, key=lambda cand: abs(math.log(cand) - log_value))

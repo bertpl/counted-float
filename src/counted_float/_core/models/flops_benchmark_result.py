@@ -1,3 +1,5 @@
+"""This module defines the result of the flops benchmark."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -16,17 +18,28 @@ if TYPE_CHECKING:
 
 
 # ==================================================================================================
-#  Main Flops Benchmark Information
+#  FlopsBenchmarkResults
 # ==================================================================================================
 class FlopsBenchmarkResults(JsonReprModel):
+    """A `FlopsBenchmarkResults` object holds the timings of all benchmark probes, and the latency per flop type.
+
+    All times are in clock cycles of the CPU, or in nanoseconds if the clock frequency was unknown.
+
+    Attributes:
+        system: The machine on which the benchmark ran.
+        benchmark_settings: The settings of the run.
+        n_cycles_per_op: The timing of each probe per array element, as quantiles over all recorded slices.
+        estimated_flop_latencies: The latency of each flop type that the probes measure.
+    """
+
     # --------------------------------------------------------------------------
     #  Fields
     # --------------------------------------------------------------------------
     system: SystemInfo
     benchmark_settings: BenchmarkSettings
 
-    n_cycles_per_op: dict[FlopsBenchmarkType, Quantiles]  # number of cpu cycles per element in array
-    estimated_flop_latencies: dict[FlopType, float]  # number of cpu cycles per flop type
+    n_cycles_per_op: dict[FlopsBenchmarkType, Quantiles]
+    estimated_flop_latencies: dict[FlopType, float]
 
     # --------------------------------------------------------------------------
     #  Serialization
@@ -34,17 +47,17 @@ class FlopsBenchmarkResults(JsonReprModel):
     @field_validator("estimated_flop_latencies", mode="before")
     @classmethod
     def normalize_latency_keys(cls, v: object) -> object:
-        """Resolve serialized keys (stable member names) to members; unknown keys raise."""
+        """Replace the names of flop types by flop types; an unknown name raises a ValueError."""
         return normalize_flop_type_keyed_dict(v, null_to_nan=False)
 
     @field_serializer("estimated_flop_latencies")
     def serialize_latencies(self, latencies: dict[FlopType, float], info: FieldSerializationInfo) -> dict[str, float]:
-        # stable names on disk; human labels only under a {"display": True} context
+        """Write the names of the flop types as keys, or their labels when the model is printed."""
         return serialize_flop_type_keyed_dict(latencies, info)
 
     # --------------------------------------------------------------------------
     #  Main API
     # --------------------------------------------------------------------------
     def flop_weights(self) -> FlopWeights:
-        """Returns normalized weights for each flop type based on the benchmark results."""
+        """Return the flop weights that follow from the latencies."""
         return FlopWeights.from_abs_flop_costs(self.estimated_flop_latencies)

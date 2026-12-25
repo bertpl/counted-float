@@ -1,3 +1,5 @@
+"""This module defines what a benchmark result states about its settings and about the machine."""
+
 from __future__ import annotations
 
 import platform
@@ -10,13 +12,11 @@ from .base import JsonReprModel
 #  Benchmark Settings
 # ==================================================================================================
 class BenchmarkSettings(JsonReprModel):
-    """Settings the round-robin interleaved benchmark run was collected with.
+    """These are the settings of a run of the flops benchmark.
 
-    The fields describing the run shape are optional so a partial or future-scheme
-    settings block still parses. Data collected under the earlier contiguous-block
-    scheme carried `n_runs_total` / `n_runs_warmup` / `n_seconds_per_run_target`
-    instead; those fields have been retired, and since the model ignores unknown keys,
-    such older or externally-saved results still parse (the retired keys are dropped).
+    Only `array_size` is required, and unknown keys are ignored. Files from before the benchmarks ran
+    interleaved can therefore still be read: they lack some of these settings, and have others that no longer
+    exist.
     """
 
     array_size: int
@@ -31,6 +31,8 @@ class BenchmarkSettings(JsonReprModel):
 #  System Info
 # ==================================================================================================
 class SystemInfo(JsonReprModel):
+    """A `SystemInfo` describes the machine and the software on which a benchmark ran."""
+
     processor: ProcessorInfo
     os: OSInfo
     python: PythonInfo
@@ -38,6 +40,11 @@ class SystemInfo(JsonReprModel):
 
     @classmethod
     def from_system(cls) -> SystemInfo:
+        """Describe the machine and the software that run this code.
+
+        Raises:
+            MissingCapabilityError: If the `benchmarking` extra is not installed.
+        """
         return SystemInfo(
             processor=ProcessorInfo.from_system(),
             os=OSInfo.from_system(),
@@ -47,9 +54,11 @@ class SystemInfo(JsonReprModel):
 
 
 # ==================================================================================================
-#  Sub-models
+#  Parts of SystemInfo
 # ==================================================================================================
 class ProcessorInfo(JsonReprModel):
+    """A `ProcessorInfo` describes the processor; a number that can't be determined is None."""
+
     description: str
     architecture: str
     n_logical_core_count: int | None
@@ -59,13 +68,16 @@ class ProcessorInfo(JsonReprModel):
 
     @classmethod
     def from_system(cls) -> ProcessorInfo:
-        """Describe the running machine's processor, as stamped onto a benchmark result."""
-        # psutil, cpuinfo and the cpu_freq helpers sit behind the `benchmarking` extra, which only
-        # ProcessorInfo.from_system needs. The required() guard gives a base install — which ships
-        # SystemInfo as public API but not the extra — an actionable message rather than a bare
-        # ModuleNotFoundError; the imports stay deferred so that loading the model to parse shipped
-        # data never pulls the extra in. The resulting upward models -> benchmarking dependency is
-        # accepted, since from_system runs only while benchmarking.
+        """Describe the processor of this machine.
+
+        Raises:
+            MissingCapabilityError: If the `benchmarking` extra is not installed.
+        """
+        # These packages come with the `benchmarking` extra. They are imported here, because reading a stored
+        # benchmark result also imports this module, and must work without the extra. If the extra is missing,
+        # `required()` raises an error that says what to install.
+        #
+        # `benchmarking` imports `models`, so an import of `benchmarking` at module level would be circular.
         from counted_float._core.compatibility import Capability
 
         with Capability.FLOPS_BENCHMARKING.required():
@@ -99,6 +111,8 @@ class ProcessorInfo(JsonReprModel):
 
 
 class OSInfo(JsonReprModel):
+    """An `OSInfo` describes the operating system."""
+
     platform: str
     system: str
     release: str
@@ -106,6 +120,7 @@ class OSInfo(JsonReprModel):
 
     @classmethod
     def from_system(cls) -> OSInfo:
+        """Describe the operating system of this machine."""
         return OSInfo(
             platform=platform.platform(),
             system=platform.system(),
@@ -115,12 +130,15 @@ class OSInfo(JsonReprModel):
 
 
 class PythonInfo(JsonReprModel):
+    """A `PythonInfo` describes the Python interpreter."""
+
     version: str
     implementation: str
     compiler: str
 
     @classmethod
     def from_system(cls) -> PythonInfo:
+        """Describe the interpreter that runs this code."""
         return PythonInfo(
             version=platform.python_version(),
             implementation=platform.python_implementation(),
@@ -129,6 +147,8 @@ class PythonInfo(JsonReprModel):
 
 
 class PackagesInfo(JsonReprModel):
+    """A `PackagesInfo` holds the versions of the packages that can affect a benchmark, or "<not_installed>"."""
+
     counted_float: str
     llvmlite: str
     numba: str
@@ -138,7 +158,10 @@ class PackagesInfo(JsonReprModel):
 
     @classmethod
     def from_system(cls) -> PackagesInfo:
+        """Look up the versions of the installed packages."""
+
         def get_package_version(_package: str) -> str:
+            """Return the version of a package, or a text that says that it is not installed."""
             try:
                 return version(_package)
             except PackageNotFoundError:

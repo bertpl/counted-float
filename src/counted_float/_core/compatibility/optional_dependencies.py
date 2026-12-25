@@ -1,26 +1,15 @@
-"""Optional capabilities, derived from the extras this package declares.
+"""This module checks whether the packages of an extra are installed, before code uses them.
 
-A **capability** is an extra. `pyproject.toml` is the single source of truth for what capabilities
-exist and what each one needs, and this module reads that back from the installed distribution's own
-metadata rather than restating any of it:
+A capability is a part of this package that needs an extra, such as `pip install "counted-float[cli]"`.
+`Capability` has a member per extra.
 
-- `Provides-Extra` -> the extras that exist
-- the `extra == '<name>'` markers on `Requires-Dist` -> the distributions each one installs
+`pyproject.toml` defines which packages an extra installs. This module reads that from the metadata of the
+installed `counted-float`, so a package that is added to an extra needs no change here. A test checks that the
+members of `Capability` are the extras in the metadata.
 
-So adding a package to an extra needs no change here, and renaming an extra cannot leave a guard
-telling users to install something that no longer resolves. The enum members below are the one thing
-metadata cannot supply — which part of *this* codebase each extra covers — and a test pins every
-member's value against the declared extras.
-
-**What is checked is installation, not importability.** Testing an import needs a module name, but
-the metadata records distribution names, and the two are not the same — the `py-cpuinfo`
-distribution installs a module called `cpuinfo`. Translating one to the other is only possible by
-inspecting an installed package, so it cannot be done for the packages this is asked about: the
-absent ones. Installation is what remains answerable, and the cost is that a distribution which is
-installed but broken reads as available.
-
-Someone who acquires a package by a route other than our extra is unaffected — it is installed
-either way, which is the case that matters.
+The check looks for installed packages, and doesn't import them. The metadata holds the name under which a
+package is installed, such as `py-cpuinfo`, and not the name to import, such as `cpuinfo`. A package that is
+installed but broken therefore counts as available. How a package was installed doesn't matter.
 """
 
 import re
@@ -32,26 +21,25 @@ from importlib.metadata import PackageNotFoundError, distribution, metadata
 
 _DISTRIBUTION_NAME = "counted-float"
 
-# `numpy>=2.1; (python_version == '3.13') and extra == 'benchmarking'` -> name `numpy`, extra
-# `benchmarking`. Version specifiers and environment markers are deliberately dropped: this answers
-# "is it here", and a marker would make the answer depend on the interpreter rather than the install.
+# These patterns read a requirement such as
+# `numpy>=2.1; (python_version == '3.13') and extra == 'benchmarking'`: the name is `numpy`, and the extra is
+# `benchmarking`. The version and the other conditions are ignored, because the check only asks whether the
+# package is installed.
 _REQUIREMENT_NAME = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)")
 _EXTRA_MARKER = re.compile(r"""extra\s*==\s*['"]([^'"]+)['"]""")
 
 
 class MissingCapabilityError(ImportError):
-    """A capability was reached without the extra that makes it work."""
+    """This error is raised when code needs an extra that is not installed."""
 
 
 # ==================================================================================================
 #  Capability
 # ==================================================================================================
 class Capability(StrEnum):
-    """A part of this package that only works when its extra is installed.
+    """A `Capability` is a part of this package that only works when its extra is installed.
 
-    The value is the extra's name as declared in `pyproject.toml`, so `Capability("cli")` resolves
-    a member and an unknown name raises `ValueError` — while `Capability.CLI` is spelled out, and
-    a typo in it fails at import rather than whenever the guarded branch happens to run.
+    The value of a member is the name of the extra in `pyproject.toml`.
     """
 
     CLI = "cli"
@@ -61,16 +49,19 @@ class Capability(StrEnum):
     #  Main API
     # --------------------------------------------------------------------------
     def is_available(self) -> bool:
-        """Whether every distribution this capability needs is installed."""
+        """Return whether all packages that this capability needs are installed."""
         return all(_is_installed(name) for name in self.required_distributions())
 
     @contextmanager
     def required(self) -> Generator[None]:
-        """Refuse to enter the block unless this capability is installed, naming what to install.
+        """Run the with-block only if this capability is available.
 
-        A precondition rather than a rescued failure: the block runs only once the extra is known to
-        be there, so a genuine error inside it surfaces as itself instead of being relabelled as a
-        packaging problem.
+        The check comes before the block, so an ImportError inside the block is not mistaken for a missing
+        extra.
+
+        Raises:
+            MissingCapabilityError: If a package of the extra is not installed; the message says what to
+                install.
         """
         if not self.is_available():
             raise MissingCapabilityError(self.missing_message())
@@ -78,11 +69,11 @@ class Capability(StrEnum):
         yield
 
     def missing_message(self) -> str:
-        """The actionable install line shown when this capability is reached without its extra."""
+        """Return the message that says how to install the extra."""
         return f'This feature requires the "{self}" extra: pip install "{_DISTRIBUTION_NAME}[{self}]"'
 
     def required_distributions(self) -> frozenset[str]:
-        """The distributions this capability needs, as named by the extra that installs them."""
+        """Return the names of the packages that the extra installs."""
         return _required_distributions(self)
 
 
@@ -91,13 +82,13 @@ class Capability(StrEnum):
 # ==================================================================================================
 @cache
 def _declared_extras() -> frozenset[str]:
-    """Every extra this package declares, i.e. every capability it can be installed with."""
+    """Return the names of all extras of this package."""
     return frozenset(metadata(_DISTRIBUTION_NAME).get_all("Provides-Extra") or ())
 
 
 @cache
 def _required_distributions(extra: str) -> frozenset[str]:
-    """The distributions an extra installs, read back from this package's own metadata."""
+    """Return the names of the packages that an extra installs."""
     requirements = metadata(_DISTRIBUTION_NAME).get_all("Requires-Dist") or []
     return frozenset(
         name.group(1)
@@ -109,7 +100,7 @@ def _required_distributions(extra: str) -> frozenset[str]:
 
 @cache
 def _is_installed(distribution_name: str) -> bool:
-    """Whether a distribution is present in the running environment."""
+    """Return whether a package is installed."""
     try:
         distribution(distribution_name)
     except PackageNotFoundError:

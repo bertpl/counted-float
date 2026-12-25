@@ -1,3 +1,5 @@
+"""This module defines the published instruction latencies of a CPU, and computes flop weights from them."""
+
 from __future__ import annotations
 
 import math
@@ -11,18 +13,23 @@ from .flop_weights import FlopWeights
 
 
 # ==================================================================================================
-#  Single-Instruction Latency
+#  Latency of 1 instruction
 # ==================================================================================================
 class Latency(JsonReprModel):
+    """A `Latency` holds the published latency of 1 instruction, as a range in clock cycles.
+
+    Either end of the range can be None. If both are None, the latency is not known.
+    """
+
     note: str = ""
     min_cycles: float | None = None
     max_cycles: float | None = None
 
     def consensus(self) -> float:
-        """Calculate the consensus value of min/max cycles.
+        """Return the latency that is used for the flop weights, or NaN if it is not known.
 
-        max(min_cycles, max_cycles) correlates best with benchmarks.
-        This always either returns a value > 0 or math.nan (if both min_cycles and max_cycles are None).
+        This is the higher end of the range, because that agrees best with benchmark results. It is at least 1
+        cycle.
         """
         match (self.min_cycles, self.max_cycles):
             case (None, None):
@@ -36,19 +43,17 @@ class Latency(JsonReprModel):
 
 
 # ==================================================================================================
-#  InstructionLatencies - SSE2
+#  Instructions of x86 CPUs
 # ==================================================================================================
 class InstructionLatencies_SSE2(JsonReprModel):  # noqa: N801 -- established public API name
-    """Latencies of the x86 instructions a modern compiler emits for scalar double-precision math.
+    """This model holds the latencies of the x86 instructions that a modern compiler uses for scalar floats.
 
-    The `sse2` tag distinguishes this from the ancient x87 FPU, rather than asserting that every
-    instruction below belongs to the SSE2 extension: it names the modern scalar x86 baseline, and
-    each field is whatever the current best instruction for that operation is. ROUNDSD (SSE4.1)
-    and VFMADD213SD (FMA3) are both here for that reason.
+    The name distinguishes them from the instructions of the old x87 FPU. Not all of them are part of SSE2:
+    ROUNDSD is part of SSE4.1, and VFMADD213SD of FMA3.
     """
 
     # --------------------------------------------------------------------------
-    #  Primary fields
+    #  Fields
     # --------------------------------------------------------------------------
     architecture: Literal["sse2"] = "sse2"
 
@@ -71,6 +76,7 @@ class InstructionLatencies_SSE2(JsonReprModel):  # noqa: N801 -- established pub
     #  Main API
     # --------------------------------------------------------------------------
     def flop_weights(self) -> FlopWeights:
+        """Return the flop weights that follow from the latencies; flop types without an instruction have no weight."""
         return FlopWeights.from_abs_flop_costs(
             {
                 FlopType.ABS: self.ANDPD.consensus(),
@@ -90,11 +96,13 @@ class InstructionLatencies_SSE2(JsonReprModel):  # noqa: N801 -- established pub
 
 
 # ==================================================================================================
-#  InstructionLatencies - ARM
+#  Instructions of ARM CPUs
 # ==================================================================================================
 class InstructionLatencies_ARM(JsonReprModel):  # noqa: N801 -- established public API name
+    """This model holds the latencies of the ARM instructions that a compiler uses for scalar floats."""
+
     # --------------------------------------------------------------------------
-    #  Primary fields
+    #  Fields
     # --------------------------------------------------------------------------
     architecture: Literal["arm"] = "arm"
 
@@ -117,6 +125,7 @@ class InstructionLatencies_ARM(JsonReprModel):  # noqa: N801 -- established publ
     #  Main API
     # --------------------------------------------------------------------------
     def flop_weights(self) -> FlopWeights:
+        """Return the flop weights that follow from the latencies; flop types without an instruction have no weight."""
         return FlopWeights.from_abs_flop_costs(
             {
                 FlopType.ABS: self.FABS.consensus(),
@@ -136,9 +145,14 @@ class InstructionLatencies_ARM(JsonReprModel):  # noqa: N801 -- established publ
 
 
 # ==================================================================================================
-#  Union Class
+#  InstructionLatencies
 # ==================================================================================================
 class InstructionLatencies(JsonReprModel):
+    """An `InstructionLatencies` object holds the instruction latencies of 1 CPU, from 1 publisher.
+
+    The field `architecture` of the latencies tells which of the 2 models a file contains.
+    """
+
     notes: list[str] | None = [""]  # noqa: RUF012 -- pydantic deep-copies field defaults per instance
     latencies: Annotated[
         InstructionLatencies_SSE2 | InstructionLatencies_ARM,
@@ -146,4 +160,5 @@ class InstructionLatencies(JsonReprModel):
     ]
 
     def flop_weights(self) -> FlopWeights:
+        """Return the flop weights that follow from the latencies; flop types without an instruction have no weight."""
         return self.latencies.flop_weights()

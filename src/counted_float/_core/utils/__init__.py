@@ -1,3 +1,5 @@
+"""This package holds functions that know nothing about flops, for numbers, text and timing."""
+
 from .formatting import format_latency, format_time_duration
 from .geo_mean import geo_mean
 from .latency import FALLBACK_CPU_FREQ_MHZ, convert_nsecs_to_cycles

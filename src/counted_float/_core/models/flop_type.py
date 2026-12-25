@@ -1,3 +1,5 @@
+"""This module defines the flop types, and how dictionaries with a flop type per key are stored in files."""
+
 from __future__ import annotations
 
 import math
@@ -11,14 +13,13 @@ if TYPE_CHECKING:
 
 
 class FlopType(StrEnum):
-    """Enum describing the different types of floating-point operations.
+    """A `FlopType` is a type of floating-point operation that is counted separately and has its own weight.
 
-    Each of these is counted separately and can potentially have a different weight.
-    --> See: /docs/analysis_methodology.md.
+    docs/flop_types.md lists the operations that count as each type, and docs/analysis_methodology.md explains
+    how the weights are derived.
 
-    The member *value* is a stable identifier equal to the member name (e.g. `"ADD"`); it is
-    what serializes as the JSON key of every weight file, so it must not change once shipped. The
-    human-readable label (`"x+y"`) is a separate presentation concern — see `label`.
+    The value of a member equals its name, such as "ADD". Files with weights use these names as JSON keys, so
+    a published name must not change. The label, such as "x+y", is only used for printing.
     """
 
     ABS = "ABS"
@@ -72,25 +73,25 @@ class FlopType(StrEnum):
 
     @property
     def label(self) -> str:
-        """Human-readable display label (e.g. `"x+y"`), decoupled from the on-disk key."""
+        """Return the label that is used for printing, such as "x+y"."""
         return _LABELS[self]
 
     def long_name(self) -> str:
-        """Return a display string combining the stable name and the human-readable label.
+        """Return a text with the name and the label, such as "FlopType.ADD            [x+y]".
 
-        The name column is padded to the longest member name, so long_name() rows align when
-        printed beneath each other regardless of which members appear.
+        The name is padded to the length of the longest one, so that the labels line up when several texts are
+        printed below each other.
         """
         return f"FlopType.{self.name:<{_NAME_PAD}}  [{self.label}]"
 
     @classmethod
     def from_serialized_key(cls, key: str) -> FlopType:
-        """Resolve a serialized weight-dict key (a stable member name) to its member.
+        """Return the flop type with the given name, which is a key in a file.
 
         Raises:
-            ValueError: If the key is not a FlopType name — a loud failure, rather than
-                silently degrading into a missing (NaN) weight. Pre-2.0.0 files keyed on
-                display labels; those are no longer readable and must be regenerated.
+            ValueError: If no flop type has this name. If the key were ignored, its weight would be missing
+                without notice. Files from before version 2.0.0 have labels as keys, so they have to be
+                generated again.
         """
         try:
             return cls[key]
@@ -98,15 +99,14 @@ class FlopType(StrEnum):
             raise ValueError(f"unrecognized flop-type key {key!r}: not a FlopType name") from None
 
 
-# the name-column width of long_name(), derived so no member can overflow it
+# `long_name` pads each name to this width.
 _NAME_PAD = max(len(member.name) for member in FlopType)
 
 
 # ==================================================================================================
-#  Display labels + serialized-key handling
+#  Labels and serialized keys
 # ==================================================================================================
-# The label is the human-facing spelling; it may change freely without touching any on-disk file,
-# because the JSON key is the stable name (member value) instead.
+# A label may change, because files don't contain labels.
 _LABELS: dict[FlopType, str] = {
     FlopType.ABS: "abs(x)",
     FlopType.MINUS: "-x",
@@ -160,17 +160,18 @@ _LABELS: dict[FlopType, str] = {
 
 
 def normalize_flop_type_keyed_dict(v: object, *, null_to_nan: bool) -> object:
-    """Resolve the string keys of a serialized FlopType-keyed dict to members.
+    """Replace the string keys of a dictionary from a file by flop types.
 
-    Shared by the `mode="before"` validators of every model that stores a `dict[FlopType, ...]`.
-    Unrecognized keys raise (via `from_serialized_key`); already-resolved `FlopType` keys pass
-    through. Non-dict input is returned untouched so pydantic can raise its own type error.
+    The models with a `dict[FlopType, ...]` field call this function before pydantic validates the field.
 
     Args:
-        v: The raw validator input — a dict with string (or already-resolved member) keys when it
-            comes from JSON; anything else is passed through untouched.
-        null_to_nan: When True, a JSON `null` value becomes `math.nan` — how the weight
-            models mark missing data. Latency-style dicts pass False (no missing markers).
+        v: The value of the field. Keys that are flop types already are kept. A value that is not a dict is
+            returned unchanged, so that pydantic raises its own error for it.
+        null_to_nan: When True, None becomes NaN, which marks a missing value in the models for weights. JSON
+            has no NaN, so files hold null.
+
+    Raises:
+        ValueError: If a string key is not the name of a flop type.
     """
     if not isinstance(v, dict):
         return v
@@ -188,11 +189,10 @@ def normalize_flop_type_keyed_dict(v: object, *, null_to_nan: bool) -> object:
 
 
 def serialize_flop_type_keyed_dict[V](d: Mapping[FlopType, V], info: FieldSerializationInfo) -> dict[str, V]:
-    """Serialize a FlopType-keyed dict, keying on the stable name by default.
+    """Return the dictionary with a string per key: the name of the flop type, as used in files.
 
-    A `{"display": True}` serialization context switches the keys to the human-readable labels,
-    which is what the pretty `__str__` / `show()` paths pass. On-disk writes pass no context,
-    so files always carry the stable names.
+    With the serialization context `{"display": True}`, the keys are the labels. `str()` and `show()` of a
+    model use that context.
     """
     display = bool((info.context or {}).get("display"))
     return {(flop_type.label if display else flop_type.name): value for flop_type, value in d.items()}

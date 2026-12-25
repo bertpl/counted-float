@@ -1,37 +1,43 @@
+"""This module estimates the missing values of a matrix from the other values."""
+
 import math
 import sys
 import warnings
 
 from .geo_mean import geo_mean
 
-# hard cap on fitting sweeps; each sweep below is an exact alternating fit, so this is only ever
-# reached for pathologically weakly-connected observation patterns — in which case a
-# RuntimeWarning is raised rather than truncating silently
+# This is the largest number of steps in which `impute_missing_data` fits the factors. It only needs that many
+# when few values connect the rows and columns, and then issues a warning.
 _MAX_ITER = 250
 
 
 def _reachable_tolerance(n_rows: int, n_cols: int) -> float:
-    """Return a worst-case bound on the rounding floor, chosen so the fit can always reach it.
+    """Return a tolerance that the fit can reach despite rounding errors.
 
-    Each correction is a geometric mean over at most one full row or column, so rounding can
-    accumulate on the order of one ulp per averaged term — bounded by the larger dimension. The
-    real floor sits well below this; the margin is the point, since a fixed constant is either too
-    loose for a small matrix or unreachable for a large one.
+    A correction is the geometric mean of at most 1 full row or column, so its rounding error grows with the
+    size of the matrix. A constant tolerance would be too large for a small matrix, or out of reach for a
+    large one.
     """
     return max(n_rows, n_cols) * sys.float_info.epsilon
 
 
 def _axis_corrections(matrix: list[list[float]], own: list[float], other: list[float]) -> list[float]:
-    """Geometric-mean correction factor per row of `matrix`, against the current rank-1 estimate.
+    """Return for each row the number by which its factor has to be multiplied.
 
-    Rows of `matrix` are scaled by `own` and its columns by `other`, so passing the transpose with
-    the two factor lists swapped performs the column-wise pass: it is the same computation with the
-    axes exchanged, which is why it is written once. Rows whose own factor is unknown, and entries
-    whose value or opposing factor is unknown, carry no information and are skipped; a row left with
-    nothing to compare against gets a NaN correction.
+    The estimate of an entry is the factor of its row times the factor of its column. The correction of a row
+    is the geometric mean of the ratios between its known entries and their estimates. With this correction,
+    the row fits as well as possible, in terms of the squared differences of the logarithms, while the column
+    factors stay the same.
 
-    The geometric mean is the *exact* correction in log space: applied in full, it minimizes the
-    sum of squared log-residuals over this axis' factors, holding the other axis' factors fixed.
+    Pass the transposed matrix, and swap the 2 lists of factors, to get the corrections of the columns.
+
+    Args:
+        matrix: The matrix, with NaN for each missing value.
+        own: The factors of the rows.
+        other: The factors of the columns.
+
+    Returns:
+        A correction per row, which is NaN for a row that has no known entry to compare with.
     """
     corrections: list[float] = []
     for i, row in enumerate(matrix):
@@ -49,59 +55,50 @@ def _axis_corrections(matrix: list[list[float]], own: list[float], other: list[f
 
 
 def impute_missing_data(data: list[list[float]]) -> list[list[float]]:
-    """Impute missing values in a STRICTLY-POSITIVE matrix using a rank-1 approximation.
+    """Return a copy of a matrix in which missing values are estimated from the others.
 
-    This works by...
-      - creating a rank-1 approximation of the matrix (ignore missing values)
-      - using the approximation to fill in the missing values.
+    Each row and each column gets a factor, chosen so that the product of the 2 factors is as close as
+    possible to each known value. A missing value then becomes the product of its 2 factors.
 
-    The work is per-element by nature — a geometric mean of ratios taken row-wise then column-wise —
-    so it is expressed over plain lists. An array library buys nothing here and costs the boxing of
-    every scalar read.
-
-    NOTE: this will only be able to impute missing values present where both the column and row
-          have at least 1 non-missing value.
-    NOTE: present values must be strictly positive: the model is multiplicative, so a 0 collapses
-          the factors of its row and column and poisons every cell they touch.
-    NOTE: if the observed cells fall apart into groups of rows/columns with no observed cell
-          linking them, a fill bridging two groups is only determined up to an arbitrary scale
-          between those groups and is therefore not meaningful.
+    - A missing value stays missing if its row or its column has no known value.
+    - If the known values form groups that share no row and no column, the factors of 1 group say nothing
+      about those of another. An estimate in the row of 1 group and the column of another is then meaningless.
 
     Args:
-        data: Row-major matrix with missing values marked as `math.nan`. Left unmodified.
+        data: The matrix as a list of rows, with NaN for each missing value. All other values must be
+            positive.
 
     Returns:
-        A new matrix with missing values imputed where possible, the rest still `math.nan`.
+        A new matrix; `data` is not changed.
+
+    Raises:
+        ValueError: If a value is negative.
+        ZeroDivisionError: If a value is 0, because its row and column then get a factor of 0.
     """
     # --- rank-1 approx --------------------------
-    # we try to approximate data = c_rows.T @ c_cols  with  c_rows > 0 and c_cols > 0
+    # c_rows and c_cols are the factors of the rows and the columns. Their product approximates the matrix:
+    # `data[i][j]` is about `c_rows[i] * c_cols[j]`.
     n_rows, n_cols = len(data), len(data[0])
     c_rows, c_cols = [1.0] * n_rows, [1.0] * n_cols
 
-    # loop-invariant: `data` is documented as unmodified, so transposing once outside the loop
-    # rather than per iteration costs one copy instead of _MAX_ITER of them
+    # `data` doesn't change, so it is transposed only once
     transposed = [list(column) for column in zip(*data, strict=True)]
     tolerance = _reachable_tolerance(n_rows, n_cols)
 
     for _i in range(_MAX_ITER):
-        # alternating exact fits (coordinate descent in log space): fit the row factors against the
-        # current column factors, then fit the column factors against the *updated* row factors.
-        # Each half-sweep exactly minimizes the squared log-residuals over its own factors, so the
-        # fit improves monotonically and needs no damping. (Computing both halves from the same
-        # stale factors would absorb the shared scale twice per sweep — an overshoot that must be
-        # damped for stability and then converges far more slowly.)
+        # Each step fits the row factors to the current column factors, and then the column factors to the new
+        # row factors. Each of these fits is exact, so the result improves with every step. Computing both
+        # corrections from the same factors would correct a common scale twice, and make the steps overshoot.
         c_row_correct = _axis_corrections(data, c_rows, c_cols)
         c_rows = [c * correction for c, correction in zip(c_rows, c_row_correct, strict=True)]
         c_col_correct = _axis_corrections(transposed, c_cols, c_rows)
         c_cols = [c * correction for c, correction in zip(c_cols, c_col_correct, strict=True)]
 
-        # converged once the corrections stop moving the factors: at the rank-1 fixed point every
-        # correction is 1.0. Rows/cols with no data carry a NaN correction by construction and are
-        # excluded from the test.
+        # The fit is done when all corrections are almost 1.0. A row or column without known values has a NaN
+        # correction, which doesn't count here.
         finite = [c for c in (c_row_correct + c_col_correct) if not math.isnan(c)]
         if not finite:
-            # nothing anywhere to fit against: every factor is now NaN and no later pass can undo
-            # that, so the remaining iterations would recompute the same nothing
+            # the matrix has no known values, so there is nothing to fit
             break
         if max(abs(c - 1.0) for c in finite) < tolerance:
             break
