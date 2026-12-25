@@ -1,11 +1,8 @@
-"""Round-robin interleaved execution of a set of micro-benchmarks.
+"""This module runs several micro-benchmarks in turn, in short slices.
 
-Instead of running each benchmark as one contiguous block (where a transient
-contention burst or thermal drift hits one benchmark and not its subtraction
-partner), all benchmarks advance together in short time slices: any
-machine-wide disturbance hits every benchmark approximately equally and
-cancels in downstream pairwise differences. Residual per-benchmark noise is
-handled by a low-quantile estimator over the recorded slices.
+The results are meant to be subtracted from each other. When benchmarks run one after the other, a disturbance
+of the machine can slow down one of them and not the other. In turns, it slows down all of them about equally,
+so that it cancels in the difference.
 """
 
 from __future__ import annotations
@@ -29,32 +26,37 @@ if TYPE_CHECKING:
 
 
 # ==================================================================================================
-#  Per-benchmark slice controller
+#  SliceController
 # ==================================================================================================
 class SliceController:
-    """Adapts one benchmark's `n_executions` so each slice hits its wall-time target.
+    """A slice controller adapts the `n_executions` of 1 benchmark, so that each slice takes about the target time.
 
-    Two regimes:
-      - calibration: aggressive rescaling (factor clamped to x/÷10 per slice) until the
-        slice time lands within CALIBRATION_TOLERANCE of target on two consecutive slices
-      - calibrated: a deadband controller — only re-adjust when the slice fell outside
-        [DEADBAND_LOW, DEADBAND_HIGH] x target, clamped to x/÷2 per adjustment — so noise
-        excursions don't feed back into the workload of subsequent rounds
+    - **During calibration,** it adapts `n_executions` after every slice, by a factor of at most
+      `MAX_ADJUST_FACTOR_CALIBRATION`. The calibration ends when 2 slices in a row are within
+      `CALIBRATION_TOLERANCE` of the target.
+    - **After that,** it adapts `n_executions` only after a slice that took less than `DEADBAND_LOW` or more
+      than `DEADBAND_HIGH` times the target, by a factor of at most `MAX_ADJUST_FACTOR_CALIBRATED`. Small
+      variations therefore don't change the next slices.
 
-    The effective target is floored at N_MIN_EXECUTIONS whole executions per slice, so an
-    expensive benchmark on slow hardware overshoots the common wall-time target instead of
-    starving on integer-`n_executions` granularity.
+    The target is never shorter than the time of `N_MIN_EXECUTIONS` executions, so for a slow benchmark it is
+    longer than the target that the constructor receives. With only a few executions per slice, 1 execution
+    more or less would change the time too much.
     """
 
     MAX_ADJUST_FACTOR_CALIBRATION = 10.0
     MAX_ADJUST_FACTOR_CALIBRATED = 2.0
-    MAX_N_EXECUTIONS = 10**12  # this cap prevents int64 overflow, as in ContiguousBenchmarkRunner
+    MAX_N_EXECUTIONS = 10**12  # this limit prevents an overflow, as in ContiguousBenchmarkRunner
     CALIBRATION_TOLERANCE = 0.2
     DEADBAND_LOW = 0.7
     DEADBAND_HIGH = 1.4
     N_MIN_EXECUTIONS = 32
 
     def __init__(self, t_slice_target_nsecs: float) -> None:
+        """Create a controller that starts with 1 execution per slice.
+
+        Args:
+            t_slice_target_nsecs: The target time per slice, in nanoseconds, which all benchmarks share.
+        """
         self.t_slice_common_target_nsecs = t_slice_target_nsecs
         self.n_executions = 1
         self.is_calibrated = False
@@ -66,7 +68,7 @@ class SliceController:
     # --------------------------------------------------------------------------
     @property
     def t_slice_target_nsecs(self) -> float:
-        """Effective slice target: the common target, floored at N_MIN_EXECUTIONS executions."""
+        """Return the target time for this benchmark, at least the time of `N_MIN_EXECUTIONS` executions."""
         if self._t_per_exec_nsecs is None:
             return self.t_slice_common_target_nsecs
         else:
@@ -74,14 +76,14 @@ class SliceController:
 
     @property
     def execution_floor_active(self) -> bool:
-        """True if the N_MIN_EXECUTIONS floor pushed this benchmark's target above the common one."""
+        """Return whether the target time is longer than the shared one, because of `N_MIN_EXECUTIONS`."""
         return self.t_slice_target_nsecs > self.t_slice_common_target_nsecs
 
     # --------------------------------------------------------------------------
     #  Main API
     # --------------------------------------------------------------------------
     def record_slice(self, t_nsecs: float) -> None:
-        """Update controller state after a slice that took t_nsecs in total."""
+        """Adapt `n_executions` after a slice that took `t_nsecs` in total."""
         self._t_per_exec_nsecs = t_nsecs / self.n_executions
         target = self.t_slice_target_nsecs
         if not self.is_calibrated:
@@ -100,14 +102,11 @@ class SliceController:
     # --------------------------------------------------------------------------
     @staticmethod
     def _adjust_factor(t_nsecs: float, target: float) -> float:
-        """By how much to scale n_executions so a slice of t_nsecs would land on target.
+        """Return the factor for `n_executions` with which a slice would take the target time.
 
-        A slice measuring zero is not merely fast: it finished below the clock's resolution, so
-        there is no ratio to take. Asking for an unbounded increase is the honest answer — the
-        caller's clamp turns it into the largest step an adjustment is allowed to make, which is
-        exactly what a slice too short to time calls for. On a coarse-resolution clock this is
-        reachable for a cheap probe at low execution counts, so it is the ramp's starting regime
-        rather than a pathological case.
+        A slice of 0 ns is shorter than the clock can measure. The factor is then infinite, and `_rescale`
+        limits it to the largest one that is allowed. This is normal for a fast benchmark with few executions,
+        if the clock has a low resolution.
         """
         if t_nsecs <= 0.0:
             return math.inf
@@ -115,26 +114,30 @@ class SliceController:
             return target / t_nsecs
 
     def _rescale(self, factor: float, max_factor: float) -> None:
+        """Multiply `n_executions` by the factor, within the limits."""
         factor = max(1 / max_factor, min(max_factor, factor))
         self.n_executions = max(1, min(self.MAX_N_EXECUTIONS, int(self.n_executions * factor)))
 
 
 # ==================================================================================================
-#  Interleaved runner
+#  InterleavedBenchmarkRunner
 # ==================================================================================================
 class InterleavedBenchmarkRunner[K]:
-    """Runs a set of MicroBenchmarks in round-robin interleaved fashion.
+    """An interleaved runner runs several micro-benchmarks in turn, 1 slice of each per round.
 
-    Phases:
-      1. setup     — each benchmark's one-time `prepare_suite` (buffer allocation, input pools)
-      2. JIT pass  — one 1-execution call per benchmark, forcing jit compilation outside timing
-      3. calibration rounds (discarded) — adaptive ramp of each benchmark's `n_executions`
-      4. warmup rounds (recorded as warmup) — full-length rounds at stable `n_executions`,
-         bringing the CPU to the thermal/frequency steady state measurement will run in
-      5. measurement rounds (recorded) — benchmark order re-shuffled every round so periodic
-         system activity decorrelates from benchmark identity
+    A run has 5 phases:
 
-    The CPU frequency is sampled once per round and stamped onto all of that round's slices.
+    1. **Setup:** `prepare_suite` of each benchmark is called once.
+    2. **JIT:** each benchmark runs 1 execution, so that a function that numba compiles at its first call is compiled
+       before the timing starts.
+    3. **Calibration:** rounds that adapt `n_executions` of each benchmark to the target time per slice. They
+       are not recorded, and there are at most `N_ROUNDS_CALIBRATION_MAX` of them.
+    4. **Warmup:** rounds that bring the CPU to a stable temperature and frequency. They are recorded
+       separately.
+    5. **Measurement:** the recorded rounds.
+
+    Each round runs the benchmarks in a new random order, so that a periodic disturbance doesn't always hit
+    the same ones.
     """
 
     N_ROUNDS_CALIBRATION_MAX = 10
@@ -148,19 +151,28 @@ class InterleavedBenchmarkRunner[K]:
         seed: int | None = None,
         cpu_freq_source: Callable[[], float | None] | None = None,
     ) -> None:
+        """Create a runner.
+
+        Args:
+            benchmarks: The benchmarks to run, by a key that identifies each one in the results.
+            t_slice_target_ms: Target time per slice, in milliseconds.
+            n_rounds_measure: Number of recorded rounds.
+            n_rounds_warmup: Number of warmup rounds.
+            seed: A seed makes the inputs and the order of the benchmarks reproducible.
+            cpu_freq_source: A function that returns the CPU frequency in MHz, or None if it is not known. It
+                is called once per round. Without it, the results hold no clock cycles.
+        """
         self.benchmarks = benchmarks
         self.t_slice_target_ms = t_slice_target_ms
         self.n_rounds_measure = n_rounds_measure
         self.n_rounds_warmup = n_rounds_warmup
         self.seed = seed
-        # supplied by callers that report absolute per-op cost; left unset, slices carry timings only
         self.cpu_freq_source = cpu_freq_source
 
     def run(self) -> dict[K, MicroBenchmarkResult]:
-        """Run all phases and return one MicroBenchmarkResult per benchmark."""
-        # independent per-phase rngs: the calibration phase consumes a timing-dependent
-        # number of shuffles, so isolating it keeps the warmup/measurement schedule and the
-        # input pools reproducible for a given seed
+        """Run all phases, and return the timings of each benchmark by its key."""
+        # Each purpose has its own random generator. The number of calibration rounds depends on the timings,
+        # so with 1 generator for everything, the order in the later rounds would not be reproducible.
         master_rng = random.Random(self.seed)  # noqa: S311 -- reproducible benchmark scheduling, not crypto
         rng_pool, rng_calibration, rng_schedule = (
             random.Random(master_rng.random())  # noqa: S311 -- reproducible benchmark scheduling, not crypto
@@ -192,7 +204,7 @@ class InterleavedBenchmarkRunner[K]:
                     break
                 self._run_round(rng_calibration, controllers, round_index, record_into=None)
                 self._advance(progress, task)
-            progress.update(task, completed=self.N_ROUNDS_CALIBRATION_MAX)  # usually finishes early
+            progress.update(task, completed=self.N_ROUNDS_CALIBRATION_MAX)  # the calibration usually ends early
 
             # --- phase 4: warmup rounds ---------
             task = progress.add_task("warmup", total=self.n_rounds_warmup)
@@ -225,10 +237,17 @@ class InterleavedBenchmarkRunner[K]:
         round_index: int,
         record_into: dict[K, list[SingleRunResult]] | None,
     ) -> None:
-        """Run one round: every benchmark exactly once, in a freshly shuffled order."""
+        """Run 1 slice of each benchmark, in a new random order.
+
+        Args:
+            rng: The random generator for the order.
+            controllers: The controller of each benchmark, which receives the time of the slice.
+            round_index: Number of the round within its phase.
+            record_into: The lists to add the results to, or None to discard them.
+        """
         keys = list(self.benchmarks.keys())
         rng.shuffle(keys)
-        cpu_freq_mhz = self._sample_cpu_freq_mhz()  # once per round, stamped onto all its slices
+        cpu_freq_mhz = self._sample_cpu_freq_mhz()  # all slices of the round use this frequency
         for key in keys:
             controller = controllers[key]
             result = self.benchmarks[key].run_slice(
@@ -241,20 +260,18 @@ class InterleavedBenchmarkRunner[K]:
                 record_into[key].append(result)
 
     def _sample_cpu_freq_mhz(self) -> float | None:
-        """The clock rate to stamp onto this round's slices, or None when no caller asked for one."""
+        """Return the current CPU frequency, or None if the runner has no `cpu_freq_source`."""
         return None if self.cpu_freq_source is None else self.cpu_freq_source()
 
     @staticmethod
     def _make_progress() -> Progress:
-        """One bar per phase, rendered strictly from the orchestrating thread.
+        """Create the progress display, with a bar per phase.
 
-        auto_refresh is off so rich never repaints from its background timer thread —
-        all terminal I/O happens on our explicit per-item/per-round updates, in the gap
-        between timed regions (the same discipline as the rest of the inter-slice path).
+        rich normally repaints it from a thread of its own, which could disturb a slice. `auto_refresh=False`
+        prevents that, and `_advance` repaints it between the slices.
         """
-        # render onto the shared benchmark console; when it is quiet (output_quiet), the bar
-        # is disabled and nothing — not even the stray newline older rich emits on a merely
-        # disabled progress context — reaches stdout
+        # The display is disabled when the console is quiet, because some versions of rich would still print
+        # an empty line.
         return Progress(
             TextColumn("{task.description:<9}"),
             BarColumn(),

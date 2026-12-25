@@ -1,3 +1,5 @@
+"""This module makes a benchmark of a probe and its input values."""
+
 import random
 from collections.abc import Callable
 
@@ -9,81 +11,67 @@ from .array_generator import ArrayGenerator
 
 
 class FlopsMicroBenchmark(MicroBenchmark):
-    """Base class for benchmarks estimating execution time (in cpu cycles) of combinations of floating-point operations.
+    """A `FlopsMicroBenchmark` times 1 probe, which is a compiled loop over an array of input values.
 
-    These can then be combined to estimate execution time (in cpu cycles) of individual floating-point
-    operations.
+    The probe reads the array `in_f`, and writes its results to `out_f`, so that the compiler can't remove the
+    work. 1 execution is 1 pass over the whole array.
 
-    This is set up as follows:
-      - we configure the benchmark with a 'size' and a function 'f'
-      - we prepare the inputs: 1 1D numpy array of size 'size': in_f
-         - initialized with random values (adhering to certain properties) as appropriate by the child class
-      - we prepare the output arrays: of size 'size': out_f, out_i
-         - 1 output array per type of result: float, int
-         - initialized with zeros
-      - the function f will loop over in_f and write its results to out_f / out_i
-         - the function should be implemented such that it does not use vectorized operations, we want to avoid
-             using vectorized CPU instructions (AVX, etc...): we want to measure the speed of the regular, scalar
-             operations
-         - the function should be implemented such that the floating point operations form dependent chains
-           of operations,
-            to avoid the out-of-order superscalar nature of most modern CPUs to manage to run certain operations
-            (partially or fully) in parallel.
-         - we numba.jit the function, to make sure it is compiled to machine code, to avoid Python overhead to dominate
-             the benchmark
-         - choice of 'size':
-            - should be chosen large enough to avoid the overhead of the benchmarking framework to be noticeable
-            - should be chosen small enough to fit in the CPU's L1 data cache, to avoid being RAM-bandwidth limited
-            - 1000 should be an appropriate value, leading to 24KB of data for the 3 arrays, which fits in L1 data cache
-              of all tested CPUs.
+    `flops_probes` and the array size are chosen for these reasons:
 
-    Despite all these measures, it is not expected that the benchmark will be fully accurate in absolute terms.
-    In real-life the speed of execution of floating point operations on a CPU will also be influenced by branching,
-    memory access patterns, etc...
-    The main goal is to find a reasonably accurate estimate of the relative cost of the main types of floating point
-    operations, so we can make representative estimates of the number of FLOPS executed by instrumented algorithms.
+    - **Scalar instructions:** the probes use no vector instructions, because the cost model prices scalar
+      operations.
+    - **Dependent operations:** each iteration needs the result of the previous one. Otherwise, the CPU would
+      execute several of them at the same time, and the loop would not measure the latency of an operation.
+    - **Array size:** a large array makes the time outside the loop negligible. A small one fits in the L1
+      data cache, so that the speed of the memory doesn't matter. The 3 arrays of 1000 values take 24 KB
+      together.
+
+    The timings are not accurate in absolute terms, because the speed of real code also depends on branches
+    and memory access. They are meant for the relative costs of the flop types.
     """
 
-    # input variety across interleaved slices without per-slice generation cost: slice r
-    # of a benchmark uses pool slot r mod INPUT_POOL_SIZE (see prepare_suite/prepare_slice)
+    # Each benchmark creates this number of input arrays in advance, and its slices use them in turn.
+    # Different inputs are then possible without the time to create an array before each slice.
     INPUT_POOL_SIZE = 4
 
     def __init__(self, name: str, size: int, array_init: ArrayGenerator, f: Callable[..., object]) -> None:
+        """Create a benchmark for a probe.
+
+        Args:
+            name: Name of the benchmark, for printing.
+            size: Number of values in each array.
+            array_init: The generator of the input values.
+            f: The probe. It is called with the number of executions, the array size, and the arrays `in_f`,
+                `out_f` and `out_i`.
+        """
         super().__init__(name=name, single_execution=f"{size} iterations")
         self.size = size
         self.array_init = array_init
         self.f = f
-        # input arrays
         self.in_f: np.ndarray = np.zeros(size, dtype=float)
         self.input_pool: list[np.ndarray] = []
-        # output arrays
         self.out_f: np.ndarray = np.zeros(size, dtype=float)
         self.out_i: np.ndarray = np.zeros(size, dtype=int)
 
     def prepare_suite(self, rng: random.Random) -> None:
-        """Allocate buffers once and pre-generate the input pool.
+        """Create all input and output arrays, which are then used for the whole run.
 
-        Interleaved slices must not regenerate inputs or re-allocate outputs (Python
-        object churn right before every timed region would sweep the allocator and
-        caches); instead all arrays persist for the whole suite and slices only switch
-        pool slots.
+        Creating arrays between the slices would change the contents of the caches just before a slice starts.
         """
         self.input_pool = [self.array_init.new_array(self.size, rng=rng) for _ in range(self.INPUT_POOL_SIZE)]
         self.out_f = np.zeros(self.size, dtype=float)
         self.out_i = np.zeros(self.size, dtype=int)
 
     def prepare_slice(self, n_executions: int, round_index: int) -> None:
-        """Select this round's input array from the pool."""
+        """Select the input array for this round."""
         self.in_f = self.input_pool[round_index % len(self.input_pool)]
 
     def _prepare_benchmark(self, n_executions: int) -> None:
-        """Generate a new input array and allocate new output arrays."""
-        # input array
+        """Create a new input array and new output arrays."""
         self.in_f = self.array_init.new_array(self.size)
-        # output arrays
         self.out_f: np.ndarray = np.full(self.size, 0.0, dtype=float)
         self.out_i: np.ndarray = np.full(self.size, 0, dtype=int)
 
     def _run_benchmark(self, n_executions: int) -> None:
-        """Call the function `f` once; `f` itself repeats its loop over the input array `n_executions` times."""
+        """Call the probe, which passes over the input array `n_executions` times."""
         self.f(n_executions, self.size, self.in_f, self.out_f, self.out_i)

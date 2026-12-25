@@ -1,34 +1,34 @@
+"""This module reads the CPU frequency of this machine."""
+
 import math
 
 
 # ==================================================================================================
-#  Get Min, Max, Current CPU frequency in MHz
+#  CPU frequencies
 # ==================================================================================================
 def get_cpu_frequency_mhz_min() -> float | None:
-    """Use psutil - with some fallbacks - to determine MIN CPU frequency in MHz."""
+    """Return the lowest CPU frequency in MHz, or None if psutil doesn't know it."""
     return _get_psutil_cpu_freq_attribute_mhz("min")
 
 
 def get_cpu_frequency_mhz_max() -> float | None:
-    """Use psutil - with some fallbacks - to determine MAX CPU frequency in MHz."""
+    """Return the highest CPU frequency in MHz, or None if psutil doesn't know it."""
     return _get_psutil_cpu_freq_attribute_mhz("max")
 
 
 def get_cpu_frequency_mhz_current() -> float | None:
-    """Use psutil - with some fallbacks - to determine CURRENT CPU frequency in MHz."""
+    """Return the current CPU frequency in MHz, or None if psutil doesn't know it."""
     return _get_psutil_cpu_freq_attribute_mhz("current")
 
 
 # ==================================================================================================
-#  Internal helper
+#  Helpers
 # ==================================================================================================
 def _get_psutil_cpu_freq_attribute_mhz(att_name: str) -> float | None:
-    """Get an attribute from psutil.cpu_freq(), returning None for missing or 0 data.
+    """Return an attribute of `psutil.cpu_freq()` in MHz, or None if it is missing or not positive.
 
-    Applies heuristics to distinguish Mhz & GHz.
-
-    psutil is imported here rather than at module level: reading a CPU frequency only ever happens
-    while benchmarking, and the counting path reaches this module for its other helpers.
+    psutil doesn't return MHz on every machine. A value outside the range from about 63 MHz to 63 GHz is
+    therefore multiplied or divided by 1000 until it lies within that range.
     """
     import psutil
 

@@ -1,4 +1,4 @@
-"""Run a single micro-benchmark contiguously.
+"""This module runs a single micro-benchmark contiguously.
 
 All runs of the benchmark follow each other directly, and the number of executions per run is
 adapted after each run, toward a target time per run.
@@ -31,10 +31,12 @@ class ContiguousBenchmarkRunner:
     caches into a stable state. The timing statistics leave the warmup runs out.
     """
 
-    MAX_N_EXECUTIONS_FACTOR = 10  # never adjust n_executions by more than this factor (up or down)
-    MAX_N_EXECUTIONS = 10**12  # absolute cap: when the runtime stays flat, e.g. because jit compilation
-    #                            removed the timed code as dead code, n_executions would otherwise
-    #                            grow until it overflows int64
+    # n_executions changes by at most this factor after a run, up or down
+    MAX_N_EXECUTIONS_FACTOR = 10
+
+    # When the time of a run doesn't grow with n_executions, for example because a compiler removed the timed
+    # code, n_executions would grow after every run. This limit keeps it from overflowing an int64.
+    MAX_N_EXECUTIONS = 10**12
 
     def __init__(
         self,
@@ -101,7 +103,7 @@ class ContiguousBenchmarkRunner:
     # --------------------------------------------------------------------------
     def _compute_next_n_executions(self, n_executions: int, t_run_sec: float) -> int:
         """Return the `n_executions` for the next run, after a run that took `t_run_sec` in total."""
-        # an immeasurably fast run counts as 1 ns, so that the division below is always possible
+        # a run that is too short for the clock counts as 1 ns, so that the division below is always possible
         t_run_sec = max(t_run_sec, 1e-9)
         n_executions_min = max(1, int(n_executions / self.MAX_N_EXECUTIONS_FACTOR))
         n_executions_max = min(int(n_executions * self.MAX_N_EXECUTIONS_FACTOR), self.MAX_N_EXECUTIONS)

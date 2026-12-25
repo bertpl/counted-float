@@ -54,28 +54,27 @@ def flops_probe_specs() -> list[ProbeSpec]:
         ProbeSpec(FBT.ADD_ROUND, probes.f_add_round, ArrayGenerator.lin_range(-1e16, 1e16)),
         ProbeSpec(FBT.ADD_SQRT, probes.f_add_sqrt, ArrayGenerator.lin_range(0.0, 1e16)),
         ProbeSpec(FBT.ADD_CBRT, probes.f_add_cbrt, ArrayGenerator.lin_range(-1e16, 1e16)),
-        # log family (and the chained exp partners, which must share the range so the log
-        # cost cancels): measured flat across 2..1000 vs 1e10..1e100, so the range is not
-        # load-bearing — kept as registered
+        # Each exp probe computes a log first, and has the range of the log probe, so that the cost of the log
+        # cancels. The log probes took equally long for inputs of 2 to 1000 and of 1e10 to 1e100.
         ProbeSpec(FBT.ADD_LOG, probes.f_add_log, ArrayGenerator.lin_range(1e10, 1e100)),
         ProbeSpec(FBT.ADD_LOG_EXP, probes.f_add_log_exp, ArrayGenerator.lin_range(1e10, 1e100)),
         ProbeSpec(FBT.ADD_LOG2, probes.f_add_log2, ArrayGenerator.lin_range(1e10, 1e100)),
         ProbeSpec(FBT.ADD_LOG2_EXP2, probes.f_add_log2_exp2, ArrayGenerator.lin_range(1e10, 1e100)),
         ProbeSpec(FBT.ADD_LOG10, probes.f_add_log10, ArrayGenerator.lin_range(1e10, 1e100)),
         ProbeSpec(FBT.ADD_LOG10_EXP10, probes.f_add_log10_exp10, ArrayGenerator.lin_range(1e10, 1e100)),
-        # sin/cos/tan: +/-100 targets the flat general-case plateau (+/-16 .. +/-1e4 measured
-        # flat) — +/-2 would underprice (sub-reduction regime), +/-1e6 would overprice
-        # (huge-argument reduction regime, ~5-7% above the plateau). The asin/acos chains
-        # share sin's range so the sin cost cancels in their subtraction
+        # sin/cos/tan: these inputs measure the general case, because the probes took equally long for ranges
+        # from +/-16 to +/-1e4. With +/-2, the latency would be too low, because small arguments don't have to
+        # be reduced to a base interval first. With +/-1e6, it would be too high, because that reduction is
+        # slower for huge arguments. The asin and acos probes compute a sin first, and have its range, so that
+        # the cost of the sin cancels.
         ProbeSpec(FBT.ADD_SIN, probes.f_add_sin, ArrayGenerator.lin_range(-100.0, 100.0)),
         ProbeSpec(FBT.ADD_COS, probes.f_add_cos, ArrayGenerator.lin_range(-100.0, 100.0)),
         ProbeSpec(FBT.ADD_TAN, probes.f_add_tan, ArrayGenerator.lin_range(-100.0, 100.0)),
         ProbeSpec(FBT.ADD_SIN_ASIN, probes.f_add_sin_asin, ArrayGenerator.lin_range(-100.0, 100.0)),
         ProbeSpec(FBT.ADD_SIN_ACOS, probes.f_add_sin_acos, ArrayGenerator.lin_range(-100.0, 100.0)),
-        # atan/atan2: +/-100 keeps most magnitudes above 1 (atan's reciprocal branch,
-        # the general case) while avoiding the huge-argument regime, where glibc's atan
-        # gets ~10% *cheaper* (Apple libm is flat there; atan2 is flat on both) — and it
-        # keeps the whole trig family on one range.
+        # atan/atan2: with these inputs, most arguments are larger than 1 in magnitude. That is the general
+        # case for atan, which then works with the reciprocal. Huge arguments are avoided, because the atan of
+        # glibc is faster for them.
         ProbeSpec(FBT.ADD_ATAN, probes.f_add_atan, ArrayGenerator.lin_range(-100.0, 100.0)),
         ProbeSpec(FBT.ADD_ATAN2, probes.f_add_atan2, ArrayGenerator.lin_range(-100.0, 100.0)),
         ProbeSpec(FBT.ADD_HYPOT, probes.f_add_hypot, ArrayGenerator.lin_range(-1e6, 1e6)),
@@ -83,42 +82,41 @@ def flops_probe_specs() -> list[ProbeSpec]:
         ProbeSpec(FBT.ADD_HYPOT_SCALED8, probes.f_add_hypot_scaled8, ArrayGenerator.lin_range(-1e6, 1e6)),
         ProbeSpec(FBT.ADD_DIST2, probes.f_add_dist2, ArrayGenerator.lin_range(-1e6, 1e6)),
         ProbeSpec(FBT.ADD_DIST8, probes.f_add_dist8, ArrayGenerator.lin_range(-1e6, 1e6)),
-        # sumprod: compensated mul/add/fma arithmetic has no input-dependent regimes, so the
-        # range is not load-bearing; +/-1 keeps the fed-back chain bounded (it grows by at
-        # most the number of elements per iteration)
+        # sumprod: its algorithm takes the same steps for all values, so any range would do. With +/-1, the
+        # result that each iteration passes to the next one can't overflow, because it grows by at most the
+        # number of elements.
         ProbeSpec(FBT.ADD_SUMPROD2, probes.f_add_sumprod2, ArrayGenerator.lin_range(-1.0, 1.0)),
         ProbeSpec(FBT.ADD_SUMPROD8, probes.f_add_sumprod8, ArrayGenerator.lin_range(-1.0, 1.0)),
         ProbeSpec(FBT.ADD_LOG1P, probes.f_add_log1p, ArrayGenerator.lin_range(1e10, 1e100)),
         ProbeSpec(FBT.ADD_LOG1P_EXPM1, probes.f_add_log1p_expm1, ArrayGenerator.lin_range(1e10, 1e100)),
-        # fmod/remainder: each input value is also the divisor, so the range excludes zero
+        # fmod/remainder: each input value is also the divisor, so the range excludes 0
         ProbeSpec(FBT.ADD_FMOD, probes.f_add_fmod, ArrayGenerator.log_range(1e-16, 1e16)),
         ProbeSpec(FBT.ADD_REMAINDER, probes.f_add_remainder, ArrayGenerator.log_range(1e-16, 1e16)),
-        # tanh saturates to +/-1 via a cheap early-return for |arg| > ~20, so (unlike the
-        # periodic sin/cos/tan) keep inputs small to measure its real, exp-based cost
+        # tanh: for arguments beyond about +/-20, the function returns 1 or -1 without computing it, so the
+        # inputs are small
         ProbeSpec(FBT.ADD_TANH, probes.f_add_tanh, ArrayGenerator.lin_range(-5.0, 5.0)),
-        # asinh/acosh: moderate arguments price the general case — huge arguments
-        # (1e10..1e100) would land in the asymptotic asinh(x) ~ log(2x) shortcut regime,
-        # measured ~35-40% cheaper than the flat 0.5..1e6 plateau. The sinh/cosh chains
-        # share the range so the asinh/acosh cost cancels in their subtraction (their own
-        # arguments are the moderate asinh/acosh outputs). acosh's positive range also
-        # keeps its argument >= 1 (acosh's domain)
+        # asinh/acosh: these inputs measure the general case, because the probes took equally long for inputs
+        # of 0.5 to 1e6. For huge arguments, such as 1e10 to 1e100, the functions use the faster formula
+        # log(2x). The sinh and cosh probes compute an asinh or acosh first, and have its range, so that its
+        # cost cancels. acosh needs an argument of at least 1, so its range is positive and starts higher.
         ProbeSpec(FBT.ADD_ASINH, probes.f_add_asinh, ArrayGenerator.lin_range(0.5, 3.0)),
         ProbeSpec(FBT.ADD_ASINH_SINH, probes.f_add_asinh_sinh, ArrayGenerator.lin_range(0.5, 3.0)),
         ProbeSpec(FBT.ADD_ACOSH, probes.f_add_acosh, ArrayGenerator.lin_range(2.0, 10.0)),
         ProbeSpec(FBT.ADD_ACOSH_COSH, probes.f_add_acosh_cosh, ArrayGenerator.lin_range(2.0, 10.0)),
         ProbeSpec(FBT.ADD_HALFSIN, probes.f_add_halfsin, ArrayGenerator.lin_range(-1e6, 1e6)),
         ProbeSpec(FBT.ADD_HALFSIN_ATANH, probes.f_add_halfsin_atanh, ArrayGenerator.lin_range(-1e6, 1e6)),
-        # gamma/lgamma: the sin bound makes these probes insensitive to the input range (it
-        # only perturbs the sin argument), so any finite range works — match the halfsin span
+        # gamma/lgamma: the input is only used in the argument of a sin, which keeps the argument of gamma and
+        # lgamma between 1 and 2. Any finite range would do; this is the range of ADD_HALFSIN.
         ProbeSpec(FBT.ADD_GAMMABASE, probes.f_add_gammabase, ArrayGenerator.lin_range(-1e6, 1e6)),
         ProbeSpec(FBT.ADD_GAMMABASE_GAMMA, probes.f_add_gammabase_gamma, ArrayGenerator.lin_range(-1e6, 1e6)),
         ProbeSpec(FBT.ADD_GAMMABASE_LGAMMA, probes.f_add_gammabase_lgamma, ArrayGenerator.lin_range(-1e6, 1e6)),
-        # erf/erfc saturate to constants at the tails via cheap fast-paths (erf: |x|>~6; erfc:
-        # x>~27), so — like tanh — keep the argument small to measure their real, polynomial cost
+        # erf/erfc: for large arguments, beyond about 6 for erf and 27 for erfc, the functions return a
+        # constant without computing it. erf is also faster below about 0.5.
         ProbeSpec(FBT.ADD_ERF, probes.f_add_erf, ArrayGenerator.lin_range(0.5, 2.0)),
         ProbeSpec(FBT.ADD_ERFC, probes.f_add_erfc, ArrayGenerator.lin_range(0.5, 2.5)),
-        # pow: measured flat (log 0.5..2 vs log 0.1..10) — kept; the geomean-1 log range
-        # also keeps the chained tmp ** x bounded
+        # pow: each iteration raises the result of the previous one to the power of an input. The result stays
+        # bounded, because the geometric mean of the inputs is 1. The probes took equally long for inputs of
+        # 0.5 to 2 and of 0.1 to 10.
         ProbeSpec(FBT.POW, probes.f_pow, ArrayGenerator.log_range(0.1, 10.0)),
         ProbeSpec(FBT.POW_POW, probes.f_pow_pow, ArrayGenerator.log_range(0.1, 10.0)),
         ProbeSpec(FBT.SUB, probes.f_sub, ArrayGenerator.lin_range(-1e16, 1e16)),
