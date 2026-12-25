@@ -12,6 +12,13 @@ Each function tests `type(x) is CountedFloat`, because `isinstance` is slower fo
 `CountedFloat` can't be subclassed, so the 2 tests differ only for an object that fakes its `__class__`. Such
 an object isn't counted.
 
+The docstrings of the functions explain the counts where these are not obvious. They use 2 terms:
+
+- The compiled port is the imaginary C translation of the Python code that the cost model prices. For the
+  compiled port, an argument that is not a `CountedFloat` is a constant.
+- A citation such as "rule 3 - formula-price-is-fixed" names a rule of docs/cost_model_rules.md and an entry of
+  docs/cost_model_interpretations.md.
+
 `FIXED_COUNT_REPLACEMENTS` lists the replacements, and `math_patching` puts them into `math`.
 """
 
@@ -35,7 +42,7 @@ if TYPE_CHECKING:
 # ==================================================================================================
 def math_sqrt(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.sqrt(x)  # compute first: domain error (x < 0) raises before counting
+        result = math_originals.sqrt(x)  # x < 0 raises an error
         try:
             _TLS.flop_counts.SQRT += 1
         except AttributeError:  # first counted op on this thread
@@ -59,7 +66,7 @@ def math_cbrt(x: float) -> float | CountedFloat:
 
 def math_log2(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.log2(x)  # compute first: domain error (x <= 0) raises before counting
+        result = math_originals.log2(x)  # x <= 0 raises an error
         try:
             _TLS.flop_counts.LOG2 += 1
         except AttributeError:  # first counted op on this thread
@@ -71,7 +78,7 @@ def math_log2(x: float) -> float | CountedFloat:
 
 def math_log10(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.log10(x)  # compute first: domain error (x <= 0) raises before counting
+        result = math_originals.log10(x)  # x <= 0 raises an error
         try:
             _TLS.flop_counts.LOG10 += 1
         except AttributeError:  # first counted op on this thread
@@ -83,7 +90,7 @@ def math_log10(x: float) -> float | CountedFloat:
 
 def math_exp(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.exp(x)  # compute first: exp overflows (OverflowError) before counting
+        result = math_originals.exp(x)  # an overflow raises an error
         try:
             _TLS.flop_counts.EXP += 1
         except AttributeError:  # first counted op on this thread
@@ -95,7 +102,7 @@ def math_exp(x: float) -> float | CountedFloat:
 
 def math_exp2(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.exp2(x)  # compute first: exp2 overflows (OverflowError) before counting
+        result = math_originals.exp2(x)  # an overflow raises an error
         try:
             _TLS.flop_counts.EXP2 += 1
         except AttributeError:  # first counted op on this thread
@@ -107,7 +114,7 @@ def math_exp2(x: float) -> float | CountedFloat:
 
 def math_sin(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.sin(x)  # compute first: sin(±inf) raises (ValueError) before counting
+        result = math_originals.sin(x)  # an infinite x raises an error
         try:
             _TLS.flop_counts.SIN += 1
         except AttributeError:  # first counted op on this thread
@@ -119,7 +126,7 @@ def math_sin(x: float) -> float | CountedFloat:
 
 def math_cos(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.cos(x)  # compute first: cos(±inf) raises (ValueError) before counting
+        result = math_originals.cos(x)  # an infinite x raises an error
         try:
             _TLS.flop_counts.COS += 1
         except AttributeError:  # first counted op on this thread
@@ -131,7 +138,7 @@ def math_cos(x: float) -> float | CountedFloat:
 
 def math_tan(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.tan(x)  # compute first: tan(±inf) raises (ValueError) before counting
+        result = math_originals.tan(x)  # an infinite x raises an error
         try:
             _TLS.flop_counts.TAN += 1
         except AttributeError:  # first counted op on this thread
@@ -143,7 +150,7 @@ def math_tan(x: float) -> float | CountedFloat:
 
 def math_asin(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.asin(x)  # compute first: domain errors raise before anything is counted
+        result = math_originals.asin(x)  # |x| > 1 raises an error
         try:
             _TLS.flop_counts.ASIN += 1
         except AttributeError:  # first counted op on this thread
@@ -155,7 +162,7 @@ def math_asin(x: float) -> float | CountedFloat:
 
 def math_acos(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.acos(x)  # compute first: domain errors raise before anything is counted
+        result = math_originals.acos(x)  # |x| > 1 raises an error
         try:
             _TLS.flop_counts.ACOS += 1
         except AttributeError:  # first counted op on this thread
@@ -191,7 +198,7 @@ def math_atan2(y: float, x: float) -> float | CountedFloat:
 
 def math_expm1(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.expm1(x)  # compute first: expm1 overflows (OverflowError) before counting
+        result = math_originals.expm1(x)  # an overflow raises an error
         try:
             _TLS.flop_counts.EXPM1 += 1
         except AttributeError:  # first counted op on this thread
@@ -203,7 +210,7 @@ def math_expm1(x: float) -> float | CountedFloat:
 
 def math_log1p(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.log1p(x)  # compute first: domain error (x <= -1) raises before counting
+        result = math_originals.log1p(x)  # x <= -1 raises an error
         try:
             _TLS.flop_counts.LOG1P += 1
         except AttributeError:  # first counted op on this thread
@@ -215,7 +222,7 @@ def math_log1p(x: float) -> float | CountedFloat:
 
 def math_fmod(x: float, y: float) -> float | CountedFloat:
     if type(x) is CountedFloat or type(y) is CountedFloat:
-        result = math_originals.fmod(x, y)  # compute first: fmod(x, 0) raises before anything is counted
+        result = math_originals.fmod(x, y)  # y == 0 or an infinite x raises an error
         try:
             _TLS.flop_counts.FMOD += 1
         except AttributeError:  # first counted op on this thread
@@ -227,7 +234,7 @@ def math_fmod(x: float, y: float) -> float | CountedFloat:
 
 def math_remainder(x: float, y: float) -> float | CountedFloat:
     if type(x) is CountedFloat or type(y) is CountedFloat:
-        result = math_originals.remainder(x, y)  # compute first: remainder(x, 0) raises before anything is counted
+        result = math_originals.remainder(x, y)  # y == 0 or an infinite x raises an error
         try:
             _TLS.flop_counts.REMAINDER += 1
         except AttributeError:  # first counted op on this thread
@@ -241,7 +248,7 @@ def math_fabs(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.fabs(x)
         try:
-            _TLS.flop_counts.ABS += 1  # same FABS/ANDPD instruction as abs(); reuses FlopType.ABS
+            _TLS.flop_counts.ABS += 1  # the compiled port uses the same instruction as for abs(x)
         except AttributeError:  # first counted op on this thread
             _create_thread_state().ABS += 1
         return float.__new__(CountedFloat, result)
@@ -251,7 +258,7 @@ def math_fabs(x: float) -> float | CountedFloat:
 
 def math_sinh(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.sinh(x)  # compute first: sinh overflows (OverflowError) before counting
+        result = math_originals.sinh(x)  # an overflow raises an error
         try:
             _TLS.flop_counts.SINH += 1
         except AttributeError:  # first counted op on this thread
@@ -263,7 +270,7 @@ def math_sinh(x: float) -> float | CountedFloat:
 
 def math_cosh(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.cosh(x)  # compute first: cosh overflows (OverflowError) before counting
+        result = math_originals.cosh(x)  # an overflow raises an error
         try:
             _TLS.flop_counts.COSH += 1
         except AttributeError:  # first counted op on this thread
@@ -299,7 +306,7 @@ def math_asinh(x: float) -> float | CountedFloat:
 
 def math_acosh(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.acosh(x)  # compute first: domain error (x < 1) raises before counting
+        result = math_originals.acosh(x)  # x < 1 raises an error
         try:
             _TLS.flop_counts.ACOSH += 1
         except AttributeError:  # first counted op on this thread
@@ -311,7 +318,7 @@ def math_acosh(x: float) -> float | CountedFloat:
 
 def math_atanh(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.atanh(x)  # compute first: domain error (|x| >= 1) raises before counting
+        result = math_originals.atanh(x)  # |x| >= 1 raises an error
         try:
             _TLS.flop_counts.ATANH += 1
         except AttributeError:  # first counted op on this thread
@@ -323,9 +330,7 @@ def math_atanh(x: float) -> float | CountedFloat:
 
 def math_gamma(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.gamma(
-            x
-        )  # compute first: gamma's poles (0, -1, -2, ...) and overflow raise before counting
+        result = math_originals.gamma(x)  # 0, -1, -2, ... and an overflow raise an error
         try:
             _TLS.flop_counts.GAMMA += 1
         except AttributeError:  # first counted op on this thread
@@ -337,7 +342,7 @@ def math_gamma(x: float) -> float | CountedFloat:
 
 def math_lgamma(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.lgamma(x)  # compute first: lgamma's poles raise before counting
+        result = math_originals.lgamma(x)  # 0, -1, -2, ... and an overflow raise an error
         try:
             _TLS.flop_counts.LGAMMA += 1
         except AttributeError:  # first counted op on this thread
@@ -375,7 +380,7 @@ def math_degrees(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.degrees(x)
         try:
-            _TLS.flop_counts.MUL += 1  # x * (180/pi), the constant folded at compile time
+            _TLS.flop_counts.MUL += 1  # the compiled port computes x * (180/pi), where 180/pi is a constant
         except AttributeError:  # first counted op on this thread
             _create_thread_state().MUL += 1
         return float.__new__(CountedFloat, result)
@@ -387,7 +392,7 @@ def math_radians(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.radians(x)
         try:
-            _TLS.flop_counts.MUL += 1  # x * (pi/180), the constant folded at compile time
+            _TLS.flop_counts.MUL += 1  # the compiled port computes x * (pi/180), where pi/180 is a constant
         except AttributeError:  # first counted op on this thread
             _create_thread_state().MUL += 1
         return float.__new__(CountedFloat, result)
@@ -408,18 +413,14 @@ def math_copysign(x: float, y: float) -> float | CountedFloat:
 
 
 def math_fmax(x: float, y: float, /) -> float | CountedFloat:
-    """Patch math.fmax: stdlib contract (NaN-quieting maximum), counted as one COMP.
+    """Return `math.fmax(x, y)`, counted as COMP.
 
-    A port emits the IEEE max instruction (ARM's `fmaxnm`) — one instruction of the same
-    compare-select class the COMP weight measures, so the weight is reused, as `math.fabs`
-    reuses ABS. The builtin `max` shares that price while being a different value function:
-    a comparison chain returning whichever operand survives, order-dependent under NaN,
-    where fmax is the NaN-quieting selection. Stated gap: the NaN-quieting clause is a
-    guard, and guards go unpriced, so one COMP is charged on every regime.
+    The compiled port compares the 2 values and selects 1 of them, which is the kind of work that COMP prices
+    (rule 2 - fmax-shares-comp-weight). That entry also covers how `math.fmax` differs from the built-in
+    `max`, and that the handling of NaN is not counted.
 
-    No constant fold applies at any operand value. The candidates all fail the sign- and
-    nan-exactness test: `fmax(x, -inf)` is `x` for every x except a NaN, where it is `-inf`,
-    and `fmax(x, nan)` leaves a signaling NaN quieted rather than untouched.
+    No constant makes the call cheaper, because none leaves every x unchanged: `fmax(x, -inf)` is -inf for a
+    NaN, and `fmax(x, nan)` turns a signaling NaN into a quiet one.
     """
     if type(x) is CountedFloat or type(y) is CountedFloat:
         result = math_originals.fmax(x, y)
@@ -433,11 +434,7 @@ def math_fmax(x: float, y: float, /) -> float | CountedFloat:
 
 
 def math_fmin(x: float, y: float, /) -> float | CountedFloat:
-    """Patch math.fmin: stdlib contract (NaN-quieting minimum), counted as one COMP.
-
-    The mirror of math_fmax in every respect — same canonical compare-and-select, same
-    unpriced NaN guard, same absence of folds.
-    """
+    """Return `math.fmin(x, y)`, counted as COMP, for the same reasons as `math_fmax`."""
     if type(x) is CountedFloat or type(y) is CountedFloat:
         result = math_originals.fmin(x, y)
         try:
@@ -450,11 +447,10 @@ def math_fmin(x: float, y: float, /) -> float | CountedFloat:
 
 
 def math_isnan(x: float) -> bool:
-    """Patch math.isnan: counted as the one FP self-compare a port emits.
+    """Return `math.isnan(x)`, counted as COMP.
 
-    The C classifier compiles to `ucomisd x, x` / `fcmp d, d` plus a flag read on both priced
-    architectures — exactly the compare-and-select machinery the COMP weight measures, and the
-    machine work of the counted spelling `x != x`.
+    The compiled port computes `x != x`, which is true only for NaN
+    (rule 3 - classifiers-price-their-question).
     """
     if type(x) is CountedFloat:
         result = math_originals.isnan(x)
@@ -468,12 +464,11 @@ def math_isnan(x: float) -> bool:
 
 
 def math_isinf(x: float) -> bool:
-    """Patch math.isinf: counted ABS + COMP, the FP-canonical `fabs(x) == inf`.
+    """Return `math.isinf(x)`, counted as ABS + COMP.
 
-    Priced from the FP-canonical form even though some compilers lower the classifier to integer
-    bit tests on some targets: the model prices one instruction stream for every architecture,
-    and a value-level FP operation keeps its price whatever bit tricks implement it (the same
-    stance as copysign's benchmarked weight).
+    These are the operations of the formula `fabs(x) == inf`. Some compilers test the bits of x as an integer
+    instead, but the cost model has 1 price for all compilers and CPUs
+    (rule 3 - classifiers-price-their-question).
     """
     if type(x) is CountedFloat:
         result = math_originals.isinf(x)
@@ -489,11 +484,7 @@ def math_isinf(x: float) -> bool:
 
 
 def math_isfinite(x: float) -> bool:
-    """Patch math.isfinite: counted ABS + COMP, the FP-canonical `fabs(x) < inf`.
-
-    Same pricing stance as isinf: the FP-canonical instruction stream, whatever
-    integer-domain lowering a particular compiler picks.
-    """
+    """Return `math.isfinite(x)`, counted as ABS + COMP for the formula `fabs(x) < inf`; see `math_isinf`."""
     if type(x) is CountedFloat:
         result = math_originals.isfinite(x)
         try:
@@ -508,18 +499,18 @@ def math_isfinite(x: float) -> bool:
 
 
 def math_isclose(a: float, b: float, **kwargs: float) -> bool:
-    """Patch math.isclose: counted as the transcription of its documented defining formula.
+    """Return `math.isclose(a, b)`, counted as SUB + 3 ABS + MUL + 3 COMP.
 
-    The stdlib contract is `abs(a-b) <= max(rel_tol * max(abs(a), abs(b)), abs_tol)`, which
-    transcribes symbol by symbol (max -> COMP, the model's min/max price) to
-    SUB + 3 ABS + MUL + 3 COMP — fixed per call by construction, charged whatever branch the
-    implementation actually takes. Stated gaps under the cost model's formula rule: the
-    `a == b` and infinity guards, the `||` short-circuit savings, and the implementation's
-    weak-test respelling (CPython multiplies twice, `fabs(rel_tol*b)` and `fabs(rel_tol*a)`,
-    where the formula's max-then-multiply does once). Tolerances arrive by keyword (mirrored
-    here), and a CountedFloat anywhere among the operands counts the call.
+    These are the operations of the documented formula, where each `max` counts COMP:
+
+        abs(a-b) <= max(rel_tol * max(abs(a), abs(b)), abs_tol)
+
+    CPython can do more or less work than that, but the count is the same for every call
+    (rule 3 - formula-price-is-fixed).
+
+    The call also counts when only a tolerance is a `CountedFloat`.
     """
-    # computed first: a non-numeric operand or negative tolerance raises before counting
+    # a negative tolerance raises an error, and so does an argument that is not a real number
     result = math_originals.isclose(a, b, **kwargs)
     if type(a) is CountedFloat or type(b) is CountedFloat or any(type(v) is CountedFloat for v in kwargs.values()):
         try:
@@ -534,14 +525,10 @@ def math_isclose(a: float, b: float, **kwargs: float) -> bool:
 
 
 def math_isnormal(x: float, /) -> bool:
-    """Patch math.isnormal: counted ABS + 2 COMP, the FP-canonical `DBL_MIN <= fabs(x) <= DBL_MAX`.
+    """Return `math.isnormal(x)`, counted as ABS + 2 COMP for the formula `DBL_MIN <= fabs(x) <= DBL_MAX`.
 
-    Same pricing stance as isinf and isfinite: the FP-canonical instruction stream, whatever
-    integer-domain lowering a particular compiler picks. The upper bound is isfinite's own
-    test, so isnormal prices as isfinite plus the one comparison that separates normals from
-    subnormals, with the magnitude taken once. Stated gap: the price is fixed per call because
-    the port is branchless, so it over-charges the Python spelling on every input where the
-    chained comparison short-circuits (zeros, subnormals and NaN stop after one compare).
+    Both comparisons count for every x, although the same formula in Python stops after the first one when it
+    is false (rule 3 - formula-price-is-fixed).
     """
     if type(x) is CountedFloat:
         result = math_originals.isnormal(x)
@@ -557,11 +544,9 @@ def math_isnormal(x: float, /) -> bool:
 
 
 def math_issubnormal(x: float, /) -> bool:
-    """Patch math.issubnormal: counted ABS + 2 COMP, the FP-canonical `0.0 < fabs(x) < DBL_MIN`.
+    """Return `math.issubnormal(x)`, counted as ABS + 2 COMP for the formula `0.0 < fabs(x) < DBL_MIN`.
 
-    The mirror of isnormal on the other side of the same boundary: one magnitude and two
-    bounds, the lower one excluding zero (which is neither normal nor subnormal). Its stated
-    gap is isnormal's — fixed per call against a spelling that short-circuits on zeros and NaN.
+    As in `math_isnormal`, both comparisons count for every x.
     """
     if type(x) is CountedFloat:
         result = math_originals.issubnormal(x)
@@ -577,14 +562,11 @@ def math_issubnormal(x: float, /) -> bool:
 
 
 def math_signbit(x: float, /) -> bool:
-    """Patch math.signbit: counted as one COMP, the price of reading one bool off one float.
+    """Return `math.signbit(x)`, counted as COMP.
 
-    Alone among the classifiers this one has no FP decomposition to transcribe. `x < 0.0` is
-    not it — `signbit(-0.0)` is True where the comparison is False — and the only faithful
-    float spelling, `copysign(1.0, x) < 0.0`, needs its copysign solely to make the sign
-    visible to a comparison. That copysign is machinery the spelling needs, not work the
-    operation does, so it is not priced; what remains is the float-domain exit every classifier
-    pays for materializing its bool.
+    The formula `x < 0.0` would be wrong for -0.0. The formula `copysign(1.0, x) < 0.0` is right, but its
+    `copysign` is only needed because a comparison treats -0.0 and 0.0 as equal, so only the comparison counts
+    (rule 3 - classifiers-price-their-question).
     """
     if type(x) is CountedFloat:
         result = math_originals.signbit(x)

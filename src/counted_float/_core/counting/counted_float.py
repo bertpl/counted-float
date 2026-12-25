@@ -1,7 +1,26 @@
+"""This module defines `CountedFloat`, the float type whose operators count flops.
+
+An operator of `CountedFloat` does 3 things:
+
+1. It lets `float` compute the result. This comes before the counting, because an operation that raises an
+   error or returns `NotImplemented` counts nothing.
+2. It adds the flops to the counts of the calling thread. Each operator writes out the `try`/`except` that
+   finds these counts, because a shared helper would slow down every counted operation; see `thread_counter`.
+3. It returns the result, as a `CountedFloat` when the result is a float that depends on a
+   `CountedFloat` operand.
+
+The cost model prices Python code as an imaginary C translation of it, the compiled port. An operand that is
+not a `CountedFloat` is a constant: the compiled port knows its value at build time. Some constants make an
+operation cheaper, or free. `constant_folding` counts most of these cases.
+
+The rules are in docs/cost_model_rules.md. A citation such as "rule 1 - identity-folds-are-sign-exact" names a
+rule from that page and an entry of docs/cost_model_interpretations.md.
+"""
+
 from __future__ import annotations
 
 import operator
-from math import copysign as _copysign  # the raw builtin: math.copysign is patched inside contexts
+from math import copysign as _copysign  # a FlopCountingContext replaces math.copysign, so this keeps the original
 from typing import TYPE_CHECKING, SupportsIndex, final
 
 from .constant_folding import (
@@ -20,49 +39,69 @@ if TYPE_CHECKING:
 
 @final
 class CountedFloat(float):
-    # a drop-in float, enforced: empty slots suppress the per-instance __dict__ a slotless
-    # subclass would carry, so attribute assignment and weak references are refused with the
-    # exact errors plain float gives (and instances shed 16 of their 32 bytes over plain float)
+    """A `CountedFloat` is a float that counts the flops of the operations on it.
+
+    It calculates like a plain float. When an operator returns a float that depends on the value, that float is
+    a `CountedFloat` too. Code is therefore counted from its input values onward:
+
+        with FlopCountingContext() as ctx:
+            x = CountedFloat(2.0)
+            y = x * x + 3.0
+        ctx.flop_counts()  # 1 MUL and 1 ADD
+
+    - **Constants:** a plain number, such as 3.0 above, is a constant that a compiler would know. Make each
+      value that varies while the code runs a `CountedFloat`, because some constants make an operation
+      cheaper, or free.
+    - **Most `math` functions,** such as `math.sqrt`, count only while a `FlopCountingContext` is open. Otherwise,
+      they return plain floats. Only `math.prod` and `math.sumprod` then still return a `CountedFloat`, because
+      they use its operators.
+    - **To stop counting a value,** convert it with `float(x)`.
+
+    docs/known_limitations.md lists what is not counted.
+    """
+
+    # With empty slots, an instance has no `__dict__`. Setting an attribute or creating a weak reference then
+    # raises the same error as for a plain float, and an instance takes less memory than with a `__dict__`.
     __slots__ = ()
 
-    # subclassing is consciously unsupported, sealed at runtime and not only for type checkers,
-    # because that is what buys the hot-path optimizations below: with no subtype possible, the
-    # operand tests can ask `type(other) is CountedFloat` instead of isinstance (about twice as
-    # cheap for a plain-float operand, which is the constant-folding path every operator runs),
-    # and every result can be constructed as a CountedFloat by name rather than from the
-    # operand's type
+    # `CountedFloat` can't be subclassed: `@final` tells this to type checkers, and this method enforces it at
+    # runtime. Having no subclasses makes counting faster in 2 ways:
+    # - An operator can test `type(other) is CountedFloat`, which is faster than `isinstance` for a plain
+    #   float.
+    # - An operator can create its result as a `CountedFloat`, without looking up the type of its operand.
     def __init_subclass__(cls, **kwargs: object) -> None:
-        """Refuse subclass creation, which the hot-path design deliberately rules out."""
+        """Raise a TypeError, because `CountedFloat` can't be subclassed."""
         raise TypeError(
             "CountedFloat does not support subclassing: its operators trade that away for exact-type "
             "operand tests on the counting hot path.  Hold a CountedFloat in your own type instead."
         )
 
-    # numpy counting is an explicit non-goal; refusing numpy's ufunc protocol makes the boundary
-    # loud instead of silently uncounted. With the protocol refused, numpy's scalar operators
-    # return NotImplemented and Python falls back to this class's reflected methods — np.float64
-    # (a plain C double subclassing float) then counts correctly from either side without any
-    # numpy semantics being adopted. ndarrays and numpy scalar dtypes that do not subclass float
-    # (np.float32, np.int64, ...) raise TypeError instead of producing uncounted results whose
-    # type may later recover to CountedFloat and mask the missing flops.
+    # Counting numpy operations is not a goal of this package. This attribute makes numpy refuse a
+    # `CountedFloat` as an operand, with 2 effects:
+    # - `np.float64` is a subclass of `float`. When it is the left operand, numpy leaves the operation to the
+    #   reflected operator of `CountedFloat`, which counts it.
+    # - With an array, or with a numpy scalar that is not a `float`, such as `np.float32`, arithmetic and
+    #   ordering comparisons raise a TypeError. Otherwise they would return an uncounted result, and
+    #   converting that to `CountedFloat` later would hide the missing flops. Only `==` and `!=` don't raise:
+    #   they return False and True, and count nothing.
     __array_ufunc__ = None
 
     # --------------------------------------------------------------------------
-    #  CONSTRUCTOR
+    #  Constructor
     # --------------------------------------------------------------------------
     def __new__(cls, value: float | int) -> CountedFloat:
-        """Construct from a numeric source, counting I2F for int inputs.
+        """Create a `CountedFloat` from a number.
 
-        The source matrix is the counting model's entry contract: an int (bool included) counts
-        I2F, the port's int->double conversion instruction; a float source costs nothing (no
-        conversion exists); Decimal and Fraction convert uncounted — their conversion has no
-        FlopType, a stated gap, since non-float numeric types sit outside the model's scope.
-        Numeric-source construction is the supported contract: counted code converts numbers,
-        it does not parse them. Strings happen to work (the delegation to `float(value)`
-        accepts them) but that is incidental, not part of the contract — hence the annotation;
-        like fromhex, the parse is uncounted.
+        An int counts I2F, because the compiled port has to convert it. Any other number counts nothing: a
+        float needs no conversion, and the conversion of a `Decimal` or a `Fraction` has no flop type.
+
+        A string works too, and counts nothing, because `float(value)` accepts it. The type hint leaves it
+        out, because counted code is expected to convert numbers, not to parse text.
+
+        Args:
+            value: The number to convert; a bool is an int.
         """
-        instance = super().__new__(cls, float(value))  # compute first: an oversized int raises before counting
+        instance = super().__new__(cls, float(value))  # an int that is too large raises an error
         if isinstance(value, int):
             try:
                 _TLS.flop_counts.I2F += 1
@@ -70,53 +109,47 @@ class CountedFloat(float):
                 _create_thread_state().I2F += 1
         return instance
 
+    # --------------------------------------------------------------------------
+    #  Text and hash
+    # --------------------------------------------------------------------------
     def __repr__(self) -> str:
-        """The loud counted-value repr — the single presentation mechanism.
+        """Return `CountedFloat(<value>)`, so that printed output shows whether a value is still counted.
 
-        float defines no __str__ of its own, so str(x), print(x), f"{x}" and format(x, "") all
-        land here, through object.__str__ and float.__format__'s empty-spec fast path. Loud on
-        purpose: whether a value silently fell out of the counting system is this library's
-        central hazard, and the repr is the zero-cost place it shows. Any non-empty format spec
-        (even a bare alignment) formats the plain value instead.
+        `str(x)`, `print(x)`, `f"{x}"` and `format(x, "")` use this method too, because `float` has no
+        `__str__` of its own. Any other format, such as `f"{x:.2f}"` or `f"{x:>10}"`, prints the plain value.
         """
         return f"CountedFloat({float.__repr__(self)})"
 
     def __hash__(self) -> int:
+        """Return the hash of the plain float; without this method, a class that defines `__eq__` has no hash."""
         return float.__hash__(self)
 
     # --------------------------------------------------------------------------
-    #  FLOAT-SURFACE MEMBERS
+    #  Other methods of float
     # --------------------------------------------------------------------------
-    # .imag deliberately stays inherited: it is +0.0 for every receiver (signs and nan payloads
-    # included), so it is a compile-time constant of the port and the plain-float return is the
-    # correct one — see the cost model's constant-result convention. The two receiver-dependent
-    # members of the complex protocol are overridden below.
+    # `imag` is not overridden. It is +0.0 for every value, so it is a constant for the compiled port, and a
+    # plain float is the right result (docs/cost_model_rules.md, "How the port is built").
     @property
     def real(self) -> CountedFloat:
-        """The real part: the receiver itself, bit-identical (the complex protocol on a real).
+        """Return the value itself, which is the real part of any real number.
 
-        A compiled port emits no instruction, so nothing is counted; the type is preserved so
-        downstream counting survives, as for __pos__. Returns self rather than the neighbors'
-        fresh-construction idiom: the class is final and immutable, so identity is unobservable
-        and an equal copy buys nothing.
+        This counts nothing, because the compiled port needs no instruction for it. The result is a
+        `CountedFloat`, so that later operations on it are counted.
         """
-        return self
+        return self  # a copy would behave the same, because the value can't change
 
     def conjugate(self) -> CountedFloat:
-        """The complex conjugate: the receiver itself, bit-identical for every real value.
-
-        Same contract as `real`: no instruction in the port, nothing counted, type preserved.
-        """
+        """Return the value itself, and count nothing, as for `real`."""
         return self
 
     def is_integer(self) -> bool:
-        """Whether the value is integral, counted as RND + COMP.
+        """Return whether the value is a whole number, counted as RND + COMP.
 
-        CPython computes `floor(x) == x` with C's double->double floor (Objects/floatobject.c,
-        float_is_integer), so the port pays one float->float round and one compare — the price
-        of the counted spelling `x // 1.0 == x`, and RND rather than F2I because no int ever
-        materializes. The non-finite early return (False, nothing computed) is a regime fast
-        path; the price is charged unconditionally, per the cost model's input-range rules.
+        CPython computes `floor(x) == x`, and so does the compiled port. The floor counts RND, not F2I,
+        because its result is a float.
+
+        For infinity and NaN, CPython returns before it computes anything. The count is still the same,
+        because the price of a call doesn't depend on the value (docs/cost_model_rules.md, "The rules").
         """
         result = float.is_integer(self)
         try:
@@ -128,17 +161,16 @@ class CountedFloat(float):
         return result
 
     def as_integer_ratio(self) -> tuple[int, int]:
-        """Return the exact integer ratio, uncounted, and report the call unless the thread's reporting level is OFF.
+        """Return the value as a ratio of 2 integers, and report that the call is not counted.
 
-        The port's extraction is a bit-field read plus an integer shift — integer-domain work
-        the model prices nowhere — so nothing is counted. But `n / d` on the result silently
-        resumes float arithmetic at zero flops, the same re-entry math.frexp reports, so the
-        call is surfaced through the same channel. Unlike the math patches this override is
-        permanently installed; the method is cold, and on a thread at OFF the report costs one TLS
-        read and a call that returns at once.
+        Decomposing a float is integer work, which the cost model doesn't price. But dividing the 2 integers
+        gives a plain float, whose operations are not counted either.
+
+        The call is therefore reported like a call of `math.frexp`: at the verbosity level of the calling
+        thread, and not at all while its counting is paused.
 
         Raises:
-            UncountedOperationError: If the thread's verbosity is ERROR.
+            UncountedOperationError: If the thread's verbosity level is ERROR, and its counting is not paused.
         """
         report_uncounted_operation(
             thread_reporting_level(), "float.as_integer_ratio", "its integer parts re-enter float math uncounted"
@@ -146,10 +178,11 @@ class CountedFloat(float):
         return float.as_integer_ratio(self)
 
     # --------------------------------------------------------------------------
-    #  OVERLOADED MATH OPERATIONS
+    #  Operators with 1 operand
     # --------------------------------------------------------------------------
+    # In the docstrings of the operators, x is the `CountedFloat` itself, and other is the other operand.
     def __abs__(self) -> CountedFloat:
-        """abs(x)."""
+        """Return `abs(x)`, counted as ABS."""
         result = float.__abs__(self)
         try:
             _TLS.flop_counts.ABS += 1
@@ -158,7 +191,7 @@ class CountedFloat(float):
         return float.__new__(CountedFloat, result)
 
     def __neg__(self) -> CountedFloat:
-        """-x."""
+        """Return `-x`, counted as MINUS."""
         result = float.__neg__(self)
         try:
             _TLS.flop_counts.MINUS += 1
@@ -167,18 +200,17 @@ class CountedFloat(float):
         return float.__new__(CountedFloat, result)
 
     def __pos__(self) -> CountedFloat:
-        """+x.
-
-        Unary plus is the identity; a compiled port emits no instruction, so nothing is counted.
-        The type is preserved (returns a CountedFloat) so downstream counting survives.
-        """
+        """Return `+x`, which counts nothing, because the compiled port needs no instruction for it."""
         return float.__new__(CountedFloat, float.__pos__(self))
 
+    # --------------------------------------------------------------------------
+    #  Comparisons
+    # --------------------------------------------------------------------------
     def __eq__(self, other: object) -> bool:
-        """x==other or other==x."""
+        """Return `x == other`, counted as COMP; Python also calls this method for `other == x`."""
         result = float.__eq__(self, other)
         if result is NotImplemented:
-            return NotImplemented  # let Python try the reflected operation; nothing was computed, so nothing counts
+            return NotImplemented  # Python then tries the method of the other operand
         try:
             _TLS.flop_counts.COMP += 1
         except AttributeError:  # first counted op on this thread
@@ -186,7 +218,7 @@ class CountedFloat(float):
         return result
 
     def __ne__(self, other: object) -> bool:
-        """x!=other or other!=x."""
+        """Return `x != other`, counted as COMP; Python also calls this method for `other != x`."""
         result = float.__ne__(self, other)
         if result is NotImplemented:
             return NotImplemented
@@ -197,7 +229,7 @@ class CountedFloat(float):
         return result
 
     def __lt__(self, other: float) -> bool:
-        """x<other."""
+        """Return `x < other`, counted as COMP."""
         result = float.__lt__(self, other)
         if result is NotImplemented:
             return NotImplemented
@@ -208,7 +240,7 @@ class CountedFloat(float):
         return result
 
     def __le__(self, other: float) -> bool:
-        """x<=other."""
+        """Return `x <= other`, counted as COMP."""
         result = float.__le__(self, other)
         if result is NotImplemented:
             return NotImplemented
@@ -219,7 +251,7 @@ class CountedFloat(float):
         return result
 
     def __gt__(self, other: float) -> bool:
-        """x>other."""
+        """Return `x > other`, counted as COMP."""
         result = float.__gt__(self, other)
         if result is NotImplemented:
             return NotImplemented
@@ -230,7 +262,7 @@ class CountedFloat(float):
         return result
 
     def __ge__(self, other: float) -> bool:
-        """x>=other."""
+        """Return `x >= other`, counted as COMP."""
         result = float.__ge__(self, other)
         if result is NotImplemented:
             return NotImplemented
@@ -240,34 +272,35 @@ class CountedFloat(float):
             _create_thread_state().COMP += 1
         return result
 
+    # --------------------------------------------------------------------------
+    #  Rounding and conversion to int
+    # --------------------------------------------------------------------------
     def __round__(  # ty: ignore[incompatible-method-override] -- float's stub narrows return per overload; this is the union
         self, n: SupportsIndex | None = None
     ) -> int | float:
-        """Round to n decimal places, i.e. round(x, n).
+        """Return `round(x, n)`, counted by the value of n.
 
-        n = None -> round to nearest integer and return int (F2I)
-        n = 0    -> round to nearest integer and return CountedFloat (RND)
-        n != 0   -> round to n decimal places and return CountedFloat: a compiled port scales
-                    into the digit position, rounds, and scales back — MUL + RND + DIV. The
-                    unscale is a true divide (the scale factor is a power of ten, whose
-                    reciprocal is not exact), so no reciprocal fold applies. Stated gap: the
-                    port price knowingly omits the correctly-rounded decimal machinery
-                    CPython itself runs (David Gay's algorithm), which has no fixed
-                    instruction cost to price.
+        - None, the default: F2I, and the result is an int
+        - 0: RND, and the result is a `CountedFloat`
+        - any other value: MUL + RND + DIV, and the result is a `CountedFloat`
 
-        The float-returning overloads re-wrap: the result depends on the receiver and carries
-        counted work, so a plain-float return would silently stop all downstream counting.
+        For any other value, the compiled port multiplies by a power of 10, rounds, and divides by the same
+        power of 10. The division doesn't become a multiplication, because a power of 10 has no exact
+        reciprocal.
+
+        CPython itself rounds with a decimal conversion. The cost of that conversion depends on the value, so
+        the cost model leaves it out (docs/cost_model_pricing.md, "Decomposed operations").
         """
-        result = float.__round__(self, n)  # compute first: round(inf/nan) with n=None raises (F2I) before counting
+        result = float.__round__(self, n)  # infinity and NaN raise an error when n is None
         if n is None:
             try:
-                _TLS.flop_counts.F2I += 1  # rounded and returned int
+                _TLS.flop_counts.F2I += 1
             except AttributeError:  # first counted op on this thread
                 _create_thread_state().F2I += 1
             return result
         if operator.index(n) == 0:
             try:
-                _TLS.flop_counts.RND += 1  # rounded and returned float
+                _TLS.flop_counts.RND += 1
             except AttributeError:  # first counted op on this thread
                 _create_thread_state().RND += 1
         else:
@@ -283,8 +316,8 @@ class CountedFloat(float):
         return float.__new__(CountedFloat, result)
 
     def __floor__(self) -> int:
-        """math.floor(x)."""
-        result = float.__floor__(self)  # compute first: floor(inf/nan) raises before counting
+        """Return `math.floor(x)`, counted as F2I."""
+        result = float.__floor__(self)  # infinity and NaN raise an error
         try:
             _TLS.flop_counts.F2I += 1
         except AttributeError:  # first counted op on this thread
@@ -292,8 +325,8 @@ class CountedFloat(float):
         return result
 
     def __ceil__(self) -> int:
-        """math.ceil(x)."""
-        result = float.__ceil__(self)  # compute first: ceil(inf/nan) raises before counting
+        """Return `math.ceil(x)`, counted as F2I."""
+        result = float.__ceil__(self)  # infinity and NaN raise an error
         try:
             _TLS.flop_counts.F2I += 1
         except AttributeError:  # first counted op on this thread
@@ -301,8 +334,8 @@ class CountedFloat(float):
         return result
 
     def __int__(self) -> int:
-        """int(x)."""
-        result = float.__int__(self)  # compute first: int(inf/nan) raises before counting
+        """Return `int(x)`, counted as F2I."""
+        result = float.__int__(self)  # infinity and NaN raise an error
         try:
             _TLS.flop_counts.F2I += 1
         except AttributeError:  # first counted op on this thread
@@ -310,26 +343,28 @@ class CountedFloat(float):
         return result
 
     def __trunc__(self) -> int:
-        """int(x)."""
-        result = float.__trunc__(self)  # compute first: trunc(inf/nan) raises before counting
+        """Return `math.trunc(x)`, counted as F2I."""
+        result = float.__trunc__(self)  # infinity and NaN raise an error
         try:
             _TLS.flop_counts.F2I += 1
         except AttributeError:  # first counted op on this thread
             _create_thread_state().F2I += 1
         return result
 
+    # --------------------------------------------------------------------------
+    #  Arithmetic
+    # --------------------------------------------------------------------------
     def __add__(self, other: float) -> CountedFloat:
-        """x+other.
+        """Return `x + other`, counted as ADD.
 
-        A constant (non-CountedFloat) addend of -0.0 folds away: x + (-0.0) is x for every x,
-        so a compiled port emits nothing (rule 1 - identity-folds-are-sign-exact). A +0.0 addend does NOT fold
-        ((-0.0) + 0.0 is +0.0) and counts ADD like any other.
+        A constant -0.0 counts nothing, because adding it never changes x. A constant +0.0 does count, because
+        adding it turns -0.0 into +0.0 (rule 1 - identity-folds-are-sign-exact).
         """
         result = float.__add__(self, other)
         if result is NotImplemented:
             return NotImplemented
         if type(other) is not CountedFloat and other == 0.0 and _copysign(1.0, other) < 0.0:
-            return float.__new__(CountedFloat, result)  # constant addend -0.0 -> folds away
+            return float.__new__(CountedFloat, result)  # adding the constant -0.0 counts nothing
         try:
             _TLS.flop_counts.ADD += 1
         except AttributeError:  # first counted op on this thread
@@ -337,12 +372,12 @@ class CountedFloat(float):
         return float.__new__(CountedFloat, result)
 
     def __radd__(self, other: float) -> CountedFloat:
-        """other+x. See __add__ for the -0.0 constant-addend fold (addition commutes)."""
+        """Return `other + x`, counted as in `__add__`."""
         result = float.__radd__(self, other)
         if result is NotImplemented:
             return NotImplemented
         if type(other) is not CountedFloat and other == 0.0 and _copysign(1.0, other) < 0.0:
-            return float.__new__(CountedFloat, result)  # constant addend -0.0 -> folds away
+            return float.__new__(CountedFloat, result)  # adding the constant -0.0 counts nothing
         try:
             _TLS.flop_counts.ADD += 1
         except AttributeError:  # first counted op on this thread
@@ -350,17 +385,16 @@ class CountedFloat(float):
         return float.__new__(CountedFloat, result)
 
     def __sub__(self, other: float) -> CountedFloat:
-        """x-other.
+        """Return `x - other`, counted as SUB.
 
-        A constant (non-CountedFloat) subtrahend of +0.0 folds away: x - 0.0 is x for every x
-        (rule 1 - identity-folds-are-sign-exact). A -0.0 subtrahend does NOT fold (x - (-0.0) is x + 0.0) and
-        counts SUB like any other.
+        A constant +0.0 counts nothing, because subtracting it never changes x. A constant -0.0 does count,
+        because subtracting it turns -0.0 into +0.0 (rule 1 - identity-folds-are-sign-exact).
         """
         result = float.__sub__(self, other)
         if result is NotImplemented:
             return NotImplemented
         if type(other) is not CountedFloat and other == 0.0 and _copysign(1.0, other) > 0.0:
-            return float.__new__(CountedFloat, result)  # constant subtrahend +0.0 -> folds away
+            return float.__new__(CountedFloat, result)  # subtracting the constant +0.0 counts nothing
         try:
             _TLS.flop_counts.SUB += 1
         except AttributeError:  # first counted op on this thread
@@ -368,11 +402,10 @@ class CountedFloat(float):
         return float.__new__(CountedFloat, result)
 
     def __rsub__(self, other: float) -> CountedFloat:
-        """other-x.
+        """Return `other - x`, counted as SUB.
 
-        A constant minuend of -0.0 is a bare sign flip: (-0.0) - x is exactly -x for every x,
-        so it counts MINUS (rule 1 - identity-folds-are-sign-exact). A +0.0 minuend is NOT a sign flip
-        (0.0 - 0.0 is +0.0, where -x would be -0.0) and counts SUB like any other.
+        A constant -0.0 counts MINUS, because `-0.0 - x` equals `-x` for every x. A constant +0.0 still counts
+        SUB, because `0.0 - x` differs from `-x` when x is +0.0 (rule 1 - identity-folds-are-sign-exact).
         """
         result = float.__rsub__(self, other)
         if result is NotImplemented:
@@ -392,18 +425,16 @@ class CountedFloat(float):
         return float.__new__(CountedFloat, result)
 
     def __mul__(self, other: float) -> CountedFloat:
-        """x*other.
+        """Return `x * other`, counted as MUL.
 
-        A constant (non-CountedFloat) multiplier of 1.0 folds away and -1.0 is a bare sign
-        flip counting MINUS — see count_mul_with_identity_multiplier (rule 1 - identity-folds-are-sign-exact).
-        Every other multiplier counts MUL.
+        A constant 1.0 counts nothing, and a constant -1.0 counts MINUS
+        (rule 1 - identity-folds-are-sign-exact).
         """
         result = float.__mul__(self, other)
         if result is NotImplemented:
             return NotImplemented
-        # two compares: no set on the hot path. The type test short-circuits ahead of them, and the
-        # class is sealed, so the compares only ever see a plain float - never a counted __eq__,
-        # which would register a COMP the user never wrote
+        # The type test comes first, so that the 2 comparisons never run on a `CountedFloat`: its `==` would
+        # count a COMP.
         if type(other) is not CountedFloat and (other == 1.0 or other == -1.0):
             count_mul_with_identity_multiplier(other)
             return float.__new__(CountedFloat, result)
@@ -414,11 +445,11 @@ class CountedFloat(float):
         return float.__new__(CountedFloat, result)
 
     def __rmul__(self, other: float) -> CountedFloat:
-        """other*x. See __mul__ for the identity-multiplier folds (multiplication commutes)."""
+        """Return `other * x`, counted as in `__mul__`."""
         result = float.__rmul__(self, other)
         if result is NotImplemented:
             return NotImplemented
-        if type(other) is not CountedFloat and (other == 1.0 or other == -1.0):  # two compares: no set on the hot path
+        if type(other) is not CountedFloat and (other == 1.0 or other == -1.0):
             count_mul_with_identity_multiplier(other)
             return float.__new__(CountedFloat, result)
         try:
@@ -428,19 +459,16 @@ class CountedFloat(float):
         return float.__new__(CountedFloat, result)
 
     def __truediv__(self, other: float) -> CountedFloat:
-        """x/other.
+        """Return `x / other`, counted as DIV.
 
-        A constant (non-CountedFloat) divisor enables the folds a compiled port applies — see
-        count_div_with_constant_divisor: a divisor of 1 counts nothing, any other power-of-two
-        constant divisor of either sign with a finite reciprocal counts MUL, everything else
-        counts DIV.
+        Some constant divisors make the division cheaper, or free; see `count_div_with_constant_divisor`.
         """
         result = float.__truediv__(self, other)
         if result is NotImplemented:
             return NotImplemented
         if type(other) is CountedFloat:
             try:
-                _TLS.flop_counts.DIV += 1  # genuinely runtime divisor
+                _TLS.flop_counts.DIV += 1
             except AttributeError:  # first counted op on this thread
                 _create_thread_state().DIV += 1
         else:
@@ -448,7 +476,7 @@ class CountedFloat(float):
         return float.__new__(CountedFloat, result)
 
     def __rtruediv__(self, other: float) -> CountedFloat:
-        """other/x. The divisor is this CountedFloat — dynamic, so always DIV (no fold applies)."""
+        """Return `other / x`, always counted as DIV, because the divisor x is not a constant."""
         result = float.__rtruediv__(self, other)
         if result is NotImplemented:
             return NotImplemented
@@ -459,12 +487,11 @@ class CountedFloat(float):
         return float.__new__(CountedFloat, result)
 
     def __floordiv__(self, other: float) -> CountedFloat:
-        """x//y.
+        """Return `x // other`, counted as DIV + RND.
 
-        Floored division decomposes into DIV + RND: a compiled port computes x/y and rounds the
-        quotient toward -inf, a float->float round (RND / FRINTM / ROUNDSD class), not an F2I.
-        A constant divisor routes the division step through the same folds as a bare `/`
-        (count_div_with_constant_divisor; rule 1 - reciprocal-exactness-bound).
+        The compiled port divides, and then rounds the quotient down. The rounding counts RND, not F2I,
+        because its result is a float. A constant divisor can make the division cheaper, or free, as in
+        `__truediv__`.
         """
         result = float.__floordiv__(self, other)
         if result is NotImplemented:
@@ -485,7 +512,7 @@ class CountedFloat(float):
         return float.__new__(CountedFloat, result)
 
     def __rfloordiv__(self, other: float) -> CountedFloat:
-        """other//x. See __floordiv__ for the DIV + RND decomposition."""
+        """Return `other // x`, always counted as DIV + RND, because the divisor x is not a constant."""
         result = float.__rfloordiv__(self, other)
         if result is NotImplemented:
             return NotImplemented
@@ -498,12 +525,11 @@ class CountedFloat(float):
         return float.__new__(CountedFloat, result)
 
     def __mod__(self, other: float) -> CountedFloat:
-        """x%y.
+        """Return `x % other`, counted as DIV + RND + MUL + SUB.
 
-        Python's % is the floored remainder r = x - y*floor(x/y), which a compiled port emits as
-        DIV + RND (the floor) + MUL + SUB. Distinct from math.fmod, the truncated C remainder.
-        A constant (non-CountedFloat) divisor can make the DIV and the MUL cheaper, or free — see
-        count_mod_with_constant_divisor.
+        The compiled port computes `x - other * floor(x / other)`. This remainder differs from that of
+        `math.fmod`, which rounds the quotient toward 0 and has a flop type of its own. A constant divisor can
+        make the division and the multiplication cheaper, or free; see `count_mod_with_constant_divisor`.
         """
         result = float.__mod__(self, other)
         if result is NotImplemented:
@@ -522,7 +548,7 @@ class CountedFloat(float):
         return float.__new__(CountedFloat, result)
 
     def __rmod__(self, other: float) -> CountedFloat:
-        """other%x. See __mod__ for the DIV + RND + MUL + SUB decomposition."""
+        """Return `other % x`, always counted as DIV + RND + MUL + SUB, because the divisor x is not a constant."""
         result = float.__rmod__(self, other)
         if result is NotImplemented:
             return NotImplemented
@@ -537,12 +563,9 @@ class CountedFloat(float):
         return float.__new__(CountedFloat, result)
 
     def __divmod__(self, other: float) -> tuple[CountedFloat, CountedFloat]:
-        """divmod(x, y) = (x//y, x%y).
+        """Return `divmod(x, other)`, counted as the same flops as `x % other`.
 
-        Quotient and remainder share the DIV + RND (the floor); the remainder adds MUL + SUB, so
-        divmod counts DIV + RND + MUL + SUB — the same as a lone %, since the // part is shared.
-        A constant (non-CountedFloat) divisor counts the same flops as in % — see
-        count_mod_with_constant_divisor.
+        The quotient `x // other` adds no flops, because computing the remainder already computes it.
         """
         result = float.__divmod__(self, other)
         if result is NotImplemented:
@@ -562,7 +585,7 @@ class CountedFloat(float):
         return float.__new__(CountedFloat, quotient), float.__new__(CountedFloat, remainder)
 
     def __rdivmod__(self, other: float) -> tuple[CountedFloat, CountedFloat]:
-        """divmod(other, x). See __divmod__ for the DIV + RND + MUL + SUB decomposition."""
+        """Return `divmod(other, x)`, counted as the same flops as `other % x`."""
         result = float.__rdivmod__(self, other)
         if result is NotImplemented:
             return NotImplemented
@@ -578,89 +601,73 @@ class CountedFloat(float):
         return float.__new__(CountedFloat, quotient), float.__new__(CountedFloat, remainder)
 
     def __pow__(self, other: float) -> CountedFloat:  # ty: ignore[incompatible-method-override] -- no `mod` param; float.__pow__'s mod is None-only and unused here
-        """x**other.
+        """Return `x ** other`, counted as POW.
 
-        A constant (non-CountedFloat) exponent enables the strength reduction a compiled port
-        would apply — see count_pow_with_constant_exponent for the value-based rules (`x**2` ->
-        MUL, `x**0.5` -> SQRT, `x**-1` -> DIV, small int exponents -> their multiply chain).
-        Per the counting model, constant operands never add an I2F conversion.
+        - **Constant exponents:** many of them count cheaper flops; see `count_pow_with_constant_exponent`.
+        - **A constant exponent of 0** counts nothing, and the result is a plain float. It is 1.0 for every x,
+          NaN included, so it is a constant for the compiled port too.
+        - **A negative finite x with a fractional exponent** gives a complex number. That is outside the cost
+          model, so it counts nothing and is returned as it is.
 
-        A negative base with a fractional exponent yields a complex result (as for plain float);
-        complex values fall outside the counting model, so nothing is counted and the result is
-        returned unwrapped.
-
-        A constant exponent 0 is the one absorbing case: IEEE 754 and C99 define pow(x, 0) as
-        1.0 for every x (nan and infinities included), so the result is a compile-time constant
-        of the port and comes back as a plain float — downstream folds keyed on its value then
-        mirror the port's constant propagation. A CountedFloat exponent of 0.0 stays the
-        runtime-POW path above.
+        An exponent that is a `CountedFloat` counts POW, also when its value is 0.
         """
         result = float.__pow__(self, other)
         if result is NotImplemented:
             return NotImplemented
         if not isinstance(result, float):
-            return result
+            return result  # the result is a complex number
         if type(other) is CountedFloat:
             try:
-                _TLS.flop_counts.POW += 1  # genuinely runtime exponent
+                _TLS.flop_counts.POW += 1
             except AttributeError:  # first counted op on this thread
                 _create_thread_state().POW += 1
         else:
             if float(other) == 0.0:
-                return result  # the port's constant 1.0 — plain, uncounted
+                return result  # the result is the constant 1.0
             count_pow_with_constant_exponent(other)
         return float.__new__(CountedFloat, result)
 
     def __rpow__(self, other: float) -> CountedFloat:  # ty: ignore[incompatible-method-override] -- no `mod` param; float.__rpow__'s mod is None-only and unused here
-        """other**x.
+        """Return `other ** x`, counted as POW.
 
-        Strength reduction on the base, as in __pow__: a constant (non-CountedFloat) base 2 or
-        10 counts as EXP2 / EXP10 (what a compiled port would emit, folding constants by value);
-        any other base counts a generic POW. Per the counting model, constant operands never add
-        an I2F conversion.
-
-        A negative base with a fractional exponent yields a complex result (as for plain float);
-        complex values fall outside the counting model, so nothing is counted and the result is
-        returned unwrapped.
-
-        A constant base 1 is the one absorbing case: IEEE 754 and C99 make pow(1, y) 1.0 for
-        every y (nan included), so the result is a compile-time constant of the port and comes
-        back as a plain float. A CountedFloat base of 1.0 stays the runtime-POW path above.
+        - **Constant bases:** some of them count another flop type; see `count_pow_with_constant_base`.
+        - **A constant base of 1** counts nothing, and the result is a plain float. It is 1.0 for every x, NaN
+          included, so it is a constant for the compiled port too.
+        - **A negative finite base with a fractional x** gives a complex number. That is outside the cost model,
+          so it counts nothing and is returned as it is.
         """
         result = float.__rpow__(self, other)
         if result is NotImplemented:
             return NotImplemented
         if not isinstance(result, float):
-            return result
+            return result  # the result is a complex number
         if type(other) is CountedFloat:
             try:
-                _TLS.flop_counts.POW += 1  # genuinely runtime base
+                _TLS.flop_counts.POW += 1
             except AttributeError:  # first counted op on this thread
                 _create_thread_state().POW += 1
         else:
             if float(other) == 1.0:
-                return result  # the port's constant 1.0 — plain, uncounted
+                return result  # the result is the constant 1.0
             count_pow_with_constant_base(other)
         return float.__new__(CountedFloat, result)
 
+    # --------------------------------------------------------------------------
+    #  Factory methods
+    # --------------------------------------------------------------------------
     if hasattr(float, "from_number"):
-        # Python 3.14+ only. Declared conditionally, the way the math tables register
-        # version-gated functions: the member exists on CountedFloat exactly when it exists on
-        # float, so surface comparisons hold in both directions on every supported interpreter.
+        # `float.from_number` exists since Python 3.14. `CountedFloat` has it only where `float` has it, so
+        # that a test can compare the 2 classes without a check of the Python version.
         @classmethod
         def from_number(cls, number: object) -> CountedFloat:
-            """Counted construction from a real number (float.from_number), I2F for int sources.
+            """Create a `CountedFloat` from a number, counted as in the constructor.
 
-            CPython's from_number converts to a C double before handing the subclass constructor
-            a plain float, so without this override an int source converts unpaid where
-            CountedFloat(n) counts I2F — the same source, two constructors, two answers. The
-            source matrix mirrors __new__: int (bool included) counts I2F; float sources cost
-            nothing; Decimal and Fraction convert uncounted, a stated gap; strings are rejected
-            by the underlying call.
+            The inherited method would return a `CountedFloat` too, but it wouldn't count I2F for an int.
+            Unlike the constructor, this method raises a TypeError for a string.
             """
-            # resolved dynamically: on 3.13-era typeshed the member does not exist to reference
+            # The name is looked up at runtime, because the type stubs of older Python versions don't have it.
             float_from_number = getattr(float, "from_number")  # noqa: B009
-            result = float_from_number(number)  # compute first: a bad source raises before counting
+            result = float_from_number(number)  # a string or a complex number raises an error
             if isinstance(number, int):
                 try:
                     _TLS.flop_counts.I2F += 1

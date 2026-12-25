@@ -7,7 +7,7 @@
 
 As in `math_replacements_fixed_count`, a replacement counts only when its arguments include a `CountedFloat`,
 tests this with `type(x) is CountedFloat`, and calls the original function before it counts. That module gives
-the reasons.
+the reasons, and explains the terms in the docstrings below.
 
 `ARGUMENT_DEPENDENT_REPLACEMENTS` lists the replacements, and `math_patching` puts them into `math`.
 """
@@ -15,7 +15,7 @@ the reasons.
 from __future__ import annotations
 
 import math
-from math import copysign as _copysign  # the raw builtin: math.copysign is patched inside contexts
+from math import copysign as _copysign  # a FlopCountingContext replaces math.copysign, so this keeps the original
 from typing import TYPE_CHECKING
 
 from . import math_originals
@@ -28,8 +28,8 @@ if TYPE_CHECKING:
 
     from .thread_counter import CountsTarget
 
-# sentinel for math_log's optional base argument; the stdlib signature is math.log(x[, base]),
-# where omitting base is not the same as passing any real value (and None is rejected)
+# This default marks a call of `math_log` without a base. None can't mark it, because `math.log(x, None)`
+# raises a TypeError.
 _NO_BASE = object()
 
 
@@ -40,27 +40,20 @@ def math_log(  # noqa: C901 -- branches mirror the per-log-variant counting rule
     x: float,
     base: float = _NO_BASE,  # ty: ignore[invalid-parameter-default] -- sentinel mirrors math.log's omittable base
 ) -> float | CountedFloat:
-    """Patch math.log: stdlib contract (optional base), with flop classification per log variant.
+    """Return `math.log(x)` or `math.log(x, base)`, counted by the kind of base.
 
-    Flop classification for the base treats any constant (non-CountedFloat) base as a
-    compile-time constant, folded by value (as everywhere in the counting model), mirroring
-    CountedFloat.__pow__ / __rpow__:
-      - base omitted           -> LOG
-      - constant base 2 / 10   -> LOG2 / LOG10 (a compiled port calls log2/log10 directly)
-      - other constant base    -> LOG + MUL (a port computes log(x) * C, with C = 1/log(base)
-                                  folded at compile time); C is itself a constant, so the
-                                  identity folds apply to the multiply: C = 1.0 (base e on a
-                                  libm that rounds log(e) to exactly 1.0) drops it, C = -1.0
-                                  makes it a bare sign flip (MINUS)
-      - CountedFloat base      -> genuinely runtime: a port computes log(x)/log(base), so
-                                  LOG per CountedFloat operand + DIV
-    As everywhere in the counting model, only operations touching CountedFloat values are counted:
-    any runtime input to the counted algorithm should itself be a CountedFloat; whatever remains a
-    plain float is by definition not part of the core algorithm and/or precomputable.
+    - no base: LOG
+    - a constant base of 2 or 10: LOG2 or LOG10, because the compiled port calls `log2` or `log10`
+    - any other constant base: LOG + MUL, because the compiled port computes `log(x) * C`, with the constant
+      `C = 1/log(base)`. If C is 1.0, as for base `math.e`, only LOG counts. If C is -1.0, MINUS replaces MUL.
+    - a `CountedFloat` base: LOG + DIV, and another LOG if x is a `CountedFloat` too, because the compiled
+      port computes `log(x) / log(base)`
+
+    The entry log-constant-base-folds of docs/cost_model_interpretations.md gives the reasons.
     """
     if base is _NO_BASE:
         if type(x) is CountedFloat:
-            result = math_originals.log(x)  # compute first: domain error (x <= 0) raises before counting
+            result = math_originals.log(x)  # x <= 0 raises an error
             try:
                 _TLS.flop_counts.LOG += 1
             except AttributeError:  # first counted op on this thread
@@ -68,11 +61,11 @@ def math_log(  # noqa: C901 -- branches mirror the per-log-variant counting rule
             return float.__new__(CountedFloat, result)
         else:
             return math_originals.log(x)
-    # computed first: raises per stdlib contract before anything is counted
+    # x <= 0, base <= 0 or a base of 1 raises an error
     result = math_originals.log(x, base)
     if not (type(x) is CountedFloat or type(base) is CountedFloat):
-        # settle the uncountable case before touching the counter: fetching it on a thread that
-        # counted nothing would allocate that thread's state for no reason
+        # This returns before the lookup of the counts, which would create the state of a thread that never
+        # counted.
         return result
     try:
         cnt: CountsTarget = _TLS.flop_counts
@@ -94,9 +87,8 @@ def math_log(  # noqa: C901 -- branches mirror the per-log-variant counting rule
             cnt.LOG10 += 1
     else:
         if type(x) is CountedFloat:
-            # the port precomputes C = 1/log(base) and multiplies by it; a C of exactly +/-1.0
-            # identity-folds like any constant multiplier. Computing log(base) here mirrors that
-            # compile-time evaluation — as for every fold, the observed value decides
+            # C is 1/log(base). Whether C is exactly 1.0 or -1.0 depends on the C library, so the value of
+            # log(base) on this computer decides.
             log_of_base = math_originals.log(float(base))
             if log_of_base == 1.0:
                 cnt.note("const base -> log(x); the 1/log(base) multiplier is 1.0 and folds away")
@@ -109,33 +101,29 @@ def math_log(  # noqa: C901 -- branches mirror the per-log-variant counting rule
                 cnt.note("const base -> log(x) * 1/log(base)")
                 cnt.LOG += 1
                 cnt.MUL += 1
-    # the guard above already established that at least one operand is counted
     return float.__new__(CountedFloat, result)
 
 
 def math_pow(x: float, y: float) -> float | CountedFloat:
-    """Patch math.pow: stdlib contract (always-float result, ValueError on domain errors).
+    """Return `math.pow(x, y)`, counted like `x ** y`; see `CountedFloat.__pow__` and `CountedFloat.__rpow__`.
 
-    Flop classification is identical to the x**y form (strength reduction for hardcoded int
-    exponents/bases; int operands are compile-time constants and add no I2F) — see
-    CountedFloat.__pow__ / __rpow__.
+    A negative finite x with a fractional y raises a ValueError, where `x ** y` returns a complex number.
     """
     if type(x) is CountedFloat or type(y) is CountedFloat:
-        # computed first: math.pow raises ValueError on domain errors (e.g. negative base with
-        # fractional exponent) and then nothing should be counted
+        # a negative finite x with a fractional y raises an error, for example
         result = math_originals.pow(x, y)
         if type(x) is CountedFloat and type(y) is CountedFloat:
             try:
-                _TLS.flop_counts.POW += 1  # genuinely runtime base and exponent
+                _TLS.flop_counts.POW += 1
             except AttributeError:  # first counted op on this thread
                 _create_thread_state().POW += 1
         elif type(x) is CountedFloat:
             if float(y) == 0.0:
-                return result  # pow(x, 0) is 1.0 for every x: the port's constant, plain and uncounted
+                return result  # the result is the constant 1.0, as in `CountedFloat.__pow__`
             count_pow_with_constant_exponent(y)
         else:
             if float(x) == 1.0:
-                return result  # pow(1, y) is 1.0 for every y: the port's constant, plain and uncounted
+                return result  # the result is the constant 1.0, as in `CountedFloat.__rpow__`
             count_pow_with_constant_base(x)
         return float.__new__(CountedFloat, result)
     else:
@@ -143,25 +131,17 @@ def math_pow(x: float, y: float) -> float | CountedFloat:
 
 
 def math_fma(x: float, y: float, z: float) -> float | CountedFloat:
-    """Patch math.fma: stdlib contract (fused multiply-add, a single rounding).
+    """Return `math.fma(x, y, z)`, counted as FMA.
 
-    This is the one place a fusion is observable from Python, so it is the one place it can be
-    counted; `a*b + c` written as operators is invisible to the interpreter and stays MUL + ADD.
+    When x and y are both constants, the compiled port knows their product and only adds z. This counts ADD,
+    or nothing if the product is -0.0, because adding -0.0 never changes z.
 
-    Flop classification follows the constant-folding convention, treating any non-CountedFloat
-    operand as a compile-time constant:
-      - two constant multiplicands -> their product folds, leaving a compiled port with a bare
-                                      add on the remaining runtime value -> ADD; a product of
-                                      exactly -0.0 folds the add away too (z + (-0.0) is z for
-                                      every z — rule 1 - fma-stays-as-written) and counts nothing, where
-                                      a +0.0 product keeps the ADD ((-0.0) + 0.0 is +0.0)
-      - any other counted operand  -> the port emits one fused instruction -> FMA
-    Once an fma survives, constant *values* are never inspected: the explicit call is the author
-    asking for the fused instruction, and it stays fused.
+    No other constant makes the call cheaper, because the author of the code asked for 1 fused operation
+    (rule 1 - fma-stays-as-written). This function is the only way to count FMA: `x*y + z` always counts MUL +
+    ADD, even though a compiler may fuse the 2 operations.
     """
     if type(x) is CountedFloat or type(y) is CountedFloat or type(z) is CountedFloat:
-        # computed first: math.fma raises ValueError on invalid operand combinations
-        # (e.g. fma(inf, 0.0, z)) and then nothing should be counted
+        # fma(inf, 0.0, z) raises an error, for example
         result = math_originals.fma(x, y, z)
         if type(x) is CountedFloat or type(y) is CountedFloat:
             try:
@@ -169,13 +149,12 @@ def math_fma(x: float, y: float, z: float) -> float | CountedFloat:
             except AttributeError:  # first counted op on this thread
                 _create_thread_state().FMA += 1
         else:
-            product = x * y  # the constant a compiled port folds at compile time (both multiplicands are plain)
+            product = x * y
             if product == 0.0 and _copysign(1.0, product) < 0.0:
-                # a -0.0 product leaves z + (-0.0), which is z for every z, so the port emits
-                # nothing — the same sign-exact identity fold as a written -0.0 addend
+                # adding the constant -0.0 counts nothing, as in `CountedFloat.__add__`
                 return float.__new__(CountedFloat, result)
             try:
-                _TLS.flop_counts.ADD += 1  # x*y is a constant product; only the add survives folding
+                _TLS.flop_counts.ADD += 1
             except AttributeError:  # first counted op on this thread
                 _create_thread_state().ADD += 1
         return float.__new__(CountedFloat, result)
@@ -184,12 +163,11 @@ def math_fma(x: float, y: float, z: float) -> float | CountedFloat:
 
 
 def math_hypot(*coordinates: float) -> float | CountedFloat:
-    """Patch math.hypot: stdlib contract (n-ary since Python 3.8), counted per arity.
+    """Return `math.hypot(*coordinates)`, counted by the number of coordinates.
 
-    Counted as the real overflow-safe algorithm the call executes, at every arity:
-      - 2+ coordinates -> HYPOT + (n-2) HYPOT_XARG: the benchmarked 2-argument base cost plus
-                          the measured per-extra-coordinate slope of the scaled algorithm
-      - 1 coordinate   -> ABS: it computes |x|, and a port emits fabs
+    - 1: ABS, because the result is `|x|`
+    - 2 or more: HYPOT, plus HYPOT_XARG for each coordinate after the second. These 2 flop types price an
+      algorithm that avoids an overflow of the squares, as CPython's does (rule 2 - measurement-fallbacks).
     """
     if not any(type(c) is CountedFloat for c in coordinates):
         return math_originals.hypot(*coordinates)
@@ -209,19 +187,17 @@ def math_hypot(*coordinates: float) -> float | CountedFloat:
 
 
 def math_dist(p: Iterable[float], q: Iterable[float]) -> float | CountedFloat:
-    """Patch math.dist: stdlib contract, counted as the overflow-safe algorithm it executes.
+    """Return `math.dist(p, q)`, counted by the number of dimensions.
 
-    Counted as DIST + (n-2) DIST_XARG for n-dimensional inputs: the benchmarked 2-D base cost
-    (which carries the per-coordinate subtractions in its offset) plus the measured
-    per-extra-coordinate slope. 1-D inputs count SUB + ABS instead: the call computes
-    |p0 - q0| through the same single-coordinate shortcut 1-argument hypot takes, so the
-    port pays the subtract and the fabs, not the scaled 2-D machinery. Iterator inputs are
-    materialized up front (the stdlib accepts them too), so the coordinates can be inspected
-    after computing the result.
+    - 1: SUB + ABS, because the result is `|p[0] - q[0]|`
+    - 2 or more: DIST, plus DIST_XARG for each dimension after the second. These 2 flop types price an
+      algorithm that avoids an overflow of the squares, as CPython's does (rule 2 - measurement-fallbacks).
+
+    An iterator can only be read once, so p and q are copied into lists.
     """
     p_seq = list(p)
     q_seq = list(q)
-    # computed first: raises per stdlib contract (unequal lengths, non-numbers) before counting
+    # unequal lengths raise an error, and so does an element that is not a real number
     result = math_originals.dist(p_seq, q_seq)
     if not any(type(c) is CountedFloat for c in (*p_seq, *q_seq)):
         return result
@@ -241,25 +217,26 @@ def math_dist(p: Iterable[float], q: Iterable[float]) -> float | CountedFloat:
 
 
 def math_prod(iterable: Iterable[float], /, *, start: float = 1) -> float | CountedFloat:
-    """Patch math.prod: stdlib contract, counted as the multiply loop a port emits.
+    """Return `math.prod(iterable, start=start)`, counted as n - 1 MUL for n elements.
 
-    Counts n-1 MUL for n elements, and n when `start` is a CountedFloat (a runtime value, so
-    its multiply is real) or differs from 1: a port seeds its accumulator from the first
-    element, so only a start the port cannot fold opens the loop with a multiply. No element
-    folds, unlike the constant folds of rule 1 — see loops-do-not-fold in docs/cost_model_interpretations.md.
+    The compiled port starts with the first element, so it needs 1 multiplication less than there are
+    elements. It needs n when `start` is a `CountedFloat`, or a constant other than 1.
 
-    Inputs without any CountedFloat are delegated wholesale, preserving int-exactness.
+    An element of 1.0 counts too, unlike a constant 1.0 in `x * 1.0`, because a loop multiplies by every
+    element, whatever its value (rule 1 - loops-do-not-fold).
     """
     values = list(iterable)
     if type(start) is not CountedFloat and not any(type(v) is CountedFloat for v in values):
+        # the elements are passed on unchanged, so the product of ints stays an int
         return math_originals.prod(values, start=start)
-    # unboxed first: the original's own multiplications would otherwise register counts of their own
+    # The elements are converted to plain floats, because the original function uses the `*` operator, which
+    # would count for a `CountedFloat`.
     plain_values = [float(v) if type(v) is CountedFloat else v for v in values]
     if type(start) is CountedFloat:
         plain_start = float(start)
     else:
         plain_start = start
-    # computed first: raises per stdlib contract (non-numeric elements) before anything is counted
+    # an element that is not a real number raises an error
     result = math_originals.prod(plain_values, start=plain_start)
     opens_with_multiply = type(start) is CountedFloat or start != 1
     if opens_with_multiply:
@@ -275,14 +252,11 @@ def math_prod(iterable: Iterable[float], /, *, start: float = 1) -> float | Coun
 
 
 def math_fsum(seq: Iterable[float]) -> float | CountedFloat:
-    """Patch math.fsum: stdlib contract (Shewchuk exact summation), counted as (n-1) ADD.
+    """Return `math.fsum(seq)`, counted as n - 1 ADD for n elements.
 
-    Counts the mathematical reduction, knowingly under-counting fsum's compensation machinery:
-    the exact-summation partials grow and shrink with the data, so the real cost has no per-call
-    constant to price — cost-model rule 3, input-dependent cost
-    (docs/cost_model_rules.md). A prototype that wants compensation costed can write Kahan out in
-    operators and have it counted exactly. The value is computed by the original, so fsum's
-    exactness is untouched.
+    The original function also does extra work to compensate for rounding errors. That work is not counted,
+    because it depends on the values (rule 3 - formula-price-is-fixed). To count the flops of a compensated
+    sum, write it out with operators, for example as a Kahan sum.
     """
     values = list(seq)
     result = math_originals.fsum(values)
@@ -296,24 +270,22 @@ def math_fsum(seq: Iterable[float]) -> float | CountedFloat:
 
 
 def math_sumprod(p: Iterable[float], q: Iterable[float], /) -> float | CountedFloat:
-    """Patch math.sumprod: stdlib contract, counted as the extended-precision algorithm it runs.
+    """Return `math.sumprod(p, q)`, counted as SUMPROD, plus SUMPROD_XELEM for each element after the second.
 
-    CPython's compensated (TripleLength) accumulation is gated on exact-float elements, so
-    counted inputs are unboxed to plain floats before delegating — a CountedFloat anywhere in
-    the inputs would silently reroute the whole call to the generic object path, computing the
-    *naive* sum of products. Counted as SUMPROD + (n-2) SUMPROD_XELEM for n-element inputs:
-    the benchmarked 2-element base (close-out included) plus the measured per-extra-element
-    slope; a 1-element call counts the base alone. Both iterables are materialized up front
-    (the stdlib accepts one-shot iterators too), and inputs without any CountedFloat are
-    delegated to the original wholesale (preserving its int-exactness and fast paths).
+    These 2 flop types price the extended-precision algorithm of the original function
+    (rule 2 - measurement-fallbacks). That function switches to a less exact algorithm when an element is an
+    instance of a subclass of `float`. Each `CountedFloat` is therefore converted to a plain float first.
+
+    An iterator can only be read once, so p and q are copied into lists.
     """
     p_values = list(p)
     q_values = list(q)
     if not any(type(v) is CountedFloat for v in (*p_values, *q_values)):
+        # the elements are passed on unchanged, so the result for ints stays an int
         return math_originals.sumprod(p_values, q_values)
     p_plain = [float(v) if type(v) is CountedFloat else v for v in p_values]
     q_plain = [float(v) if type(v) is CountedFloat else v for v in q_values]
-    # computed first: raises per stdlib contract (unequal lengths, non-numbers) before counting
+    # unequal lengths raise an error, and so does an element that is not a real number
     result = math_originals.sumprod(p_plain, q_plain)
     n = len(p_values)
     try:

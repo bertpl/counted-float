@@ -1,3 +1,5 @@
+"""This module holds the active flop weights, which all code in the process shares."""
+
 from counted_float._core.models import FlopWeights
 
 from .builtin_weights import get_default_consensus_flop_weights

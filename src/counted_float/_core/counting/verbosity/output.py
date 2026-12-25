@@ -1,4 +1,4 @@
-"""Rendering of verbose counting output to stderr."""
+"""This module prints the output of the verbosity levels to stderr."""
 
 from __future__ import annotations
 
@@ -10,12 +10,12 @@ if TYPE_CHECKING:
 # ==================================================================================================
 #  Column widths
 # ==================================================================================================
-# Alignment does the structural work of the output, so the columns are fixed-width: the level tag
-# and the operation are sized to their longest member (a flop type, or a math function that could
-# not be counted), the count column to a four-digit bulk increment, and the rationale column to the
-# longest explanation the counting rules produce. The location closes each line, at whatever width
-# it needs. A longer-than-expected field pushes the rest of its line right rather than being
-# truncated — a misaligned line beats a lost message.
+# The columns have a fixed width, so that the lines are easy to compare. Each one is wide enough for its usual
+# texts: the count column fits a `+` and 4 digits, and the other columns fit most of their names and
+# explanations.
+#
+# The location comes last, and has no fixed width. A text that is longer than its column moves the rest of the
+# line to the right, because cutting it off would lose information.
 _LEVEL_WIDTH = 4
 _OPERATION_WIDTH = 10
 _COUNT_WIDTH = 5
@@ -26,10 +26,10 @@ _RATIONALE_WIDTH = 40
 #  VerbosityWriter
 # ==================================================================================================
 class VerbosityWriter:
-    """Writes one line per counting event to stderr.
+    """A `VerbosityWriter` prints a line to stderr for each event that is reported.
 
-    Output goes through a rich Console, which handles `NO_COLOR` and non-terminal streams by
-    itself, so the color scheme stays decorative: every line reads the same uncolored.
+    It prints with rich, which leaves out the colors when `NO_COLOR` is set, or when stderr is not a terminal.
+    The colors therefore carry no information of their own.
     """
 
     # This dict holds the one writer per process, so that rich's own output lock keeps the lines logged by
@@ -41,52 +41,48 @@ class VerbosityWriter:
     #  Constructor
     # --------------------------------------------------------------------------
     def __init__(self) -> None:
-        # imported here rather than at module level, so that importing this module — which the
-        # counting core does, whatever the verbosity level — costs nothing until a context
-        # actually asks for output
+        """Create a writer; use `shared()` to get the one that all threads use."""
+        # rich is imported here, because `import counted_float` loads this module, and must stay fast for
+        # users who never ask for output.
         from rich.console import Console
 
-        # soft_wrap: these lines are tabular, so they must not be wrapped or cropped to the
-        # terminal width
+        # `soft_wrap` keeps rich from wrapping the lines, or cutting them off, at the width of the terminal.
         self._console: Console = Console(stderr=True, highlight=False, soft_wrap=True)
 
     # --------------------------------------------------------------------------
-    #  Writing events
+    #  Main API
     # --------------------------------------------------------------------------
     def write_flop(self, flop_type: str, count: int, rationale: str, location: str) -> None:
-        """Log a registered flop count.
+        """Print a line about counted flops.
 
         Args:
-            flop_type: Name of the flop type that was counted.
-            count: How many of them the single counting statement registered.
-            rationale: Short explanation of a counting rule that is not self-evident from the
-                source expression; empty when there is nothing to explain.
-            location: `file.py:lineno` of the user code that triggered the count.
+            flop_type: Name of the flop type.
+            count: Number of flops of this type.
+            rationale: Short explanation of the counting rule, or an empty string if the rule is obvious.
+            location: Location of the user code, as `file.py:42`.
         """
         self._write(("INFO", "dim cyan"), flop_type, f"+{count}", rationale, location)
 
     def write_uncounted(self, operation: str, consequence: str, location: str) -> None:
-        """Log an operation that was seen but could not be counted.
-
-        The count column stays empty: that nothing was counted is the point of the line.
+        """Print a line about an operation that can't be counted, with an empty count.
 
         Args:
-            operation: Name of the operation that could not be counted.
-            consequence: Short statement of what the missing count costs.
-            location: `file.py:lineno` of the user code that made the call.
+            operation: Name of the operation.
+            consequence: How the uncounted operation affects the flop count.
+            location: Location of the user code, as `file.py:42`.
         """
-        # yellow is spent only on lines reporting that something is wrong
+        # only lines that report a problem are yellow
         self._write(("WARN", "yellow"), operation, "", consequence, location)
 
     def _write(self, level: tuple[str, str], operation: str, count: str, rationale: str, location: str) -> None:
-        """Write one line, in the fixed columns every line shares.
+        """Print 1 line in columns.
 
         Args:
-            level: The line's level tag and the style to render it in.
-            operation: What the line is about — a flop type, or an operation that was not counted.
-            count: How many flops were registered, rendered as-is; empty when none were.
-            rationale: Short explanation, or empty when there is nothing to explain.
-            location: `file.py:lineno` of the user code the line is about.
+            level: The level tag, and its style.
+            operation: The flop type, or the operation that can't be counted.
+            count: The number of flops as text, or an empty string if nothing was counted.
+            rationale: The explanation, or an empty string.
+            location: Location of the user code, as `file.py:42`.
         """
         from rich.text import Text
 
@@ -95,7 +91,7 @@ class VerbosityWriter:
             Text.assemble(
                 (f"{level_tag:<{_LEVEL_WIDTH}}", level_style),
                 "  ",
-                # the column the eye scans, so it gets weight rather than a hue of its own
+                # the operation is bold, because readers look for it first
                 (f"{operation:<{_OPERATION_WIDTH}}", "bold"),
                 "  ",
                 f"{count:<{_COUNT_WIDTH}}",
@@ -111,9 +107,9 @@ class VerbosityWriter:
     # --------------------------------------------------------------------------
     @classmethod
     def shared(cls) -> VerbosityWriter:
-        """Return the process-wide writer, creating it on first use.
+        """Return the writer that all threads share, and create it at the first call.
 
-        No lock guards the creation. Counting contexts call this method while they open and close, and an
+        No lock protects the creation. Counting contexts call this method while they open and close, and an
         interrupt that arrives while a lock is acquired can leave that lock held forever.
 
         When 2 threads create a writer at the same time, `setdefault` keeps the first one, and both threads
@@ -129,16 +125,12 @@ class VerbosityWriter:
 #  Helpers
 # ==================================================================================================
 def _location_spans(location: str) -> tuple[tuple[str, str], ...]:
-    """Split `file.py:42` into a dim path span and a normal-intensity line-number span.
+    """Split a location such as `file.py:42` into styled parts for rich.
 
-    The line number is what a reader jumps to, so it keeps full intensity while the file name
-    around it recedes.
+    The file name is dimmed and the line number is not, because readers look for the line number.
 
     Args:
-        location: A `file.py:lineno` location, or any string without a line number.
-
-    Returns:
-        Styled spans ready to pass to rich's `Text.assemble`.
+        location: A location as `file.py:42`, or a text without a line number, which is dimmed as a whole.
     """
     file_name, separator, line_number = location.rpartition(":")
     if not separator:

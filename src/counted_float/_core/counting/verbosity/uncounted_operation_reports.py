@@ -1,6 +1,6 @@
-"""Operations that were seen but could not be counted are reported here.
+"""This module reports operations on a `CountedFloat` that can't be counted.
 
-At ERROR verbosity the report is an exception; at WARNING and INFO it is a line on stderr.
+At `Verbosity.ERROR`, the report is an exception. At `WARNING` and `INFO`, it is a line on stderr.
 """
 
 from __future__ import annotations
@@ -9,59 +9,50 @@ from .callsite import format_location, locate_call
 from .levels import Verbosity
 from .output import VerbosityWriter
 
-# _reported holds the call sites written to stderr so far, for the lifetime of the process. Each
-# entry pairs the operation that could not be counted with the exact place it was called from —
-# ("erf", ("/proj/my_algo.py", 42)) — so one operation called from 2 places is 2 findings,
-# while a call site inside a loop stays one however often it runs.
+# This set holds each operation that was reported on stderr, with the line of code that called it, such as
+# ("frexp", ("/proj/my_algo.py", 42)). The same operation on another line is reported again, but a line in a
+# loop is reported only once. This keeps `Verbosity.WARNING` usable for a whole program.
 #
-# A finding belongs to a source line, not to a run or a thread, so reporting it once is enough;
-# reporting each call site once keeps WARNING usable on a full run, not only on a snippet
-# (Python's own warnings default to the same once-per-location rule).
-#
-# The set is shared across threads without a lock: 2 threads racing on one site can at worst
-# report it twice.
+# The set lives as long as the process, and threads share it without a lock. If 2 threads reach the same line
+# at the same time, that line can be reported twice.
 _reported: set[tuple[str, tuple[str, int]]] = set()
 
 
 class UncountedOperationError(RuntimeError):
-    """An operation touched a counted value without being counted, at ERROR verbosity.
+    """This error is raised at `Verbosity.ERROR` by an operation on a `CountedFloat` that can't be counted.
 
     Attributes:
-        operation: Name of the operation that could not be counted, e.g. `"frexp"`.
-        consequence: Short statement of what the missing count costs.
-        location: `file.py:lineno` of the user code that made the call.
+        operation: Name of the operation, such as `"frexp"`.
+        consequence: How the uncounted operation affects the flop count.
+        location: Location of the user code that called the operation, as `file.py:42`.
     """
 
     def __init__(self, operation: str, consequence: str, location: str) -> None:
-        # the fields are RuntimeError's args, so that unpickling restores the error: unpickling
-        # calls the class with its args, and multiprocessing pickles an error to send it from a
-        # worker process back to its parent
+        """Create the error for 1 call of the operation."""
+        # The 3 values are passed to `RuntimeError`, because unpickling an error creates it again from these
+        # arguments. `multiprocessing` pickles an error to send it from a worker process to the parent.
         super().__init__(operation, consequence, location)
         self.operation = operation
         self.consequence = consequence
         self.location = location
 
     def __str__(self) -> str:
-        """Name the operation, the call site, and what the missing count costs."""
+        """Return a message with the operation, the location and the consequence."""
         return f"{self.operation} at {self.location} could not be counted: {self.consequence}"
 
 
 def report_uncounted_operation(level: Verbosity, operation: str, consequence: str) -> None:
-    """Report an operation that touched a counted value without being counted.
+    """Report an operation on a `CountedFloat` that can't be counted.
 
-    At ERROR this raises on every call, so that every test reaching the operation fails, even when
-    the same call site already raised in an earlier test or was already reported at WARNING.
-
-    At WARNING and INFO it writes a line, once per call site for the lifetime of the process.
+    - At `Verbosity.ERROR`, each call raises an error, so that every test that reaches the operation fails.
+    - At `WARNING` and `INFO`, a line is printed, once per line of user code for the whole process.
+    - At `OFF`, nothing happens.
 
     Args:
-        level: The calling thread's verbosity level, as `thread_reporting_level()` returns it;
-            at OFF nothing is reported. The caller reads the level and passes it in, because
-            this package cannot import `thread_counter`, which sits beside it, and because the
-            `math` replacements need the level first, to skip scanning their arguments at OFF.
-        operation: Name of the operation that could not be counted, e.g. `"erf"`.
-        consequence: Short statement of what that costs the count, e.g. that the result comes
-            back as a plain float and stops counting downstream.
+        level: The calling thread's reporting level, from `thread_reporting_level()`. The caller passes it,
+            because this package can't import `thread_counter`, which imports this package itself.
+        operation: Name of the operation, such as `"frexp"`.
+        consequence: How the uncounted operation affects the flop count.
 
     Raises:
         UncountedOperationError: If `level` is ERROR.
@@ -71,9 +62,7 @@ def report_uncounted_operation(level: Verbosity, operation: str, consequence: st
     location = locate_call()
     if level is Verbosity.ERROR:
         raise UncountedOperationError(operation, consequence, format_location(location))
-    # the record is deduplicated on the raw location, so that a call site already reported costs a
-    # tuple and a set lookup — rendering it (and walking pathlib to do so) happens once, on the
-    # first report
+    # The location is formatted only for the first report, because formatting is slower than this lookup.
     key = (operation, location)
     if key in _reported:
         return

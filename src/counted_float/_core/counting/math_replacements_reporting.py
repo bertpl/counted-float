@@ -32,25 +32,25 @@ _UNCOUNTED_MATH: dict[str, str] = {
 
 
 def _make_reporting_replacement(name: str, consequence: str) -> Callable[..., object]:
-    """Build the report-and-delegate replacement for one uninstrumented math function.
+    """Build the replacement of 1 `math` function that can't be counted.
 
     Args:
-        name: Name of the math function to replace.
-        consequence: What the missing count costs, for the reported line.
+        name: Name of the `math` function.
+        consequence: How an uncounted call affects the flop count; this text is part of the report.
 
     Returns:
-        A replacement that reports the call while the calling thread is reporting, and otherwise
-        behaves exactly like the replaced function. At ERROR the report is an exception,
-        raised before the replaced function runs.
+        A function that reports the call if the calling thread reports uncounted operations, and then calls
+        the original function. At `Verbosity.ERROR`, the report is an exception, so the original function is
+        not called.
     """
 
     def replacement(*args: object, **kwargs: object) -> object:
-        # the thread's reporting level is read first: it is OFF for every thread that is not
-        # reporting — one that never counted, runs at level OFF, or is paused (paused operations are
-        # deliberately uncounted, so they are not reported either) — so those threads skip the report
-        # without walking the arguments.
+        """Report the call if needed, and then call the original function."""
+        # The level is tested first, so that a thread that doesn't report skips the loop over the arguments. A
+        # paused thread doesn't report either.
         #
-        # Keyword values are scanned too, because a CountedFloat passed by keyword is not counted either.
+        # Keyword arguments are tested too, because a `CountedFloat` that is passed by keyword is not counted
+        # either.
         level = thread_reporting_level()
         if level is not Verbosity.OFF and any(type(arg) is CountedFloat for arg in (*args, *kwargs.values())):
             report_uncounted_operation(level, name, consequence)
