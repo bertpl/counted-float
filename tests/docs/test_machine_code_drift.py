@@ -4,7 +4,7 @@ Counterpart of the docs-content drift test, for the machine-code listings under 
 the generator recompiles the probes and this test fails on any difference with the committed
 listings. Unlike that test, this one can only run where the listings were generated — the pages
 are committed as ARM64 machine code and need numba to compile — so it skips everywhere else and
-guards the listings on the regen machine rather than in CI.
+guards the listings on the machine that generated them, not in CI.
 """
 
 import os
@@ -26,8 +26,8 @@ GENERATOR = REPO_ROOT / "scripts" / "generate_machine_code_docs.py"
     or not Capability.FLOPS_BENCHMARKING.is_available()
     or os.environ.get("CI") is not None,
     reason="listings are ARM64 machine code, need numba to regenerate, and are pinned to the "
-    "regen machine's toolchain -- CI's macos runners are arm64 too, but their LLVM/numba may "
-    "legitimately generate different code",
+    "toolchain of the machine that generated them -- CI's arm64 runners may legitimately generate "
+    "different code",
 )
 def test_machine_code_listings_match_committed_content():
     """Fails when a probe compiles differently and `make regen-machine-code` was not re-run."""

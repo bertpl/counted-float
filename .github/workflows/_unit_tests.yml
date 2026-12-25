@@ -15,10 +15,15 @@ jobs:
       matrix:
         # Core flop-counting is pure Python, so most combos run on ubuntu. But the CPU-freq
         # detection (psutil) and system-info collection (cpuinfo) paths are OS-dependent, and a
-        # dependency bump can change their behavior on macOS or Windows -- so one matrix job on each keeps
-        # those paths on the pull-request gate rather than only in the manual benchmark workflows.
-        # Combos cover every axis (every supported Python, both resolution ends, extras on/off,
-        # all three OSes) strategically rather than as a full product.
+        # dependency bump can change their behavior on Windows -- so one Windows matrix job runs
+        # those paths in pull-request CI, not only in the manual benchmark workflows.
+        #
+        # The combos cover every value of each axis (supported Python version, dependency resolution,
+        # extras, OS), but not every combination of those values.
+        #
+        # There is no macOS job: GitHub often has no macOS runner free, and because the coverage job
+        # needs every combo to succeed, a missing runner would block merges and releases.
+        # `make release` runs the test suite on the maintainer's Mac.
         #
         # The ubuntu matrix jobs run on arm runners, which are faster. One stays on x86: libm is found
         # through a lookup whose path is architecture-specific, and the FMA probes are checked
@@ -36,7 +41,6 @@ jobs:
           - { os: ubuntu-24.04-arm, python: "3.15", resolution: lowest-direct, all_extras: "true"  }
           - { os: ubuntu-24.04-arm, python: "3.12", resolution: highest,       all_extras: "false" }  # base install: no extras
           - { os: ubuntu-24.04-arm, python: "3.15", resolution: highest,       all_extras: "false" }  # base install: no extras
-          - { os: macos-latest,     python: "3.14", resolution: highest,       all_extras: "true"  }  # OS-dependent CPU paths
           - { os: windows-latest,   python: "3.14", resolution: highest,       all_extras: "true"  }  # OS-dependent CPU paths
           # Free-threaded build: counting state is per-thread, so this matrix job is where the
           # concurrency tests can actually fail for the reason they were written -- without the
