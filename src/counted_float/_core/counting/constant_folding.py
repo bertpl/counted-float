@@ -12,7 +12,7 @@ a rule from that page and an entry of docs/cost_model_interpretations.md.
 
 from __future__ import annotations
 
-from math import frexp as _frexp  # the original function: contexts that report uncounted operations replace math.frexp
+from math import frexp as _frexp  # contexts that report can replace math.frexp, so this keeps the original
 from typing import TYPE_CHECKING
 
 from .thread_counter import _TLS, _create_thread_state
@@ -59,6 +59,8 @@ def count_pow_with_constant_exponent(exponent: float) -> None:
         return
     if value.is_integer() and 2 <= abs(value) <= 16:
         n = abs(int(value))
+        # This is 1 squaring for each binary digit of n after the first, and 1 more multiplication for each of
+        # these digits that is 1.
         n_muls = (n.bit_length() - 1) + bin(n).count("1") - 1
         # every text passed to `note` is a constant string: `note` is also called when nothing is
         # logged, so formatting a text here would slow down those runs too
@@ -89,7 +91,7 @@ def count_div_with_constant_divisor(divisor: float) -> None:
     except AttributeError:  # first counted op on this thread
         cnt: CountsTarget = _create_thread_state()
     if divisor == -1.0:
-        # This test comes before that for the powers of 2, because -1.0 is one of them and would count MUL
+        # This test comes before the test for the powers of 2, because -1.0 is one of them and would count MUL
         # (rule 1 - identity-folds-are-sign-exact).
         cnt.note("constant divisor -1.0 -> sign flip")
         cnt.MINUS += 1
@@ -112,6 +114,8 @@ def count_mul_with_identity_multiplier(multiplier: float) -> None:
     -1.0 counts MINUS, because it only changes the sign (rule 1 - identity-folds-are-sign-exact).
 
     The caller must check that the multiplier is 1.0 or -1.0, because any other value would count MINUS too.
+    This function doesn't check it, so that a multiplication by another constant doesn't pay for a function
+    call.
     """
     if multiplier == 1.0:
         return
@@ -132,8 +136,8 @@ def count_mod_with_constant_divisor(divisor: float) -> None:
     The constant can make only 2 of the 4 operations cheaper, because the other 2 don't use it:
 
     - The division counts as in `x / divisor` (rule 1 - reciprocal-exactness-bound).
-    - The multiplication counts MUL, because the floor is only known at runtime. But it counts nothing for a
-      divisor of 1.0, and MINUS for a divisor of -1.0 (rule 1 - identity-folds-are-sign-exact).
+    - The multiplication counts MUL, because the floor is only known at runtime. But the multiplication counts
+      nothing for a divisor of 1.0, and MINUS for a divisor of -1.0 (rule 1 - identity-folds-are-sign-exact).
     - The floor counts RND, and the subtraction counts SUB.
     """
     # At Verbosity.INFO, each increment prints a line, so the order of the increments is visible to

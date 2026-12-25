@@ -1,4 +1,7 @@
-"""This module computes the geometric mean of the flop weights of many CPUs, level by level."""
+"""This module averages the flop weights of many CPUs, at each level of a hierarchy.
+
+The levels include the CPU family and the architecture, such as x86.
+"""
 
 from __future__ import annotations
 

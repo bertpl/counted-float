@@ -42,7 +42,7 @@ if TYPE_CHECKING:
 # ==================================================================================================
 def math_sqrt(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.sqrt(x)  # raises for x < 0
+        result = math_originals.sqrt(x)  # x < 0 raises an error
         try:
             _TLS.flop_counts.SQRT += 1
         except AttributeError:  # first counted op on this thread
@@ -66,7 +66,7 @@ def math_cbrt(x: float) -> float | CountedFloat:
 
 def math_log2(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.log2(x)  # raises for x <= 0
+        result = math_originals.log2(x)  # x <= 0 raises an error
         try:
             _TLS.flop_counts.LOG2 += 1
         except AttributeError:  # first counted op on this thread
@@ -78,7 +78,7 @@ def math_log2(x: float) -> float | CountedFloat:
 
 def math_log10(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.log10(x)  # raises for x <= 0
+        result = math_originals.log10(x)  # x <= 0 raises an error
         try:
             _TLS.flop_counts.LOG10 += 1
         except AttributeError:  # first counted op on this thread
@@ -90,7 +90,7 @@ def math_log10(x: float) -> float | CountedFloat:
 
 def math_exp(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.exp(x)  # raises on overflow
+        result = math_originals.exp(x)  # an overflow raises an error
         try:
             _TLS.flop_counts.EXP += 1
         except AttributeError:  # first counted op on this thread
@@ -102,7 +102,7 @@ def math_exp(x: float) -> float | CountedFloat:
 
 def math_exp2(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.exp2(x)  # raises on overflow
+        result = math_originals.exp2(x)  # an overflow raises an error
         try:
             _TLS.flop_counts.EXP2 += 1
         except AttributeError:  # first counted op on this thread
@@ -114,7 +114,7 @@ def math_exp2(x: float) -> float | CountedFloat:
 
 def math_sin(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.sin(x)  # raises for an infinite x
+        result = math_originals.sin(x)  # an infinite x raises an error
         try:
             _TLS.flop_counts.SIN += 1
         except AttributeError:  # first counted op on this thread
@@ -126,7 +126,7 @@ def math_sin(x: float) -> float | CountedFloat:
 
 def math_cos(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.cos(x)  # raises for an infinite x
+        result = math_originals.cos(x)  # an infinite x raises an error
         try:
             _TLS.flop_counts.COS += 1
         except AttributeError:  # first counted op on this thread
@@ -138,7 +138,7 @@ def math_cos(x: float) -> float | CountedFloat:
 
 def math_tan(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.tan(x)  # raises for an infinite x
+        result = math_originals.tan(x)  # an infinite x raises an error
         try:
             _TLS.flop_counts.TAN += 1
         except AttributeError:  # first counted op on this thread
@@ -150,7 +150,7 @@ def math_tan(x: float) -> float | CountedFloat:
 
 def math_asin(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.asin(x)  # raises for |x| > 1
+        result = math_originals.asin(x)  # |x| > 1 raises an error
         try:
             _TLS.flop_counts.ASIN += 1
         except AttributeError:  # first counted op on this thread
@@ -162,7 +162,7 @@ def math_asin(x: float) -> float | CountedFloat:
 
 def math_acos(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.acos(x)  # raises for |x| > 1
+        result = math_originals.acos(x)  # |x| > 1 raises an error
         try:
             _TLS.flop_counts.ACOS += 1
         except AttributeError:  # first counted op on this thread
@@ -198,7 +198,7 @@ def math_atan2(y: float, x: float) -> float | CountedFloat:
 
 def math_expm1(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.expm1(x)  # raises on overflow
+        result = math_originals.expm1(x)  # an overflow raises an error
         try:
             _TLS.flop_counts.EXPM1 += 1
         except AttributeError:  # first counted op on this thread
@@ -210,7 +210,7 @@ def math_expm1(x: float) -> float | CountedFloat:
 
 def math_log1p(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.log1p(x)  # raises for x <= -1
+        result = math_originals.log1p(x)  # x <= -1 raises an error
         try:
             _TLS.flop_counts.LOG1P += 1
         except AttributeError:  # first counted op on this thread
@@ -222,7 +222,7 @@ def math_log1p(x: float) -> float | CountedFloat:
 
 def math_fmod(x: float, y: float) -> float | CountedFloat:
     if type(x) is CountedFloat or type(y) is CountedFloat:
-        result = math_originals.fmod(x, y)  # raises for y == 0 and for an infinite x
+        result = math_originals.fmod(x, y)  # y == 0 or an infinite x raises an error
         try:
             _TLS.flop_counts.FMOD += 1
         except AttributeError:  # first counted op on this thread
@@ -234,7 +234,7 @@ def math_fmod(x: float, y: float) -> float | CountedFloat:
 
 def math_remainder(x: float, y: float) -> float | CountedFloat:
     if type(x) is CountedFloat or type(y) is CountedFloat:
-        result = math_originals.remainder(x, y)  # raises for y == 0 and for an infinite x
+        result = math_originals.remainder(x, y)  # y == 0 or an infinite x raises an error
         try:
             _TLS.flop_counts.REMAINDER += 1
         except AttributeError:  # first counted op on this thread
@@ -258,7 +258,7 @@ def math_fabs(x: float) -> float | CountedFloat:
 
 def math_sinh(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.sinh(x)  # raises on overflow
+        result = math_originals.sinh(x)  # an overflow raises an error
         try:
             _TLS.flop_counts.SINH += 1
         except AttributeError:  # first counted op on this thread
@@ -270,7 +270,7 @@ def math_sinh(x: float) -> float | CountedFloat:
 
 def math_cosh(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.cosh(x)  # raises on overflow
+        result = math_originals.cosh(x)  # an overflow raises an error
         try:
             _TLS.flop_counts.COSH += 1
         except AttributeError:  # first counted op on this thread
@@ -306,7 +306,7 @@ def math_asinh(x: float) -> float | CountedFloat:
 
 def math_acosh(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.acosh(x)  # raises for x < 1
+        result = math_originals.acosh(x)  # x < 1 raises an error
         try:
             _TLS.flop_counts.ACOSH += 1
         except AttributeError:  # first counted op on this thread
@@ -318,7 +318,7 @@ def math_acosh(x: float) -> float | CountedFloat:
 
 def math_atanh(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.atanh(x)  # raises for |x| >= 1
+        result = math_originals.atanh(x)  # |x| >= 1 raises an error
         try:
             _TLS.flop_counts.ATANH += 1
         except AttributeError:  # first counted op on this thread
@@ -330,7 +330,7 @@ def math_atanh(x: float) -> float | CountedFloat:
 
 def math_gamma(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.gamma(x)  # raises for 0, -1, -2, ... and on overflow
+        result = math_originals.gamma(x)  # 0, -1, -2, ... and an overflow raise an error
         try:
             _TLS.flop_counts.GAMMA += 1
         except AttributeError:  # first counted op on this thread
@@ -342,7 +342,7 @@ def math_gamma(x: float) -> float | CountedFloat:
 
 def math_lgamma(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
-        result = math_originals.lgamma(x)  # raises for 0, -1, -2, ... and on overflow
+        result = math_originals.lgamma(x)  # 0, -1, -2, ... and an overflow raise an error
         try:
             _TLS.flop_counts.LGAMMA += 1
         except AttributeError:  # first counted op on this thread
@@ -380,7 +380,7 @@ def math_degrees(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.degrees(x)
         try:
-            _TLS.flop_counts.MUL += 1  # x * (180/pi), where 180/pi is a constant
+            _TLS.flop_counts.MUL += 1  # the compiled port computes x * (180/pi), where 180/pi is a constant
         except AttributeError:  # first counted op on this thread
             _create_thread_state().MUL += 1
         return float.__new__(CountedFloat, result)
@@ -392,7 +392,7 @@ def math_radians(x: float) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.radians(x)
         try:
-            _TLS.flop_counts.MUL += 1  # x * (pi/180), where pi/180 is a constant
+            _TLS.flop_counts.MUL += 1  # the compiled port computes x * (pi/180), where pi/180 is a constant
         except AttributeError:  # first counted op on this thread
             _create_thread_state().MUL += 1
         return float.__new__(CountedFloat, result)
@@ -510,7 +510,7 @@ def math_isclose(a: float, b: float, **kwargs: float) -> bool:
 
     The call also counts when only a tolerance is a `CountedFloat`.
     """
-    # raises for a negative tolerance, and for an argument that is not a number
+    # a negative tolerance raises an error, and so does an argument that is not a real number
     result = math_originals.isclose(a, b, **kwargs)
     if type(a) is CountedFloat or type(b) is CountedFloat or any(type(v) is CountedFloat for v in kwargs.values()):
         try:
@@ -565,7 +565,7 @@ def math_signbit(x: float, /) -> bool:
     """Return `math.signbit(x)`, counted as COMP.
 
     The formula `x < 0.0` would be wrong for -0.0. The formula `copysign(1.0, x) < 0.0` is right, but its
-    `copysign` is only needed to make the sign visible to the comparison, so only the comparison counts
+    `copysign` is only needed because a comparison treats -0.0 and 0.0 as equal, so only the comparison counts
     (rule 3 - classifiers-price-their-question).
     """
     if type(x) is CountedFloat:

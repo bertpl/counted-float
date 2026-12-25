@@ -23,11 +23,12 @@ class UncountedOperationError(RuntimeError):
 
     Attributes:
         operation: Name of the operation, such as `"frexp"`.
-        consequence: What it means for the count that the operation is not counted.
+        consequence: How the uncounted operation affects the flop count.
         location: Location of the user code that called the operation, as `file.py:42`.
     """
 
     def __init__(self, operation: str, consequence: str, location: str) -> None:
+        """Create the error for 1 call of the operation."""
         # The 3 values are passed to `RuntimeError`, because unpickling an error creates it again from these
         # arguments. `multiprocessing` pickles an error to send it from a worker process to the parent.
         super().__init__(operation, consequence, location)
@@ -51,7 +52,7 @@ def report_uncounted_operation(level: Verbosity, operation: str, consequence: st
         level: The level at which the calling thread reports, from `thread_reporting_level()`. The caller
             passes it, because this package can't import `thread_counter`, which imports this package itself.
         operation: Name of the operation, such as `"frexp"`.
-        consequence: What it means for the count that the operation is not counted.
+        consequence: How the uncounted operation affects the flop count.
 
     Raises:
         UncountedOperationError: If `level` is ERROR.

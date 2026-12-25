@@ -1,4 +1,4 @@
-"""This module holds the active flop weights, which are 1 value for the whole process."""
+"""This module holds the active flop weights, which all code in the process shares."""
 
 from counted_float._core.models import FlopWeights
 

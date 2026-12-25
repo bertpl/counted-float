@@ -93,7 +93,7 @@ class BuiltInData:
 #  Flop weights
 # ==================================================================================================
 def get_default_consensus_flop_weights(rounding_mode: RoundingMode | None = "10%") -> FlopWeights:
-    """Get the default flop weights: the consensus, which is the geometric mean, of all built-in data.
+    """Get the default consensus flop weights, which are the geometric mean of all built-in data.
 
     These are the weights of `get_builtin_flop_weights` without a key filter.
 

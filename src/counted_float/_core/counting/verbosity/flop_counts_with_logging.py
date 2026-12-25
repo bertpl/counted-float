@@ -15,12 +15,13 @@ if TYPE_CHECKING:
 #  FlopCountsWithLogging
 # ==================================================================================================
 class FlopCountsWithLogging:
-    """A `FlopCountsWithLogging` adds each flop to the counts that it wraps, and prints a line about it.
+    """A `FlopCountsWithLogging` adds each flop to the wrapped counts, and prints a line about the flop.
 
     While a thread counts at `Verbosity.INFO`, its flops go to this object, not directly to its `FlopCounts`
     (see `thread_counter`). Both have a field per flop type, so the code that counts a flop runs the same
-    statement, such as `counts.ADD += 1`, at every level. It therefore needs no test of the level, which would
-    slow down the counting when nothing is logged.
+    statement, such as `counts.ADD += 1`, at every level.
+
+    That code therefore needs no test of the level, which would slow down the counting when nothing is logged.
     """
 
     __slots__ = ("_counts", "_pending_rationale", "_writer")

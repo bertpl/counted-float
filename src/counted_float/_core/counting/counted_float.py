@@ -20,7 +20,7 @@ rule from that page and an entry of docs/cost_model_interpretations.md.
 from __future__ import annotations
 
 import operator
-from math import copysign as _copysign  # the original function: contexts replace math.copysign
+from math import copysign as _copysign  # contexts replace math.copysign, so this keeps the original
 from typing import TYPE_CHECKING, SupportsIndex, final
 
 from .constant_folding import (
@@ -98,7 +98,7 @@ class CountedFloat(float):
         Args:
             value: The number to convert; a bool is an int.
         """
-        instance = super().__new__(cls, float(value))  # raises for an int that is too large
+        instance = super().__new__(cls, float(value))  # an int that is too large raises an error
         if isinstance(value, int):
             try:
                 _TLS.flop_counts.I2F += 1
@@ -125,7 +125,7 @@ class CountedFloat(float):
     #  Other methods of float
     # --------------------------------------------------------------------------
     # `imag` is not overridden. It is +0.0 for every value, so it is a constant for the compiled port, and a
-    # plain float is the right result (docs/cost_model_rules.md, section III).
+    # plain float is the right result (docs/cost_model_rules.md, "How the port is built").
     @property
     def real(self) -> CountedFloat:
         """Return the value itself, which is the real part of any real number.
@@ -143,9 +143,10 @@ class CountedFloat(float):
         """Return whether the value is a whole number, counted as RND + COMP.
 
         CPython computes `floor(x) == x`, and so does the compiled port. The floor counts RND, not F2I,
-        because its result is a float. For infinity and NaN, CPython returns before it computes anything, but
-        the count is the same, because the price of a call doesn't depend on the value
-        (docs/cost_model_rules.md, section IV).
+        because its result is a float.
+
+        For infinity and NaN, CPython returns before it computes anything. The count is still the same,
+        because the price of a call doesn't depend on the value (docs/cost_model_rules.md, "The rules").
         """
         result = float.is_integer(self)
         try:
@@ -161,10 +162,11 @@ class CountedFloat(float):
 
         Taking a float apart is integer work, which the cost model doesn't price. But dividing the 2 integers
         gives a plain float, whose operations are not counted either. The call is therefore reported like a
-        call of `math.frexp`: at the level that `thread_reporting_level` returns.
+        call of `math.frexp`: at the verbosity level of the calling thread, and not at all while its counting
+        is paused.
 
         Raises:
-            UncountedOperationError: If that level is ERROR.
+            UncountedOperationError: If the thread's verbosity level is ERROR, and its counting is not paused.
         """
         report_uncounted_operation(
             thread_reporting_level(), "float.as_integer_ratio", "its integer parts re-enter float math uncounted"
@@ -278,12 +280,14 @@ class CountedFloat(float):
         - 0: RND, and the result is a `CountedFloat`
         - any other value: MUL + RND + DIV, and the result is a `CountedFloat`
 
-        For any other value, the compiled port multiplies by a power of 10, rounds, and divides by it again.
-        The division doesn't become a multiplication, because a power of 10 has no exact reciprocal. CPython
-        itself rounds with a decimal conversion, but its cost depends on the value, so the cost model leaves
-        it out (docs/cost_model_pricing.md, "Decomposed operations").
+        For any other value, the compiled port multiplies by a power of 10, rounds, and divides by the same
+        power of 10. The division doesn't become a multiplication, because a power of 10 has no exact
+        reciprocal.
+
+        CPython itself rounds with a decimal conversion. The cost of that conversion depends on the value, so
+        the cost model leaves it out (docs/cost_model_pricing.md, "Decomposed operations").
         """
-        result = float.__round__(self, n)  # raises for infinity and NaN when n is None
+        result = float.__round__(self, n)  # infinity and NaN raise an error when n is None
         if n is None:
             try:
                 _TLS.flop_counts.F2I += 1
@@ -309,7 +313,7 @@ class CountedFloat(float):
 
     def __floor__(self) -> int:
         """Return `math.floor(x)`, counted as F2I."""
-        result = float.__floor__(self)  # raises for infinity and NaN
+        result = float.__floor__(self)  # infinity and NaN raise an error
         try:
             _TLS.flop_counts.F2I += 1
         except AttributeError:  # first counted op on this thread
@@ -318,7 +322,7 @@ class CountedFloat(float):
 
     def __ceil__(self) -> int:
         """Return `math.ceil(x)`, counted as F2I."""
-        result = float.__ceil__(self)  # raises for infinity and NaN
+        result = float.__ceil__(self)  # infinity and NaN raise an error
         try:
             _TLS.flop_counts.F2I += 1
         except AttributeError:  # first counted op on this thread
@@ -327,7 +331,7 @@ class CountedFloat(float):
 
     def __int__(self) -> int:
         """Return `int(x)`, counted as F2I."""
-        result = float.__int__(self)  # raises for infinity and NaN
+        result = float.__int__(self)  # infinity and NaN raise an error
         try:
             _TLS.flop_counts.F2I += 1
         except AttributeError:  # first counted op on this thread
@@ -336,7 +340,7 @@ class CountedFloat(float):
 
     def __trunc__(self) -> int:
         """Return `math.trunc(x)`, counted as F2I."""
-        result = float.__trunc__(self)  # raises for infinity and NaN
+        result = float.__trunc__(self)  # infinity and NaN raise an error
         try:
             _TLS.flop_counts.F2I += 1
         except AttributeError:  # first counted op on this thread
@@ -607,7 +611,7 @@ class CountedFloat(float):
         if result is NotImplemented:
             return NotImplemented
         if not isinstance(result, float):
-            return result  # a complex number
+            return result  # the result is a complex number
         if type(other) is CountedFloat:
             try:
                 _TLS.flop_counts.POW += 1
@@ -615,7 +619,7 @@ class CountedFloat(float):
                 _create_thread_state().POW += 1
         else:
             if float(other) == 0.0:
-                return result  # the constant 1.0
+                return result  # the result is the constant 1.0
             count_pow_with_constant_exponent(other)
         return float.__new__(CountedFloat, result)
 
@@ -632,7 +636,7 @@ class CountedFloat(float):
         if result is NotImplemented:
             return NotImplemented
         if not isinstance(result, float):
-            return result  # a complex number
+            return result  # the result is a complex number
         if type(other) is CountedFloat:
             try:
                 _TLS.flop_counts.POW += 1
@@ -640,7 +644,7 @@ class CountedFloat(float):
                 _create_thread_state().POW += 1
         else:
             if float(other) == 1.0:
-                return result  # the constant 1.0
+                return result  # the result is the constant 1.0
             count_pow_with_constant_base(other)
         return float.__new__(CountedFloat, result)
 
@@ -659,7 +663,7 @@ class CountedFloat(float):
             """
             # The name is looked up at runtime, because the type stubs of older Python versions don't have it.
             float_from_number = getattr(float, "from_number")  # noqa: B009
-            result = float_from_number(number)  # raises for anything that is not a number
+            result = float_from_number(number)  # a string or a complex number raises an error
             if isinstance(number, int):
                 try:
                     _TLS.flop_counts.I2F += 1

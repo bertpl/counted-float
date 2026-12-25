@@ -61,23 +61,24 @@ class FlopCountingContext:
 
         Args:
             verbosity: What the context reports while its with-block is open. The level applies to the whole
-                thread. A context that is opened inside the block therefore replaces it with its own level,
+                thread. A context that is opened inside the block therefore replaces this level with its own,
                 even with `Verbosity.OFF`, until that context closes.
         """
-        # The level of this context, and the thread's level that it replaces while its block is open
+        # `_verbosity` is the level of this context. `_replaced_verbosity` is the thread's level from before
+        # the block, which closing the block restores.
         self._verbosity: Verbosity = verbosity
         self._replaced_verbosity: Verbosity = Verbosity.OFF
 
-        # Whether the thread's flops count for this context now. They do from the start of the block to its
-        # end, except between `pause()` and `resume()`.
+        # This flag tells whether the thread's flops count for this context now. They do from the start of the
+        # block to its end, except between `pause()` and `resume()`.
         self._active: bool = False
 
-        # The number of open with-blocks of this instance. Only the outermost block starts and stops the
-        # counting, so entering the instance again inside its own block doesn't interrupt the count.
+        # This is the number of open with-blocks of this instance. Only the outermost block starts and stops
+        # the counting, so entering the instance again inside its own block doesn't interrupt the count.
         self._depth: int = 0
 
-        # The identifier of the thread that opened the outermost with-block, or None while no block is open.
-        # After the block has closed, another thread can open the instance.
+        # This is the identifier of the thread that opened the outermost with-block, or None while no block is
+        # open. After the block has closed, another thread can open the instance.
         self._owner_ident: int | None = None
 
         # The count of this context is:
@@ -104,8 +105,8 @@ class FlopCountingContext:
             RuntimeError: If this context is counting on another thread than the calling one.
         """
         if self._active:
-            # This count comes from the counter of the calling thread, so that must be the thread that opened
-            # the context. The subtotal belongs to the context itself, so any thread can read it.
+            # This count comes from the counter of the calling thread, so the calling thread must be the one
+            # that opened the context. The subtotal belongs to the context itself, so any thread can read it.
             self._require_owner_thread()
             return THREAD_COUNTER.flop_counts() - self._cnt_start_snapshot
         else:
@@ -143,8 +144,8 @@ class FlopCountingContext:
         Outside the block, `math` may not be patched, so resuming there would count the operators but not the
         `math` functions.
 
-        Exiting there would set the thread's verbosity to a level from before this context opened, which could
-        stop the reporting of another context that is still open.
+        Calling `__exit__` outside the block would set the thread's verbosity to a level from before this
+        context opened, which could stop the reporting of another context that is still open.
 
         Args:
             action: Name of the attempted operation, for the error message.
@@ -284,10 +285,11 @@ class PauseFlopCounting:
 
     def __init__(self) -> None:
         """Create a pause that has not started yet."""
-        # Whether the thread was counting before the block; closing the block restores that state
+        # This flag tells whether the thread was counting before the block; closing the block restores that
+        # state.
         self._was_active: bool = False
 
-        # The identifier of the thread that entered the block, or None while no block is open
+        # This is the identifier of the thread that entered the block, or None while no block is open.
         self._owner_ident: int | None = None
 
     def __enter__(self) -> Self:

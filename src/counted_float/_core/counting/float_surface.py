@@ -2,9 +2,12 @@
 
 A test checks that every name in `dir(float)` is either overridden in `CountedFloat` or listed here, and that
 nothing else is listed. It therefore fails when a new Python version adds a member to `float`, which would
-otherwise go uncounted without notice. `math_surface` does the same for the functions of `math`.
+otherwise go uncounted without notice.
 
-The members are in 2 tables, by the class that defines them, because a change means something else for each:
+`math_surface` does the same for the functions of `math`.
+
+The members are in 2 tables, by the class that defines them, because a new Python version can change both
+classes, with different effects:
 
 - A member that `float` defines may compute a value, so a change can affect the counting.
 - A member that `object` defines computes no float value, so a change doesn't affect the counting.
@@ -65,9 +68,9 @@ if hasattr(float, "__getformat__"):
 # These members are defined by `object`. None of them computes a float value.
 _OBJECT_PLUMBING = "object plumbing: computes no float value"
 
-# The test accepts either class as the one that defines these members. `float` defines a `__getattribute__` of
-# its own up to Python 3.12.4, and inherits that of `object` from 3.12.5 on (CPython gh-117482). Both behave
-# the same.
+# For the members in this set, the test accepts either `float` or `object` as the class that defines them.
+# `float` defines a `__getattribute__` of its own up to Python 3.12.4, and inherits that of `object` from
+# 3.12.5 on (CPython gh-117482). Both behave the same.
 _PROVENANCE_VARIES_BY_VERSION = frozenset({"__getattribute__"})
 _OBJECT_DEFINED_UNPATCHED: dict[str, str] = {
     "__class__": _OBJECT_PLUMBING,

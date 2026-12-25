@@ -36,7 +36,7 @@ def _make_reporting_replacement(name: str, consequence: str) -> Callable[..., ob
 
     Args:
         name: Name of the `math` function.
-        consequence: What it means for the count that a call is not counted; this text is part of the report.
+        consequence: How an uncounted call affects the flop count; this text is part of the report.
 
     Returns:
         A function that reports the call if the calling thread reports uncounted operations, and then calls

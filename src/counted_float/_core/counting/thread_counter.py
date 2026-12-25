@@ -17,7 +17,7 @@ The alias points at 1 of 3 objects:
 
 Code that counts a flop only uses the alias, so it needs no test for a pause or a verbosity level.
 
-Code that looks at the state has 2 rules to follow, because the alias can point at the third object:
+Code that looks at the state has 2 rules to follow, because the alias can point at a `FlopCountsWithLogging`:
 
 - To find out whether the thread is paused, compare the alias with `flop_counts_inactive`, never with
   `flop_counts_active`. `is_active()` and `thread_reporting_level()` do this for all other code.
@@ -35,7 +35,7 @@ these statements:
 The `except` branch runs at most once per thread, when the thread has no state yet. It creates the state, and
 also counts the flop. Without an exception, the `try` costs nothing.
 
-All other code runs rarely, and uses the methods of `THREAD_COUNTER`.
+All other code runs rarely, and uses `thread_reporting_level()` or the methods of `THREAD_COUNTER`.
 
 The state is in a `threading.local`, because context variables (`contextvars`) are not separate per thread:
 `asyncio.to_thread` passes them on, so 2 threads could change the same counts. And `asyncio` runs each task
@@ -77,8 +77,8 @@ def _create_thread_state() -> CountsTarget:
 def thread_reporting_level() -> Verbosity:
     """Return the level at which the calling thread reports operations that can't be counted.
 
-    This is the thread's verbosity level, or OFF while the thread is paused: operations during a pause are not
-    counted on purpose, so there is nothing to report.
+    This is the thread's verbosity level, or OFF while the thread is paused: a pause leaves operations out of
+    the count on purpose, so there is nothing to report.
 
     A thread without a state gets OFF, and no state is created for it. The replacements of `math` functions
     call this function on any thread, also on one that never counts.
@@ -120,6 +120,8 @@ class ThreadLocalFlopCounter:
 
         At `Verbosity.INFO`, this is a new `FlopCountsWithLogging` around the thread's counts. At every other
         level, it is the counts themselves.
+
+        Call this method only when the thread has a state, because it doesn't create one.
         """
         if _TLS.verbosity is not Verbosity.INFO:
             return _TLS.flop_counts_active
@@ -137,7 +139,11 @@ class ThreadLocalFlopCounter:
         _TLS.flop_counts = self.counts_target_for_verbosity()
 
     def reset(self) -> None:
-        """Set all counts of the calling thread to 0, and end a pause."""
+        """Set all counts of the calling thread to 0, and end a pause.
+
+        Don't call this method while a `FlopCountingContext` is counting on this thread. The context computes
+        its count from these counts, so its count would be wrong.
+        """
         self._ensure()
         _TLS.flop_counts_active.reset()
         _TLS.flop_counts = self.counts_target_for_verbosity()
@@ -187,5 +193,4 @@ class ThreadLocalFlopCounter:
         return previous
 
 
-# All code that doesn't count a flop itself uses this instance.
 THREAD_COUNTER = ThreadLocalFlopCounter()

@@ -1,4 +1,4 @@
-"""This module finds the line of user code that a report is about, and formats it for printing.
+"""This module finds the reported line of user code, and formats its location for printing.
 
 Finding and formatting are 2 functions, because an uncounted operation is reported only once per line of code.
 Every such operation needs its location, to look up whether it was reported before, but only the first one is

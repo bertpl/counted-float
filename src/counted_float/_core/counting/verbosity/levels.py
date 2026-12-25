@@ -11,8 +11,8 @@ class Verbosity(StrEnum):
     - `INFO` also prints a line for each statement that counts flops. The line holds the location in the code,
       and a short explanation where the counting rule is not obvious.
     - `ERROR` raises an `UncountedOperationError` at each operation that `WARNING` would report, so that a
-      test fails when it reaches one. It prints nothing, unlike the `ERROR` level of Python's `logging`, which
-      prints a part of the `WARNING` lines.
+      test fails when it reaches one. This level prints nothing, unlike the `ERROR` level of Python's
+      `logging`, which prints a part of the `WARNING` lines.
 
     A thread has 1 level at a time, so `ERROR` can't be combined with `INFO`.
     """

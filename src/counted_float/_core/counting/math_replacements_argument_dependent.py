@@ -15,7 +15,7 @@ the reasons, and explains the terms in the docstrings below.
 from __future__ import annotations
 
 import math
-from math import copysign as _copysign  # the original function: contexts replace math.copysign
+from math import copysign as _copysign  # contexts replace math.copysign, so this keeps the original
 from typing import TYPE_CHECKING
 
 from . import math_originals
@@ -53,7 +53,7 @@ def math_log(  # noqa: C901 -- branches mirror the per-log-variant counting rule
     """
     if base is _NO_BASE:
         if type(x) is CountedFloat:
-            result = math_originals.log(x)  # raises for x <= 0
+            result = math_originals.log(x)  # x <= 0 raises an error
             try:
                 _TLS.flop_counts.LOG += 1
             except AttributeError:  # first counted op on this thread
@@ -61,7 +61,7 @@ def math_log(  # noqa: C901 -- branches mirror the per-log-variant counting rule
             return float.__new__(CountedFloat, result)
         else:
             return math_originals.log(x)
-    # raises for x <= 0 or base <= 0, and for a base of 1
+    # x <= 0, base <= 0 or a base of 1 raises an error
     result = math_originals.log(x, base)
     if not (type(x) is CountedFloat or type(base) is CountedFloat):
         # This returns before the lookup of the counts, which would create the state of a thread that never
@@ -110,7 +110,7 @@ def math_pow(x: float, y: float) -> float | CountedFloat:
     A negative x with a fractional y raises a ValueError, where `x ** y` returns a complex number.
     """
     if type(x) is CountedFloat or type(y) is CountedFloat:
-        # raises for a negative x with a fractional y, for example
+        # a negative x with a fractional y raises an error, for example
         result = math_originals.pow(x, y)
         if type(x) is CountedFloat and type(y) is CountedFloat:
             try:
@@ -119,11 +119,11 @@ def math_pow(x: float, y: float) -> float | CountedFloat:
                 _create_thread_state().POW += 1
         elif type(x) is CountedFloat:
             if float(y) == 0.0:
-                return result  # the constant 1.0, as in `CountedFloat.__pow__`
+                return result  # the result is the constant 1.0, as in `CountedFloat.__pow__`
             count_pow_with_constant_exponent(y)
         else:
             if float(x) == 1.0:
-                return result  # the constant 1.0, as in `CountedFloat.__rpow__`
+                return result  # the result is the constant 1.0, as in `CountedFloat.__rpow__`
             count_pow_with_constant_base(x)
         return float.__new__(CountedFloat, result)
     else:
@@ -137,11 +137,11 @@ def math_fma(x: float, y: float, z: float) -> float | CountedFloat:
     or nothing if the product is -0.0, because adding -0.0 never changes z.
 
     No other constant makes the call cheaper, because the author of the code asked for 1 fused operation
-    (rule 1 - fma-stays-as-written). This function is the only way to count one: `x*y + z` always counts MUL +
-    ADD, whatever a compiler makes of it.
+    (rule 1 - fma-stays-as-written). This function is the only way to count FMA: `x*y + z` always counts MUL +
+    ADD, even though a compiler may fuse the 2 operations.
     """
     if type(x) is CountedFloat or type(y) is CountedFloat or type(z) is CountedFloat:
-        # raises for fma(inf, 0.0, z), for example
+        # fma(inf, 0.0, z) raises an error, for example
         result = math_originals.fma(x, y, z)
         if type(x) is CountedFloat or type(y) is CountedFloat:
             try:
@@ -166,8 +166,8 @@ def math_hypot(*coordinates: float) -> float | CountedFloat:
     """Return `math.hypot(*coordinates)`, counted by the number of coordinates.
 
     - 1: ABS, because the result is `|x|`
-    - 2 or more: HYPOT, plus HYPOT_XARG for each coordinate after the second. These 2 flop types price the
-      algorithm that CPython runs, which avoids an overflow of the squares (rule 2 - measurement-fallbacks).
+    - 2 or more: HYPOT, plus HYPOT_XARG for each coordinate after the second. These 2 flop types price an
+      algorithm that avoids an overflow of the squares, as CPython's does (rule 2 - measurement-fallbacks).
     """
     if not any(type(c) is CountedFloat for c in coordinates):
         return math_originals.hypot(*coordinates)
@@ -190,14 +190,14 @@ def math_dist(p: Iterable[float], q: Iterable[float]) -> float | CountedFloat:
     """Return `math.dist(p, q)`, counted by the number of dimensions.
 
     - 1: SUB + ABS, because the result is `|p[0] - q[0]|`
-    - 2 or more: DIST, plus DIST_XARG for each dimension after the second. These 2 flop types price the
-      algorithm that CPython runs, which avoids an overflow of the squares (rule 2 - measurement-fallbacks).
+    - 2 or more: DIST, plus DIST_XARG for each dimension after the second. These 2 flop types price an
+      algorithm that avoids an overflow of the squares, as CPython's does (rule 2 - measurement-fallbacks).
 
     An iterator can only be read once, so p and q are copied into lists.
     """
     p_seq = list(p)
     q_seq = list(q)
-    # raises for unequal lengths, and for elements that are not numbers
+    # unequal lengths raise an error, and so does an element that is not a real number
     result = math_originals.dist(p_seq, q_seq)
     if not any(type(c) is CountedFloat for c in (*p_seq, *q_seq)):
         return result
@@ -236,7 +236,7 @@ def math_prod(iterable: Iterable[float], /, *, start: float = 1) -> float | Coun
         plain_start = float(start)
     else:
         plain_start = start
-    # raises for elements that are not numbers
+    # an element that is not a real number raises an error
     result = math_originals.prod(plain_values, start=plain_start)
     opens_with_multiply = type(start) is CountedFloat or start != 1
     if opens_with_multiply:
@@ -285,7 +285,7 @@ def math_sumprod(p: Iterable[float], q: Iterable[float], /) -> float | CountedFl
         return math_originals.sumprod(p_values, q_values)
     p_plain = [float(v) if type(v) is CountedFloat else v for v in p_values]
     q_plain = [float(v) if type(v) is CountedFloat else v for v in q_values]
-    # raises for unequal lengths, and for elements that are not numbers
+    # unequal lengths raise an error, and so does an element that is not a real number
     result = math_originals.sumprod(p_plain, q_plain)
     n = len(p_values)
     try:

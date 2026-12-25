@@ -11,7 +11,8 @@ if TYPE_CHECKING:
 #  Column widths
 # ==================================================================================================
 # The columns have a fixed width, so that the lines are easy to compare. Each one is wide enough for its usual
-# texts: the count for a `+` and 4 digits, the other columns for most of their names and explanations.
+# texts: the count column fits a `+` and 4 digits, and the other columns fit most of their names and
+# explanations.
 #
 # The location comes last, and has no fixed width. A text that is longer than its column moves the rest of the
 # line to the right, because cutting it off would lose information.
@@ -67,7 +68,7 @@ class VerbosityWriter:
 
         Args:
             operation: Name of the operation.
-            consequence: What it means for the count that the operation is not counted.
+            consequence: How the uncounted operation affects the flop count.
             location: Location of the user code, as `file.py:42`.
         """
         # only lines that report a problem are yellow
@@ -90,7 +91,7 @@ class VerbosityWriter:
             Text.assemble(
                 (f"{level_tag:<{_LEVEL_WIDTH}}", level_style),
                 "  ",
-                # bold, because readers look for the operation first
+                # the operation is bold, because readers look for it first
                 (f"{operation:<{_OPERATION_WIDTH}}", "bold"),
                 "  ",
                 f"{count:<{_COUNT_WIDTH}}",
