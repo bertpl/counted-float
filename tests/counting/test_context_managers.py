@@ -551,3 +551,27 @@ def test_pause_flop_counting_interrupted_while_closing(monkeypatch: pytest.Monke
     with pause:
         assert not THREAD_COUNTER.is_active()
     assert THREAD_COUNTER.is_active()
+
+
+@pytest.mark.parametrize("verbosity", list(Verbosity))
+def test_pause_flop_counting_does_not_stay_paused_after_a_recursion_error(verbosity: Verbosity) -> None:
+    """A block that is opened just below the recursion limit can also be closed."""
+
+    # --- arrange ----------------------
+    def pause_and_recurse() -> None:
+        """Open and close a block at every stack depth up to the recursion limit."""
+        with PauseFlopCounting():
+            pass
+        pause_and_recurse()
+
+    # --- act --------------------------
+    with FlopCountingContext(verbosity) as fcc:
+        with pytest.raises(RecursionError):
+            pause_and_recurse()
+        is_active_after = THREAD_COUNTER.is_active()
+        THREAD_COUNTER.resume()  # if this test fails, later tests on this thread must still count
+        _ = CountedFloat(4.0) + 1.0
+
+    # --- assert -----------------------
+    assert is_active_after
+    assert fcc.flop_counts() == FlopCounts(ADD=1)

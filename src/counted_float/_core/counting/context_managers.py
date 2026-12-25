@@ -303,8 +303,7 @@ class PauseFlopCounting:
             # before anything is written, so that state survives even if the error is caught
             raise RuntimeError(_PAUSE_REENTRY_MESSAGE)
         try:
-            self.__was_active = THREAD_COUNTER.is_active()
-            THREAD_COUNTER.pause()
+            self.__open()
             # Python raises a pending interrupt at the end of a call to a C function, such as get_ident().
             # This call comes last, so that an interrupt that arrived during pause() is raised inside this `try`.
             # Otherwise it could be raised at the start of __exit__, where no code can handle it.
@@ -340,6 +339,20 @@ class PauseFlopCounting:
     # --------------------------------------------------------------------------
     #  Helpers
     # --------------------------------------------------------------------------
+    def __open(self) -> None:
+        """Remember whether the thread is counting, and pause it.
+
+        These steps are a method because opening a block must need as many stack frames as closing it. Otherwise,
+        a block could open just below the recursion limit and then fail to close, and the thread would stay
+        paused after the RecursionError.
+        """
+        self.__was_active = THREAD_COUNTER.is_active()
+        if self.__was_active:
+            # `__close` makes this call too. It changes nothing here, but if too few stack frames are left for it,
+            # it raises the RecursionError before the thread is paused.
+            THREAD_COUNTER.resume()
+        THREAD_COUNTER.pause()
+
     def __close(self) -> None:
         """Restore the thread counter's state from before the block.
 
