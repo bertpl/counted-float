@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## 2.9.0 (2026-12-25)
 
 ### Added
 
@@ -17,18 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** Raise `RuntimeError` when `FlopCountingContext.__exit__` is called without a matching `__enter__`
 - **Breaking:** Drop support for `FlopCountingContext` objects that were pickled by an earlier version
 
-### Deprecated
-
-### Removed
-
 ### Fixed
 
 - Fix the error message of `BuiltInData.show()` and `show-data` for a key filter that matches nothing
 - Fix the documentation link that `show-data` prints
 - Fix wrong counts after an interrupt, such as Ctrl-C, while `FlopCountingContext` opens or closes
 - Fix endless recursion in a `math` function when another package removes its patch of that function after the `FlopCountingContext` has closed
-
-### Security
 
 ## 2.8.0 (2026-10-13)
 
