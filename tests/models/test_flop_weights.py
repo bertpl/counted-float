@@ -206,6 +206,7 @@ def test_as_geo_mean_fill_missing_data_imputes_only_when_true(sample_flop_weight
 
 @pytest.mark.parametrize("unusable_weight", [0.0, -1.0, math.inf])
 def test_as_geo_mean_rejects_weights_from_which_missing_ones_cannot_be_estimated(unusable_weight: float):
+    """A weight that is 0, negative or infinite raises a ValueError when a weight is missing in another set."""
     # --- arrange ----------------------
     weights1 = FlopWeights(weights={**dict.fromkeys(FlopType, 1.0), FlopType.ABS: unusable_weight})
     weights2 = FlopWeights(weights={**dict.fromkeys(FlopType, 2.0), FlopType.MUL: math.nan})
@@ -216,16 +217,17 @@ def test_as_geo_mean_rejects_weights_from_which_missing_ones_cannot_be_estimated
 
 
 def test_as_geo_mean_of_a_zero_weight_is_zero_when_no_weight_is_missing():
+    """A weight of 0 is accepted when no weight is missing, and only makes the mean of its own flop type 0."""
     # --- arrange ----------------------
     weights1 = FlopWeights(weights={**dict.fromkeys(FlopType, 1.0), FlopType.ABS: 0.0})
     weights2 = FlopWeights(weights=dict.fromkeys(FlopType, 4.0))
 
     # --- act --------------------------
-    mean = FlopWeights.as_geo_mean([weights1, weights2])
+    geo_mean_weights = FlopWeights.as_geo_mean([weights1, weights2])
 
     # --- assert -----------------------
-    assert mean.weights[FlopType.ABS] == 0.0
-    assert mean.weights[FlopType.MUL] == pytest.approx(2.0)
+    assert geo_mean_weights.weights[FlopType.ABS] == 0.0
+    assert geo_mean_weights.weights[FlopType.MUL] == pytest.approx(2.0)
 
 
 @pytest.mark.parametrize("fill_missing_data", [True, False])

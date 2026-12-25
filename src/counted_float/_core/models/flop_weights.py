@@ -142,8 +142,8 @@ class FlopWeights(JsonReprModel):
             fill_missing_data: What happens to a weight that is missing in some of the sets.
 
                 - True: the weight is estimated first, from the other weights in its set and the weights of
-                  its flop type in the other sets. If a weight is missing in any of the sets, all known
-                  weights must then be finite and positive.
+                  its flop type in the other sets. If there is more than 1 set, and a weight is missing
+                  in any of them, all known weights must be finite and positive.
                 - False: the mean of its flop type is missing too, or 0 if another weight of that flop
                   type is 0.
 

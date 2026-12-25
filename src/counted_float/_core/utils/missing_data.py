@@ -81,7 +81,8 @@ def impute_missing_data(data: list[list[float]]) -> list[list[float]]:
         ValueError: If a value is 0, negative or infinite.
     """
     # --- check the known values -----------------
-    # The fit below computes finite and positive factors, whose product can't equal any other value.
+    # The factors computed below are finite and positive, so the product of 2 factors can't equal a known
+    # value that is 0, negative or infinite.
     for row in data:
         for value in row:
             if not (math.isnan(value) or (math.isfinite(value) and value > 0)):

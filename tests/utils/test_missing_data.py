@@ -230,6 +230,7 @@ def test_a_ragged_matrix_is_rejected(data: Matrix):
 
 @pytest.mark.parametrize("unusable_value", [0.0, -1.0, math.inf, -math.inf])
 def test_a_known_value_that_is_not_finite_and_positive_is_rejected(unusable_value: float):
+    """A known value that is 0, negative or infinite raises a ValueError that names the value."""
     # --- arrange ----------------------
     data = [[1.0, 2.0], [unusable_value, math.nan]]
 
