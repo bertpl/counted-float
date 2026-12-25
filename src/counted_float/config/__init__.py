@@ -1,4 +1,4 @@
-"""Flop-weight configuration API: get and set the active, built-in, and default consensus flop weights."""
+"""This package gets and sets the active flop weights, and returns the built-in ones."""
 
 from counted_float._core.weights import (
     get_active_flop_weights,

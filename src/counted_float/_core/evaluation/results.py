@@ -1,4 +1,4 @@
-"""Result models for the counting-overhead evaluation: per-type rows, exclusions, and the report."""
+"""This module defines the result of the evaluation of the counting overhead, and prints it."""
 
 import math
 from statistics import fmean
@@ -8,13 +8,19 @@ from counted_float._core.utils import format_time_duration
 
 
 # ==================================================================================================
-#  Per-flop-type rows
+#  Results per flop type
 # ==================================================================================================
 class PerFlopTypeOverhead(JsonReprModel):
-    """Measured counting overhead of one flop type, on its generic counting path.
+    """A `PerFlopTypeOverhead` compares the time of 1 operation with and without counting, for 1 flop type.
 
-    Times are per operation and include the timed loop's per-iteration scaffolding, which is
-    identical in both variants; expression is the measured spelling as the loop runs it.
+    Both times are in nanoseconds per operation, and include the same small amount of time for the loop around
+    it.
+
+    Attributes:
+        flop_type: The flop type of the operation.
+        expression: The operation as it stands in the timed loop.
+        float_time_nsec: The time with plain floats.
+        counted_float_time_nsec: The time with `CountedFloat` values.
     """
 
     flop_type: FlopType
@@ -23,25 +29,29 @@ class PerFlopTypeOverhead(JsonReprModel):
     counted_float_time_nsec: float
 
     def overhead_ratio(self) -> float:
-        """How many times slower the counted operation is than its plain-float baseline."""
+        """Return how many times slower the counted operation is than the plain one."""
         return self.counted_float_time_nsec / self.float_time_nsec
 
 
 class ExcludedFlopType(JsonReprModel):
-    """A flop type without a per-type overhead row, and the measurement reason it is excluded."""
+    """An `ExcludedFlopType` names a flop type that was not measured, with the reason."""
 
     flop_type: FlopType
     reason: str
 
 
 # ==================================================================================================
-#  The full report
+#  CountingOverheadResults
 # ==================================================================================================
 class CountingOverheadResults(JsonReprModel):
-    """The counting-overhead report: per-flop-type rows, exclusions, and the practical workload.
+    """A `CountingOverheadResults` object holds the overhead per flop type, and that of a practical workload.
 
-    float_time_nsec and counted_float_time_nsec are the practical workload's per-execution
-    timings; practical_workload_label states what that workload computes.
+    Attributes:
+        per_flop_type: The overhead of each flop type that was measured.
+        excluded_flop_types: The other flop types.
+        practical_workload_label: What the practical workload computes.
+        float_time_nsec: The time per execution of the practical workload with plain floats.
+        counted_float_time_nsec: The time per execution of the practical workload with `CountedFloat` values.
     """
 
     per_flop_type: list[PerFlopTypeOverhead]
@@ -51,17 +61,17 @@ class CountingOverheadResults(JsonReprModel):
     counted_float_time_nsec: float
 
     def geomean_overhead_ratio(self) -> float:
-        """Geometric mean of the per-type overhead ratios, over the measured types only."""
+        """Return the geometric mean of the overhead ratios of all measured flop types."""
         return math.exp(fmean(math.log(row.overhead_ratio()) for row in self.per_flop_type))
 
     def practical_overhead_ratio(self) -> float:
-        """How many times slower the practical workload runs counted than on plain floats."""
+        """Return how many times slower the practical workload is with `CountedFloat` values than with plain floats."""
         return self.counted_float_time_nsec / self.float_time_nsec
 
     def show(self) -> None:
-        """Print the report: per-type table, exclusions, geomean, and the practical workload."""
-        # long_name() pads its name column, but its label suffix varies in width; padding the
-        # whole string keeps the columns after it aligned
+        """Print a table of the flop types, their mean overhead, and the overhead of the practical workload."""
+        # The names of the flop types have different lengths, so they are padded to keep the next columns
+        # aligned.
         name_width = max(len(flop_type.long_name()) for flop_type in FlopType)
         print("Counting overhead per flop type (CountedFloat vs float, generic counting path):")
         for row in self.per_flop_type:

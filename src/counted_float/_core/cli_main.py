@@ -1,9 +1,7 @@
-"""Console-script entry point with a guard for the optional `cli` extra.
+"""This module holds the entry point of the `counted_float` script.
 
-The `counted_float` script is installed unconditionally, but the CLI itself
-needs `click`, which only comes with the `cli` extra — so the click-based
-module is imported lazily and a missing `click` yields an actionable message
-instead of a raw traceback.
+pip always installs the script, but its commands need `click`, which only comes with the `cli` extra. Without
+that extra, the script prints what to install.
 """
 
 import sys
@@ -12,13 +10,13 @@ from .compatibility import Capability, MissingCapabilityError
 
 
 def main() -> None:
-    """Run the click-based CLI, or exit with install guidance when click is missing."""
+    """Run the command line, or exit with a message that says what to install if `click` is missing."""
     try:
         with Capability.CLI.required():
             # absolute, because a test simulates a failing import by matching this full module name
             from counted_float._core.cli import cli
     except MissingCapabilityError as e:
-        # a console script printing a traceback is a worse answer than the message itself
+        # a user needs only the message, not a traceback
         sys.stderr.write(f"{e}\n")
         raise SystemExit(1) from None
 

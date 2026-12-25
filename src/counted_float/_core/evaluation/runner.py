@@ -1,9 +1,4 @@
-"""The counting-overhead entry point.
-
-What this measures is the library, not the machine — how much slower arithmetic becomes when it is
-counted. That is a meta-observation about counted-float rather than a peer of the flops benchmark
-suite, which is why it lives here and not beside it.
-"""
+"""This module holds the function that evaluates the counting overhead."""
 
 from counted_float._core.micro_benchmarking import ContiguousBenchmarkRunner, console, output_quiet
 from counted_float._core.models import FlopType
@@ -14,16 +9,15 @@ from .results import CountingOverheadResults, ExcludedFlopType, PerFlopTypeOverh
 
 
 def evaluate_counting_overhead(t_target_sec: float = 0.1, verbose: bool = True) -> CountingOverheadResults:
-    """Compare the cost of plain float arithmetic with the same arithmetic counted.
+    """Measure how much slower code runs with `CountedFloat` values than with plain floats.
 
-    Measures every flop type with a standalone loop (each type's float/CountedFloat pair, per-type
-    exclusions listed in the result), then the practical mixed workload. Progress output is
-    printed unless verbose is False.
+    This measures the overhead of each flop type in a loop of its own, and then that of a practical workload,
+    a bisection.
 
     Args:
-        t_target_sec: Target wall time per timed run; the total evaluation runs a few hundred
-            times this long (two variants of every measured type, plus the practical workload).
-        verbose: Whether per-run progress is printed while measuring.
+        t_target_sec: Target time per timed run, in seconds. The evaluation makes about 2000 runs, so it takes
+            about 3 minutes with the default.
+        verbose: Whether to print the progress.
     """
     with output_quiet(not verbose):
         console.print("-" * 120, soft_wrap=True)

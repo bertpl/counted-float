@@ -1,3 +1,5 @@
+"""This module defines the commands of the `counted_float` script; `--help` prints their docstrings."""
+
 from pathlib import Path
 
 import click
@@ -52,8 +54,8 @@ def show_data(key_filter: str) -> None:
         BuiltInData.show(key_filter=key_filter)
     except ValueError as e:  # the key filter matches nothing: print a 1-line error, not a traceback
         raise click.ClickException(str(e)) from None
-    # a first-time reader can mistake these weights for absolute truth; the one-line footer names
-    # them as model-relative and points at the cost model rather than restating its caveats here
+    # These weights are not exact costs, and a new user may not know that. The link leads to the page that
+    # explains it.
     click.echo(
         "Weights are model-relative estimates (relative to ADD); see the cost model for the "
         "pricing rules and their caveats: https://counted-float.readthedocs.io/en/latest/cost_model_rules/"
@@ -70,9 +72,8 @@ def evaluate_overhead() -> None:
     result.show()
 
 
-# `benchmark` is what the flops suite does to a machine; this measures the library, so it is named
-# for evaluation instead. Hidden rather than listed: the alias is for install strings already in
-# use, not something a new reader should discover and pick.
+# This is the old name of `evaluate-overhead`. It is hidden, because only scripts that already use it need it.
+# The name changed, because `benchmark` measures the machine and this command measures the library.
 @cli.command(name="benchmark-counted-float", hidden=True)
 @click.pass_context
 def benchmark_counted_float(ctx: click.Context) -> None:

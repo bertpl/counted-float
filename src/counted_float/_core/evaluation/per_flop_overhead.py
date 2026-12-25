@@ -1,19 +1,14 @@
-"""Per-flop-type overhead loops: a float/CountedFloat timed-loop pair for every measurable FlopType.
+"""This module times 1 operation of each flop type, with and without counting.
 
-Each loop applies one operation to a pre-generated pool of in-domain operands, so both variants run
-line-for-line identical Python and differ only in whether the measured operand is wrapped in
-CountedFloat. The counted variant runs inside an open FlopCountingContext, because `math.*` calls
-are only patched — and therefore only counted — while one is open; operator counting works
-everywhere, but the context keeps every loop measuring the configuration a counting user actually
-runs. The measured ratio includes the loop's per-iteration scaffolding, which is identical in both
-variants — the overhead a pure-Python workload experiences, not the bare dispatch cost.
+Each flop type has a loop that applies 1 operation to all elements of a pool, which is a list of input values.
+The same loop runs twice: on a pool of plain floats, and on a pool in which 1 operand of each operation is a
+`CountedFloat`. The difference is the overhead of counting. Both times include the time of the loop itself.
 
-Operand pools keep every loop on the generic counting path: values sit strictly inside each
-operation's domain and never hit a constant fold or strength reduction (no +-0.0 addends, +-1.0
-multipliers, power-of-two divisors, or special exponents). The one exception is EXP10, whose only
-counted spelling *is* the constant-base fold `10.0 ** x` — its expression column states exactly
-that. Types with no reliably measurable standalone loop are listed by excluded_flop_types() with
-the reason, so the printed report shows the exemptions rather than silently omitting rows.
+The counted loops run inside a `FlopCountingContext`, because `math` functions only count while a context is
+open. Operators would count without one, but users run them in a context too.
+
+The input values avoid the constants that make an operation cheaper, such as a divisor of 2. The only
+exception is EXP10, because `10.0 ** x` is the only operation that counts it, and 10.0 is such a constant.
 """
 
 from __future__ import annotations
@@ -29,29 +24,28 @@ from counted_float._core.models import FlopType
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-# A pool's element schema varies per loop (single operands, operand tuples, 2-element points,
-# constructor pairs), so pools type as list[Any] and each loop body unpacks its own schema
+# The elements of a pool differ per loop: a number, a tuple of numbers, 2 points, or a constructor with an
+# int.
 _Pool = list[Any]
 
 
 # ==================================================================================================
-#  Operand pools
+#  Pools
 # ==================================================================================================
 _POOL_SIZE = 256
 
 
 def _spread(lo: float, hi: float) -> list[float]:
-    """Evenly spaced interval midpoints strictly inside (lo, hi).
+    """Return `_POOL_SIZE` evenly spaced values between the limits, without the limits themselves.
 
-    Deterministic (captures are reproducible up to timing noise) and safely clear of the exact
-    special values the fold and strength-reduction checks key on.
+    The values are the same in every run.
     """
     width = hi - lo
     return [lo + width * (2 * i + 1) / (2 * _POOL_SIZE) for i in range(_POOL_SIZE)]
 
 
 def _wrapped(values: list[float], counted: bool) -> _Pool:
-    """The measured-operand stream: wrapped in CountedFloat for the counted variant."""
+    """Return the values as `CountedFloat` values if `counted` is True, and otherwise as plain floats."""
     if counted:
         return [CountedFloat(v) for v in values]
     else:
@@ -59,7 +53,7 @@ def _wrapped(values: list[float], counted: bool) -> _Pool:
 
 
 def _unary_pool(lo: float, hi: float) -> Callable[[bool], _Pool]:
-    """Build a pool factory of single measured operands in (lo, hi)."""
+    """Return a function that creates a pool of numbers between the limits."""
 
     def make(counted: bool) -> _Pool:
         return _wrapped(_spread(lo, hi), counted)
@@ -68,7 +62,7 @@ def _unary_pool(lo: float, hi: float) -> Callable[[bool], _Pool]:
 
 
 def _pair_pool(lo: float, hi: float) -> Callable[[bool], _Pool]:
-    """Build a pool factory of (x, y) pairs: x is the measured operand, y stays a plain float."""
+    """Return a function that creates a pool of pairs (x, y), in which only x can be a `CountedFloat`."""
 
     def make(counted: bool) -> _Pool:
         xs = _wrapped(_spread(lo, hi), counted)
@@ -79,7 +73,7 @@ def _pair_pool(lo: float, hi: float) -> Callable[[bool], _Pool]:
 
 
 def _triple_pool(lo: float, hi: float) -> Callable[[bool], _Pool]:
-    """Build a pool factory of (x, y, z) triples: x is the measured operand, y and z plain floats."""
+    """Return a function that creates a pool of triples (x, y, z), in which only x can be a `CountedFloat`."""
 
     def make(counted: bool) -> _Pool:
         xs = _wrapped(_spread(lo, hi), counted)
@@ -91,7 +85,10 @@ def _triple_pool(lo: float, hi: float) -> Callable[[bool], _Pool]:
 
 
 def _point_pair_pool(lo: float, hi: float) -> Callable[[bool], _Pool]:
-    """Build a pool factory of (p, q) pairs of 2-element points; p's first coordinate is measured."""
+    """Return a function that creates a pool of pairs of 2-dimensional points.
+
+    Only the first coordinate of the first point can be a `CountedFloat`.
+    """
 
     def make(counted: bool) -> _Pool:
         xs = _wrapped(_spread(lo, hi), counted)
@@ -104,11 +101,10 @@ def _point_pair_pool(lo: float, hi: float) -> Callable[[bool], _Pool]:
 
 
 def _int_constructor_pool() -> Callable[[bool], _Pool]:
-    """Build a pool factory of (constructor, i) pairs for the int-to-float conversion loop.
+    """Return a function that creates a pool of pairs (constructor, int).
 
-    I2F is counted at construction from an int, so the operation the two variants share is "build
-    a float-family value from this int" — float(i) for the baseline, CountedFloat(i) for the
-    counted variant — with the constructor carried in the pool so the loop body stays identical.
+    I2F is counted when a `CountedFloat` is created from an int, so this pool compares `CountedFloat(i)` with
+    `float(i)`. The constructor is part of the pool, so that both variants run the same loop.
     """
 
     def make(counted: bool) -> _Pool:
@@ -119,287 +115,294 @@ def _int_constructor_pool() -> Callable[[bool], _Pool]:
 
 
 # ==================================================================================================
-#  Per-type loop bodies
+#  Loops
 # ==================================================================================================
-# One tiny function per measured type, so each loop's bytecode contains exactly its own operation.
-# Shared contract: one operation per pool element, result discarded; the docstring names the
-# expression, the pool provides in-domain operands for it.
+# Each flop type has a loop function of its own. A shared loop would have to call the operation as a function,
+# and the time of that call would be part of the result.
 def _loop_abs(pool: _Pool) -> None:
-    """One `abs(x)` per pool element."""
+    """Compute `abs(x)` for each element of the pool."""
     for x in pool:
         _ = abs(x)
 
 
 def _loop_minus(pool: _Pool) -> None:
-    """One `-x` per pool element."""
+    """Compute `-x` for each element of the pool."""
     for x in pool:
         _ = -x
 
 
 def _loop_copysign(pool: _Pool) -> None:
-    """One `math.copysign(x, y)` per pool element."""
+    """Compute `math.copysign(x, y)` for each element of the pool."""
     for x, y in pool:
         _ = math.copysign(x, y)
 
 
 def _loop_comp(pool: _Pool) -> None:
-    """One `x <= y` per pool element."""
+    """Compute `x <= y` for each element of the pool."""
     for x, y in pool:
         _ = x <= y
 
 
 def _loop_rnd(pool: _Pool) -> None:
-    """One `round(x, 0)` per pool element."""
+    """Compute `round(x, 0)` for each element of the pool."""
     for x in pool:
         _ = round(x, 0)
 
 
 def _loop_f2i(pool: _Pool) -> None:
-    """One `int(x)` per pool element."""
+    """Compute `int(x)` for each element of the pool."""
     for x in pool:
         _ = int(x)
 
 
 def _loop_i2f(pool: _Pool) -> None:
-    """One constructor-from-int call per pool element."""
+    """Call the constructor on the int, for each element of the pool."""
     for constructor, i in pool:
         _ = constructor(i)
 
 
 def _loop_add(pool: _Pool) -> None:
-    """One `x + y` per pool element."""
+    """Compute `x + y` for each element of the pool."""
     for x, y in pool:
         _ = x + y
 
 
 def _loop_sub(pool: _Pool) -> None:
-    """One `x - y` per pool element."""
+    """Compute `x - y` for each element of the pool."""
     for x, y in pool:
         _ = x - y
 
 
 def _loop_mul(pool: _Pool) -> None:
-    """One `x * y` per pool element."""
+    """Compute `x * y` for each element of the pool."""
     for x, y in pool:
         _ = x * y
 
 
 def _loop_div(pool: _Pool) -> None:
-    """One `x / y` per pool element."""
+    """Compute `x / y` for each element of the pool."""
     for x, y in pool:
         _ = x / y
 
 
 def _loop_fma(pool: _Pool) -> None:
-    """One `math.fma(x, y, z)` per pool element."""
+    """Compute `math.fma(x, y, z)` for each element of the pool."""
     for x, y, z in pool:
         _ = math.fma(x, y, z)  # ty: ignore[missing-attribute] -- registered only where math.fma exists (3.13+)
 
 
 def _loop_sqrt(pool: _Pool) -> None:
-    """One `math.sqrt(x)` per pool element."""
+    """Compute `math.sqrt(x)` for each element of the pool."""
     for x in pool:
         _ = math.sqrt(x)
 
 
 def _loop_cbrt(pool: _Pool) -> None:
-    """One `math.cbrt(x)` per pool element."""
+    """Compute `math.cbrt(x)` for each element of the pool."""
     for x in pool:
         _ = math.cbrt(x)
 
 
 def _loop_exp(pool: _Pool) -> None:
-    """One `math.exp(x)` per pool element."""
+    """Compute `math.exp(x)` for each element of the pool."""
     for x in pool:
         _ = math.exp(x)
 
 
 def _loop_exp2(pool: _Pool) -> None:
-    """One `math.exp2(x)` per pool element."""
+    """Compute `math.exp2(x)` for each element of the pool."""
     for x in pool:
         _ = math.exp2(x)
 
 
 def _loop_exp10(pool: _Pool) -> None:
-    """One `10.0 ** x` per pool element."""
+    """Compute `10.0 ** x` for each element of the pool."""
     for x in pool:
         _ = 10.0**x
 
 
 def _loop_log(pool: _Pool) -> None:
-    """One `math.log(x)` per pool element."""
+    """Compute `math.log(x)` for each element of the pool."""
     for x in pool:
         _ = math.log(x)
 
 
 def _loop_log2(pool: _Pool) -> None:
-    """One `math.log2(x)` per pool element."""
+    """Compute `math.log2(x)` for each element of the pool."""
     for x in pool:
         _ = math.log2(x)
 
 
 def _loop_log10(pool: _Pool) -> None:
-    """One `math.log10(x)` per pool element."""
+    """Compute `math.log10(x)` for each element of the pool."""
     for x in pool:
         _ = math.log10(x)
 
 
 def _loop_pow(pool: _Pool) -> None:
-    """One `x ** y` per pool element."""
+    """Compute `x ** y` for each element of the pool."""
     for x, y in pool:
         _ = x**y
 
 
 def _loop_sin(pool: _Pool) -> None:
-    """One `math.sin(x)` per pool element."""
+    """Compute `math.sin(x)` for each element of the pool."""
     for x in pool:
         _ = math.sin(x)
 
 
 def _loop_cos(pool: _Pool) -> None:
-    """One `math.cos(x)` per pool element."""
+    """Compute `math.cos(x)` for each element of the pool."""
     for x in pool:
         _ = math.cos(x)
 
 
 def _loop_tan(pool: _Pool) -> None:
-    """One `math.tan(x)` per pool element."""
+    """Compute `math.tan(x)` for each element of the pool."""
     for x in pool:
         _ = math.tan(x)
 
 
 def _loop_asin(pool: _Pool) -> None:
-    """One `math.asin(x)` per pool element."""
+    """Compute `math.asin(x)` for each element of the pool."""
     for x in pool:
         _ = math.asin(x)
 
 
 def _loop_acos(pool: _Pool) -> None:
-    """One `math.acos(x)` per pool element."""
+    """Compute `math.acos(x)` for each element of the pool."""
     for x in pool:
         _ = math.acos(x)
 
 
 def _loop_atan(pool: _Pool) -> None:
-    """One `math.atan(x)` per pool element."""
+    """Compute `math.atan(x)` for each element of the pool."""
     for x in pool:
         _ = math.atan(x)
 
 
 def _loop_atan2(pool: _Pool) -> None:
-    """One `math.atan2(x, y)` per pool element."""
+    """Compute `math.atan2(x, y)` for each element of the pool."""
     for x, y in pool:
         _ = math.atan2(x, y)
 
 
 def _loop_hypot(pool: _Pool) -> None:
-    """One `math.hypot(x, y)` per pool element."""
+    """Compute `math.hypot(x, y)` for each element of the pool."""
     for x, y in pool:
         _ = math.hypot(x, y)
 
 
 def _loop_expm1(pool: _Pool) -> None:
-    """One `math.expm1(x)` per pool element."""
+    """Compute `math.expm1(x)` for each element of the pool."""
     for x in pool:
         _ = math.expm1(x)
 
 
 def _loop_log1p(pool: _Pool) -> None:
-    """One `math.log1p(x)` per pool element."""
+    """Compute `math.log1p(x)` for each element of the pool."""
     for x in pool:
         _ = math.log1p(x)
 
 
 def _loop_fmod(pool: _Pool) -> None:
-    """One `math.fmod(x, y)` per pool element."""
+    """Compute `math.fmod(x, y)` for each element of the pool."""
     for x, y in pool:
         _ = math.fmod(x, y)
 
 
 def _loop_remainder(pool: _Pool) -> None:
-    """One `math.remainder(x, y)` per pool element."""
+    """Compute `math.remainder(x, y)` for each element of the pool."""
     for x, y in pool:
         _ = math.remainder(x, y)
 
 
 def _loop_sinh(pool: _Pool) -> None:
-    """One `math.sinh(x)` per pool element."""
+    """Compute `math.sinh(x)` for each element of the pool."""
     for x in pool:
         _ = math.sinh(x)
 
 
 def _loop_cosh(pool: _Pool) -> None:
-    """One `math.cosh(x)` per pool element."""
+    """Compute `math.cosh(x)` for each element of the pool."""
     for x in pool:
         _ = math.cosh(x)
 
 
 def _loop_tanh(pool: _Pool) -> None:
-    """One `math.tanh(x)` per pool element."""
+    """Compute `math.tanh(x)` for each element of the pool."""
     for x in pool:
         _ = math.tanh(x)
 
 
 def _loop_asinh(pool: _Pool) -> None:
-    """One `math.asinh(x)` per pool element."""
+    """Compute `math.asinh(x)` for each element of the pool."""
     for x in pool:
         _ = math.asinh(x)
 
 
 def _loop_acosh(pool: _Pool) -> None:
-    """One `math.acosh(x)` per pool element."""
+    """Compute `math.acosh(x)` for each element of the pool."""
     for x in pool:
         _ = math.acosh(x)
 
 
 def _loop_atanh(pool: _Pool) -> None:
-    """One `math.atanh(x)` per pool element."""
+    """Compute `math.atanh(x)` for each element of the pool."""
     for x in pool:
         _ = math.atanh(x)
 
 
 def _loop_dist(pool: _Pool) -> None:
-    """One `math.dist(p, q)` per pool element."""
+    """Compute `math.dist(p, q)` for each element of the pool."""
     for p, q in pool:
         _ = math.dist(p, q)
 
 
 def _loop_sumprod(pool: _Pool) -> None:
-    """One `math.sumprod(p, q)` per pool element."""
+    """Compute `math.sumprod(p, q)` for each element of the pool."""
     for p, q in pool:
         _ = math.sumprod(p, q)  # ty: ignore[missing-attribute] -- registered only where math.sumprod exists (3.12+)
 
 
 def _loop_gamma(pool: _Pool) -> None:
-    """One `math.gamma(x)` per pool element."""
+    """Compute `math.gamma(x)` for each element of the pool."""
     for x in pool:
         _ = math.gamma(x)
 
 
 def _loop_lgamma(pool: _Pool) -> None:
-    """One `math.lgamma(x)` per pool element."""
+    """Compute `math.lgamma(x)` for each element of the pool."""
     for x in pool:
         _ = math.lgamma(x)
 
 
 def _loop_erf(pool: _Pool) -> None:
-    """One `math.erf(x)` per pool element."""
+    """Compute `math.erf(x)` for each element of the pool."""
     for x in pool:
         _ = math.erf(x)
 
 
 def _loop_erfc(pool: _Pool) -> None:
-    """One `math.erfc(x)` per pool element."""
+    """Compute `math.erfc(x)` for each element of the pool."""
     for x in pool:
         _ = math.erfc(x)
 
 
 # ==================================================================================================
-#  Loop registry
+#  Table of the loops
 # ==================================================================================================
 @dataclass(frozen=True)
 class FlopTypeLoopSpec:
-    """One measurable flop type: its loop body, operand-pool factory, and display expression."""
+    """A spec tells how the overhead of 1 flop type is measured.
+
+    Attributes:
+        flop_type: The flop type.
+        expression: The operation in the loop, for printing.
+        loop: The loop to time, which receives a pool.
+        make_pool: The function that creates the pool. Its argument tells whether to use `CountedFloat`
+            values.
+    """
 
     flop_type: FlopType
     expression: str
@@ -408,13 +411,13 @@ class FlopTypeLoopSpec:
 
 
 def _all_loop_specs() -> list[FlopTypeLoopSpec]:
-    """Every flop type with a standalone loop, in FlopType declaration order.
+    """Return a spec for each flop type that has a loop, in the order of `FlopType`.
 
-    Runtime availability (math.fma, math.sumprod) is not considered here — the module-level
-    registry split below handles it.
+    The list includes flop types that this Python version can't measure; `per_flop_type_specs` leaves them
+    out.
     """
-    generic = (1.1, 2.9)  # positive, clear of every fold/strength-reduction trigger and domain edge
-    open_unit = (-0.9, 0.9)  # strictly inside (-1, 1) for asin / acos / atanh
+    generic = (1.1, 2.9)  # these limits suit most functions
+    open_unit = (-0.9, 0.9)  # asin, acos and atanh need values between -1 and 1
     return [
         FlopTypeLoopSpec(FlopType.ABS, "abs(x)", _loop_abs, _unary_pool(*generic)),
         FlopTypeLoopSpec(FlopType.MINUS, "-x", _loop_minus, _unary_pool(*generic)),
@@ -432,8 +435,7 @@ def _all_loop_specs() -> list[FlopTypeLoopSpec]:
         FlopTypeLoopSpec(FlopType.CBRT, "math.cbrt(x)", _loop_cbrt, _unary_pool(*generic)),
         FlopTypeLoopSpec(FlopType.EXP, "math.exp(x)", _loop_exp, _unary_pool(*generic)),
         FlopTypeLoopSpec(FlopType.EXP2, "math.exp2(x)", _loop_exp2, _unary_pool(*generic)),
-        # EXP10 has no direct math-module call; the constant-base fold of `10.0 ** x` is its one
-        # counted spelling, so that is what the loop runs
+        # `math` has no function for EXP10, so this loop uses the operator with a constant base
         FlopTypeLoopSpec(FlopType.EXP10, "10.0 ** x", _loop_exp10, _unary_pool(*generic)),
         FlopTypeLoopSpec(FlopType.LOG, "math.log(x)", _loop_log, _unary_pool(*generic)),
         FlopTypeLoopSpec(FlopType.LOG2, "math.log2(x)", _loop_log2, _unary_pool(*generic)),
@@ -467,7 +469,7 @@ def _all_loop_specs() -> list[FlopTypeLoopSpec]:
 
 
 def _runtime_unavailable() -> dict[FlopType, str]:
-    """The types whose measuring spelling this Python does not provide."""
+    """Return the flop types whose `math` function this Python version lacks, each with the reason."""
     unavailable: dict[FlopType, str] = {}
     if not hasattr(math, "fma"):
         unavailable[FlopType.FMA] = "math.fma is unavailable on this Python (added in 3.13)"
@@ -477,13 +479,10 @@ def _runtime_unavailable() -> dict[FlopType, str]:
 
 
 def excluded_flop_types() -> dict[FlopType, str]:
-    """The flop types without a per-type overhead row, each mapped to its measurement reason.
+    """Return the flop types that are not measured, each with the reason.
 
-    Exclusion rule: a type is excluded only when its standalone measurement is unreliable or
-    impossible, never because its result would be unflattering — every entry states its reason,
-    and the printed report shows this mapping so exemptions are visible in every capture.
-
-    Returns a fresh dict per call: construction is trivial, and callers never share a mutable.
+    A flop type is only excluded when it can't be measured, never because its overhead is high. The printed
+    report lists these reasons.
     """
     return {
         FlopType.HYPOT_XARG: "cost increment per hypot() argument beyond two; not a standalone operation",
@@ -494,37 +493,42 @@ def excluded_flop_types() -> dict[FlopType, str]:
 
 
 def per_flop_type_specs() -> list[FlopTypeLoopSpec]:
-    """Every measurable flop type's loop spec, in FlopType declaration order.
+    """Return a spec for each flop type that can be measured, in the order of `FlopType`.
 
-    A plain function rather than a module-level constant — like excluded_flop_types(), and
-    returning a fresh list per call for the same reason — so the registry builders execute inside
-    the tests that pin them: mutation testing attributes tests to a function only when it runs
-    during one, and import-time construction is invisible to that attribution.
+    This is a function and not a constant, so that the list is created while a test runs. Mutation testing
+    only links code to the tests that run it, and would miss code that runs at import.
     """
     excluded = excluded_flop_types()
     return [spec for spec in _all_loop_specs() if spec.flop_type not in excluded]
 
 
 # ==================================================================================================
-#  The timed loop
+#  PerFlopTypeLoop
 # ==================================================================================================
 class PerFlopTypeLoop(MicroBenchmark):
-    """Times one per-type loop over its operand pool, optionally inside a FlopCountingContext.
+    """This benchmark times the loop of 1 flop type.
 
-    Each timed run makes n_executions passes over the pool. The counted variant enters the
-    context inside the timed region, where its fixed patch/unpatch cost amortizes over the
-    run's target duration.
+    1 execution is 1 pass over the pool. The `FlopCountingContext` is opened inside the timed code, which
+    takes little time compared with a run.
     """
 
     def __init__(self, name: str, loop: Callable[[_Pool], None], pool: _Pool, in_counting_context: bool) -> None:
-        """Create the timed loop; in_counting_context selects the counted variant's context."""
+        """Create the benchmark.
+
+        Args:
+            name: Name of the benchmark, for printing.
+            loop: The loop to time.
+            pool: The input values, which the loop receives.
+            in_counting_context: Whether to run inside a `FlopCountingContext`, as a pool of `CountedFloat`
+                values needs.
+        """
         super().__init__(name=name, single_execution="pass")
         self._loop = loop
         self._pool = pool
         self._in_counting_context = in_counting_context
 
     def _run_benchmark(self, n_executions: int) -> None:
-        """Run n_executions passes over the pool."""
+        """Pass over the pool `n_executions` times."""
         if self._in_counting_context:
             with FlopCountingContext():
                 for _ in range(n_executions):

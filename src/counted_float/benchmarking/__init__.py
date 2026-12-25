@@ -1,8 +1,7 @@
-"""Public benchmarking API: run the flop benchmark suite and inspect its results.
+"""This package measures what each type of flop costs on this machine; that needs the `benchmarking` extra.
 
-`run_counted_float_benchmark` still resolves here and is deprecated: what it measures is the
-library rather than the machine, so it now lives in :mod:`counted_float.evaluation` as
-`evaluate_counting_overhead`.
+`run_counted_float_benchmark` is a deprecated name of `evaluate_counting_overhead` in
+`counted_float.evaluation`. It moved, because it measures this library and not the machine.
 """
 
 import warnings
@@ -17,7 +16,11 @@ __all__ = [
 
 
 def __getattr__(name: str) -> object:
-    """Serve `run_counted_float_benchmark`, warning once, from the surface a user actually imports."""
+    """Return `evaluate_counting_overhead` for its deprecated name, and issue a `DeprecationWarning`.
+
+    Python calls this function only for names that this module doesn't have. The warning points to the line
+    that uses the name.
+    """
     if name == "run_counted_float_benchmark":
         from counted_float.evaluation import evaluate_counting_overhead
 
@@ -27,8 +30,8 @@ def __getattr__(name: str) -> object:
             DeprecationWarning,
             stacklevel=2,
         )
-        # bind it here so the warning fires once per process: `from x import y` consults __getattr__
-        # twice — once for the import machinery's own hasattr probe, once for the actual lookup
+        # The name is added to this module, so that Python doesn't call this function again and the warning
+        # comes only once. `from ... import` would look the name up twice.
         globals()[name] = evaluate_counting_overhead
         return evaluate_counting_overhead
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
