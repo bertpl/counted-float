@@ -29,36 +29,34 @@ class CorpusCoverage:
     dunders: set[str] = field(default_factory=set)
 
     # --------------------------------------------------------------------------
-    #  Main API
-    # --------------------------------------------------------------------------
-    @contextmanager
-    def recording(self) -> Iterator[None]:
-        """Wrap every counted operation in a recorder for the duration of the block.
-
-        Enter inside an active `FlopCountingContext`: the `math` names are wrapped over the
-        counting replacements the context installed, so unwrapping restores the patch rather
-        than the stdlib original.
-        """
-        original_math = {name: getattr(math, name) for name in PATCHED_FUNCTION_NAMES}
-        original_dunders = {name: getattr(CountedFloat, name) for name in reachable_dunders()}
-        try:
-            for name, original in original_math.items():
-                setattr(math, name, self._recorder(self.math_names, name, original))
-            for name, original in original_dunders.items():
-                setattr(CountedFloat, name, self._recorder(self.dunders, name, original))
-            yield
-        finally:
-            for name, original in original_math.items():
-                setattr(math, name, original)
-            for name, original in original_dunders.items():
-                setattr(CountedFloat, name, original)
-
-    # --------------------------------------------------------------------------
     #  Helpers
     # --------------------------------------------------------------------------
+    @contextmanager
+    def _recording(self) -> Iterator[None]:
+        """Count flops, and record each operation that the block reaches.
+
+        The recorders wrap the counting replacements that the context installs in `math`, so the operations
+        still count. They are removed before the context closes: removing them later would put the counting
+        replacements back into `math`.
+        """
+        with FlopCountingContext():
+            original_math = {name: getattr(math, name) for name in PATCHED_FUNCTION_NAMES}
+            original_dunders = {name: getattr(CountedFloat, name) for name in reachable_dunders()}
+            try:
+                for name, original in original_math.items():
+                    setattr(math, name, self._recorder(self.math_names, name, original))
+                for name, original in original_dunders.items():
+                    setattr(CountedFloat, name, self._recorder(self.dunders, name, original))
+                yield
+            finally:
+                for name, original in original_math.items():
+                    setattr(math, name, original)
+                for name, original in original_dunders.items():
+                    setattr(CountedFloat, name, original)
+
     @staticmethod
     def _recorder(reached_names: set[str], name: str, original: Callable[..., object]) -> Callable[..., object]:
-        """Return a stand-in for one operation that adds its name to `reached_names` and delegates."""
+        """Return a function that adds `name` to `reached_names` and then calls `original`."""
 
         def recorder(*args: object, **kwargs: object) -> object:
             reached_names.add(name)
@@ -66,23 +64,26 @@ class CorpusCoverage:
 
         return recorder
 
+    # --------------------------------------------------------------------------
+    #  Factory methods
+    # --------------------------------------------------------------------------
+    @classmethod
+    def from_corpus_run(cls) -> "CorpusCoverage":
+        """Run every runnable corpus row once and return the operations that the run reached.
 
-def record_corpus_coverage() -> CorpusCoverage:
-    """Run every runnable corpus row once and return the operations the run reached.
-
-    Rows whose availability gate is unmet are skipped, so on an interpreter lacking an
-    operation the corresponding names are absent from both the covered set and the expected set.
-    """
-    coverage = CorpusCoverage()
-    with FlopCountingContext(), coverage.recording():
-        for row in ROWS:
-            if gate_reason(row.requires):
-                continue
-            # A raising row still reached the operation it pins; the exception itself is the
-            # golden test's business, not this run's.
-            with suppress(Exception):
-                row.probe(CountedFloat)
-    return coverage
+        Rows whose availability gate is unmet are skipped, so on an interpreter lacking an
+        operation the corresponding names are absent from both the covered set and the expected set.
+        """
+        coverage = cls()
+        with coverage._recording():
+            for row in ROWS:
+                if gate_reason(row.requires):
+                    continue
+                # A raising row still reached the operation it pins; the exception itself is the
+                # golden test's business, not this run's.
+                with suppress(Exception):
+                    row.probe(CountedFloat)
+        return coverage
 
 
 def reachable_dunders() -> set[str]:
