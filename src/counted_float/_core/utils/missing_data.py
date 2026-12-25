@@ -72,15 +72,24 @@ def impute_missing_data(data: list[list[float]]) -> list[list[float]]:
 
     Args:
         data: The matrix as a list of rows, with NaN for each missing value. All other values must be
-            positive.
+            finite and positive.
 
     Returns:
         A new matrix; `data` is not changed.
 
     Raises:
-        ValueError: If a value is negative.
-        ZeroDivisionError: If a value is 0, because the factor of its row becomes 0, and the fit divides by it.
+        ValueError: If a value is 0, negative or infinite.
     """
+    # --- check the known values -----------------
+    # The factors computed below are finite and positive, so the product of 2 factors can't equal a known
+    # value that is 0, negative or infinite.
+    for row in data:
+        for value in row:
+            if not (math.isnan(value) or (math.isfinite(value) and value > 0)):
+                raise ValueError(
+                    f"missing values cannot be estimated, because a known value is 0, negative or infinite: {value}"
+                )
+
     # --- rank-1 approx --------------------------
     # c_rows and c_cols are the factors of the rows and the columns. Their product approximates the matrix:
     # `data[i][j]` is about `c_rows[i] * c_cols[j]`.

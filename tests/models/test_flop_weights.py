@@ -204,10 +204,24 @@ def test_as_geo_mean_fill_missing_data_imputes_only_when_true(sample_flop_weight
     assert filled.weights[FlopType.ADD] == unfilled.weights[FlopType.ADD]  # present data untouched by fill
 
 
-@pytest.mark.parametrize("fill_missing_data", [True, False])
-def test_flop_weights_as_geo_mean(sample_flop_weights_dict_by_enum, fill_missing_data: bool):
+@pytest.mark.parametrize("unusable_weight", [0.0, -1.0, math.inf])
+def test_as_geo_mean_rejects_weights_from_which_missing_ones_cannot_be_estimated(unusable_weight: float):
+    """A weight that is 0, negative or infinite raises a ValueError when a weight is missing in another set."""
     # --- arrange ----------------------
-    weights1 = FlopWeights(weights=sample_flop_weights_dict_by_enum)
+    weights1 = FlopWeights(weights={**dict.fromkeys(FlopType, 1.0), FlopType.ABS: unusable_weight})
+    weights2 = FlopWeights(weights={**dict.fromkeys(FlopType, 2.0), FlopType.MUL: math.nan})
+
+    # --- act / assert -----------------
+    with pytest.raises(ValueError, match="missing values cannot be estimated"):
+        FlopWeights.as_geo_mean([weights1, weights2])
+
+
+@pytest.mark.parametrize("abs_weight", [0.0, 1.0])
+@pytest.mark.parametrize("fill_missing_data", [True, False])
+def test_flop_weights_as_geo_mean(sample_flop_weights_dict_by_enum, fill_missing_data: bool, abs_weight: float):
+    """Without missing weights, each mean is that of its own flop type, also when 1 weight is 0."""
+    # --- arrange ----------------------
+    weights1 = FlopWeights(weights={**sample_flop_weights_dict_by_enum, FlopType.ABS: abs_weight})
 
     weights2_dict = {k: v + 1 for k, v in sample_flop_weights_dict_by_enum.items()}
     weights2 = FlopWeights(weights=weights2_dict)
