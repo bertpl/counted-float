@@ -13,7 +13,8 @@ from counted_float import (
     UncountedOperationError,
     Verbosity,
 )
-from counted_float._core.counting import math_patching
+from counted_float._core.counting.math_replacements_reporting import _UNCOUNTED_MATH
+from tests.counting.conftest import FakeCountedFloat
 from tests.counting.patched_math_names import UNCOUNTED_FUNCTION_NAMES
 
 from .conftest import EXTRA_ARGUMENTS
@@ -35,8 +36,23 @@ def test_every_uncounted_math_function_raises(function_name):
 
     # --- assert -----------------------
     assert exc_info.value.operation == function_name
-    assert exc_info.value.consequence == math_patching._UNCOUNTED_MATH[function_name]
+    assert exc_info.value.consequence == _UNCOUNTED_MATH[function_name]
     assert re.fullmatch(r"[^:]+\.py:\d+", exc_info.value.location)
+
+
+@pytest.mark.parametrize("function_name", UNCOUNTED_FUNCTION_NAMES)
+def test_an_object_that_fakes_its_class_does_not_raise(function_name):
+    """Only a real `CountedFloat` is reported, because an object that fakes its class is never counted."""
+    # --- arrange ----------------------
+    arguments = (FakeCountedFloat(2.5), *EXTRA_ARGUMENTS.get(function_name, ()))
+    expected = getattr(math, function_name)(*arguments)
+
+    # --- act --------------------------
+    with FlopCountingContext(verbosity=Verbosity.ERROR):
+        result = getattr(math, function_name)(*arguments)
+
+    # --- assert -----------------------
+    assert result == expected
 
 
 def test_as_integer_ratio_raises():

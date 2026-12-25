@@ -64,12 +64,10 @@ from flop_weight_chart import build_svg as build_chart_svg
 
 from counted_float import BuiltInData
 from counted_float._core.counting.float_surface import _FLOAT_DEFINED_UNPATCHED, _OBJECT_DEFINED_UNPATCHED
-from counted_float._core.counting.math_patching import (
-    _MATH_NOT_PATCHED,
-    _NOT_PATCHED_DUNDER,
-    _PATCHES,
-    _UNCOUNTED_MATH,
-)
+from counted_float._core.counting.math_replacements_argument_dependent import ARGUMENT_DEPENDENT_REPLACEMENTS
+from counted_float._core.counting.math_replacements_fixed_count import FIXED_COUNT_REPLACEMENTS
+from counted_float._core.counting.math_replacements_reporting import _UNCOUNTED_MATH
+from counted_float._core.counting.math_surface import _MATH_NOT_PATCHED, _NOT_PATCHED_DUNDER
 from counted_float._core.models import FlopType
 from counted_float.config import (
     get_active_flop_weights,
@@ -273,7 +271,7 @@ def generate_builtin_data_table() -> str:
 # ==================================================================================================
 #  math-coverage table
 # ==================================================================================================
-# Membership comes from the patch tables in the library; what follows is only how each function is
+# Membership comes from the tables of replacements in the library; what follows is only how each function is
 # presented and in what order. Every currently patched function must appear in one of the two
 # instrumented buckets, so patching something new breaks this generator until its row is decided —
 # which is what keeps the table from drifting behind the code.
@@ -323,9 +321,10 @@ _MATH_DECOMPOSED_CELL = (
     "`fsum` → (n−1) ADD; "
     "1-argument `hypot` → ABS; 1-D `dist` → SUB + ABS"
 )
-# registered conditionally by the patch table, so they are absent from it on an older interpreter
-# while still belonging in the committed table — the note on each says from which version
-_MATH_VERSION_GATED = {"fma", "sumprod", "fmax", "fmin", "isnormal", "issubnormal", "signbit"}
+# On an older Python version, `math` lacks these functions, so the tables of replacements don't list them. The
+# committed docs table lists them on every version, and the note on each function says from which version it
+# exists.
+_MATH_VERSION_GATED = {"fma", "fmax", "fmin", "isnormal", "issubnormal", "signbit"}
 
 
 def _math_names_by_reason(reason: str) -> list[str]:
@@ -336,10 +335,11 @@ def _math_names_by_reason(reason: str) -> list[str]:
 def generate_math_coverage_table() -> str:
     """The `math`-coverage table in the patching docs, derived from the classification tables."""
     presented_as_instrumented = set(_MATH_INSTRUMENTED_ORDER) | set(_MATH_DECOMPOSED)
-    if unpresented := set(_PATCHES) - presented_as_instrumented:
+    patched_names = FIXED_COUNT_REPLACEMENTS.keys() | ARGUMENT_DEPENDENT_REPLACEMENTS.keys()
+    if unpresented := patched_names - presented_as_instrumented:
         raise ValueError(f"patched but missing from the coverage table: {sorted(unpresented)}")
-    if fictional := presented_as_instrumented - set(_PATCHES) - _MATH_VERSION_GATED:
-        raise ValueError(f"presented as patched but not in the patch table: {sorted(fictional)}")
+    if fictional := presented_as_instrumented - patched_names - _MATH_VERSION_GATED:
+        raise ValueError(f"presented as patched but not in the tables of replacements: {sorted(fictional)}")
 
     instrumented = ", ".join(
         f"`{name}`" + (f" {note}" if (note := _MATH_INSTRUMENTED_NOTES.get(name)) else "")

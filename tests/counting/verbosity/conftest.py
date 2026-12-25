@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from counted_float._core.counting import math_patching
+from counted_float._core.counting import math_replacements_reporting
 from counted_float._core.counting.verbosity import uncounted_operation_reports
 
 # EXTRA_ARGUMENTS holds the arguments that an uncounted math function needs after its first argument, a
@@ -46,9 +46,9 @@ def make_probe_wrapper(monkeypatch):
             delegate_calls.append((args, kwargs))
             return "delegated"
 
-        monkeypatch.setitem(math_patching._uncounted_originals, name, original)
+        monkeypatch.setitem(math_replacements_reporting._uncounted_originals, name, original)
         probe_names.append(name)
-        return math_patching._make_uncounted_wrapper(name, f"{name} consequence")
+        return math_replacements_reporting._make_reporting_replacement(name, f"{name} consequence")
 
     yield make
     for name in probe_names:

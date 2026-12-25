@@ -5,7 +5,7 @@ import sys
 import pytest
 
 from counted_float import FlopCountingContext
-from counted_float._core.counting import math_patching
+from counted_float._core.counting import math_originals, math_patching
 from counted_float._core.counting.counted_float import CountedFloat
 
 from .conftest import STDLIB_MATH_FUNCTIONS
@@ -117,34 +117,34 @@ def test_unbalanced_remove_math_patches_does_not_clobber_a_later_patch():
 
 
 def test_capture_originals_keeps_both_original_tables_in_sync():
-    """Every patched function's delegation global must match its restoration entry.
+    """For every patched function, `math_originals` and `_saved_originals` must hold the same original function.
 
-    The originals are captured twice over: a module global per function, which the counting
-    replacements delegate to, and a dict used to restore the module afterwards. Adding a patch
-    while forgetting its global leaves restoration working while delegation silently calls a
-    stale import-time reference, so nothing downstream would notice.
+    The originals are captured twice over: in `math_originals`, whose functions the counting
+    replacements call, and in a dict that is used to restore `math` afterwards. If the 2 differed for
+    a function, its replacement would call another function than the one that is restored later.
     """
     # --- act --------------------------
     math_patching._capture_originals()
 
     # --- assert -----------------------
     for name in math_patching._PATCHES:
-        delegation_target = getattr(math_patching, f"original_math_{name}", None)
-        assert delegation_target is not None, f"no original_math_{name} global for patched '{name}'"
+        delegation_target = getattr(math_originals, name, None)
+        assert delegation_target is not None, f"no math_originals.{name} for patched '{name}'"
         assert delegation_target is math_patching._saved_originals[name], (
-            f"original_math_{name} does not match the restoration snapshot for '{name}'"
+            f"math_originals.{name} does not match the restoration snapshot for '{name}'"
         )
 
 
 # ==================================================================================================
 #  Version-gated stand-ins and teardown guard
 # ==================================================================================================
-@pytest.mark.parametrize("fname", ["sumprod", "fma", "fmax", "fmin", "isnormal", "issubnormal", "signbit"])
+@pytest.mark.parametrize("fname", ["fma", "fmax", "fmin", "isnormal", "issubnormal", "signbit"])
 def test_version_gated_stand_in_raises(fname: str) -> None:
-    # the stand-ins exist so every original_math_* is callable on an interpreter predating its
-    # function; calling one must raise rather than silently return a value
+    # the stand-ins exist so that every name in math_originals is callable on a Python version whose `math`
+    # lacks the function; calling one must raise NotImplementedError, because a silently returned value would
+    # be wrong
     # --- arrange ----------------------
-    stand_in = getattr(math_patching, f"_math_{fname}_unavailable")
+    stand_in = getattr(math_originals, f"_math_{fname}_unavailable")
 
     # --- act / assert -----------------
     with pytest.raises(NotImplementedError, match=rf"math\.{fname}"):
