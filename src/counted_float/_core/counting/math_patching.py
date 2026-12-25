@@ -108,10 +108,13 @@ class MathPatchSet:
             self._lock.acquire()
             action(context)
         finally:
-            try:  # noqa: SIM105 -- contextlib.suppress() adds steps at which an interrupt leaves the lock held
+            try:
                 self._lock.release()
-            except RuntimeError:
-                pass  # the interrupt arrived before this thread had the lock
+            except RuntimeError as error:
+                # "cannot release un-acquired lock" means that the interrupt arrived before this thread had the
+                # lock. Any other RuntimeError comes from a signal handler, and the caller must get it.
+                if "un-acquired" not in str(error):
+                    raise
 
     def _add_context_locked(self, context: object) -> None:
         """Install the replacements if no context needs them yet, and then remember the context.

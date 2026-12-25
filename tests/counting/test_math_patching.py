@@ -367,6 +367,28 @@ def test_patch_set_passes_on_an_interrupt_that_arrives_before_it_has_the_lock(
         patch_set.add_context(object())
 
 
+def test_patch_set_passes_on_a_runtime_error_that_a_signal_handler_raises_at_the_release(
+    monkeypatch: pytest.MonkeyPatch, patch_set: MathPatchSet
+) -> None:
+    """Only the error about releasing a lock that is not held is ignored."""
+
+    # --- arrange ----------------------
+    class LockWithSignal:
+        """This stand-in for the lock runs a signal handler that raises an error, right after the release."""
+
+        def acquire(self) -> None:
+            pass
+
+        def release(self) -> None:
+            raise RuntimeError("time limit reached")
+
+    monkeypatch.setattr(patch_set, "_lock", LockWithSignal())
+
+    # --- act / assert -----------------
+    with pytest.raises(RuntimeError, match="time limit reached"):
+        patch_set.add_context(object())
+
+
 # ==================================================================================================
 #  Version-gated stand-ins
 # ==================================================================================================
