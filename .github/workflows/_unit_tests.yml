@@ -15,14 +15,15 @@ jobs:
       matrix:
         # Core flop-counting is pure Python, so most combos run on ubuntu. But the CPU-freq
         # detection (psutil) and system-info collection (cpuinfo) paths are OS-dependent, and a
-        # dependency bump can change their behavior on Windows -- so one matrix job there keeps
-        # those paths on the pull-request gate rather than only in the manual benchmark workflows.
-        # Combos cover every axis (every supported Python, both resolution ends, extras on/off,
-        # Linux and Windows) strategically rather than as a full product.
+        # dependency bump can change their behavior on Windows -- so one Windows matrix job runs
+        # those paths in pull-request CI, not only in the manual benchmark workflows.
+        #
+        # The combos cover every value of each axis (every supported Python, highest and lowest-direct
+        # resolution, extras on/off, Linux and Windows), but not every combination of those values.
         #
         # There is no macOS job: GitHub often has no macOS runner free, and because the coverage job
-        # waits for every combo, a missing runner would block merges and releases. The release runs
-        # the test suite on the maintainer's Mac.
+        # waits for every combo, a missing runner would block merges and releases. `make release`
+        # runs the test suite on the maintainer's Mac.
         #
         # The ubuntu matrix jobs run on arm runners, which are faster. One stays on x86: libm is found
         # through a lookup whose path is architecture-specific, and the FMA probes are checked

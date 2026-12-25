@@ -42,7 +42,7 @@ runs:
         shell: bash
         run: rm -f uv.lock  # with the tracked lock present, uv reuses its pins and ignores --resolution
 
-      # make needs no setup step on any runner: ubuntu carries it, and the Windows image
+      # make needs no setup step on any runner: the ubuntu image includes it, and the Windows image
       # provides GNU make on PATH through the mingw64 toolchain that also supplies its gcc.
       - name: Run tests
         shell: bash
@@ -55,10 +55,10 @@ runs:
           RES: ${{ inputs.dependency_resolution }}
           EXTRAS: ${{ inputs.include_all_extra_deps }}
           COV: ${{ inputs.coverage }}
-          # distinct per-combo data file so the coverage job combines rather than overwrites;
-          # the runner OS is part of the key because the same python/resolution/extras combo runs
-          # on both OSes (ubuntu/windows), whose data files would otherwise share a name
-          # and overwrite each other at combine time -- silently dropping those legs' coverage
+          # Each combo writes its own data file, so that the coverage job can combine them all. The
+          # runner OS is part of the name because the same python/resolution/extras combo can run on
+          # several OSes. Their data files would otherwise share a name and overwrite each other at
+          # combine time, which silently drops the coverage of all but one of those jobs.
           COVERAGE_FILE: .coverage.${{ runner.os }}-${{ inputs.python_version }}-${{ inputs.dependency_resolution }}-${{ inputs.include_all_extra_deps }}
           # The benchmark probes only ever execute compiled, so coverage.py cannot see inside them --
           # numba reports the compiled source lines itself instead. Older numba does not know this
