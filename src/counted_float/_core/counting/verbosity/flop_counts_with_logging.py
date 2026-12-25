@@ -1,4 +1,4 @@
-"""Counts target that logs the flops registered on it."""
+"""This module defines the object that receives the flops of a thread at `Verbosity.INFO`, and logs them."""
 
 from __future__ import annotations
 
@@ -15,17 +15,12 @@ if TYPE_CHECKING:
 #  FlopCountsWithLogging
 # ==================================================================================================
 class FlopCountsWithLogging:
-    """Counts object that logs each flop registered on it, then forwards it to the real counts.
+    """A `FlopCountsWithLogging` adds each flop to the counts that it wraps, and prints a line about it.
 
-    While a thread counts verbosely, its increments are sent here instead of straight into its own
-    FlopCounts — the same redirection `pause()` uses to send them into a discard sink instead.
-    Writing a count field logs the increment and then applies it to the wrapped counts, so counting
-    sites keep executing the same `<target>.<FIELD> += 1` statement they execute when verbosity
-    is off. That is what makes verbosity free at level OFF: no counting site tests a flag of its
-    own.
-
-    Only writes are handled here. Reading counts back goes to the wrapped FlopCounts directly, as
-    the thread counter's read path does.
+    While a thread counts at `Verbosity.INFO`, its flops go to this object, not directly to its `FlopCounts`
+    (see `thread_counter`). Both have a field per flop type, so the code that counts a flop runs the same
+    statement, such as `counts.ADD += 1`, at every level. It therefore needs no test of the level, which would
+    slow down the counting when nothing is logged.
     """
 
     __slots__ = ("_counts", "_pending_rationale", "_writer")
@@ -34,11 +29,10 @@ class FlopCountsWithLogging:
     #  Constructor
     # --------------------------------------------------------------------------
     def __init__(self, counts: FlopCounts) -> None:
-        """Wrap the counts that increments are forwarded to.
+        """Wrap the given counts.
 
         Args:
-            counts: The thread's real counts; this target logs on the way there and holds no
-                counts of its own.
+            counts: The counts of the thread, which receive all flops.
         """
         self._counts = counts
         self._writer = VerbosityWriter.shared()
@@ -48,38 +42,31 @@ class FlopCountsWithLogging:
     #  Increment-target contract
     # --------------------------------------------------------------------------
     def note(self, rationale: str) -> None:
-        """Render `rationale` on the line logged for the next flop registered here.
+        """Set the explanation that is printed with the next flop.
 
         Args:
-            rationale: Short explanation of the counting rule being applied.
+            rationale: Short explanation of the rule that decides which flop is counted.
         """
         self._pending_rationale = rationale
 
     def __getattr__(self, name: str) -> int:
-        """Read a count field from the wrapped counts.
+        """Return a field of the wrapped counts.
 
-        Only reached for attributes this object does not have itself, which is exactly the count
-        fields — its own live in `__slots__`. An unknown name raises, as it would on the
-        wrapped counts, so a mistyped field is still caught at the counting site.
-
-        Args:
-            name: Name of the count field to read.
-
-        Returns:
-            The wrapped counts' current value for that field.
+        Python calls this method only for names that this object doesn't have itself. A wrong name raises an
+        AttributeError, as on the wrapped counts.
         """
         return getattr(self._counts, name)
 
     def __setattr__(self, name: str, value: Any) -> None:  # noqa: ANN401 -- the name decides the type
-        """Log a count field's increment, then apply it to the wrapped counts.
+        """Set a field of the wrapped counts, and print by how much it increased.
 
-        `target.FIELD += n` reads through `__getattr__` and writes back through here, so a
-        counting site's single increment statement becomes one log line plus the real increment.
+        A statement such as `counts.ADD += 1` reads the field through `__getattr__`, and then calls this
+        method.
 
         Args:
-            name: Name of the count field being written, or of one of this object's own
-                (underscore-prefixed) attributes, which are set as-is.
-            value: The field's new value.
+            name: Name of the field. A name that starts with an underscore is an attribute of this object
+                itself, and is set without printing anything.
+            value: The new value.
         """
         if name.startswith("_"):
             object.__setattr__(self, name, value)

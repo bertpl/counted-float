@@ -1,21 +1,20 @@
-"""Verbosity levels for flop-counting contexts."""
+"""This module defines the verbosity levels of a counting context."""
 
 from enum import StrEnum
 
 
 class Verbosity(StrEnum):
-    """A Verbosity level sets what a counting context reports while it counts flops, and whether it raises.
+    """A `Verbosity` level sets what a counting context reports while it counts.
 
-    `OFF` is the default and reports nothing; it is also the only level counting sites pay
-    nothing for. `WARNING` reports the operations that were seen but could not be counted.
-    `INFO` additionally logs one line per registered flop, with the source location that
-    triggered it and, where the counting rule applied is not self-evident, a short rationale.
+    - `OFF`, the default, reports nothing, so it doesn't slow down the code.
+    - `WARNING` prints a line for each operation that can't be counted, once per line of code.
+    - `INFO` also prints a line for each statement that counts flops. The line holds the location in the code,
+      and a short explanation where the counting rule is not obvious.
+    - `ERROR` raises an `UncountedOperationError` at each operation that `WARNING` would report, so that a
+      test fails when it reaches one. It prints nothing, unlike the `ERROR` level of Python's `logging`, which
+      prints a part of the `WARNING` lines.
 
-    `ERROR` treats an operation that could not be counted as an error: it raises
-    `UncountedOperationError` at every operation that `WARNING` would report, so that a test
-    reaching one fails, and prints nothing. Unlike the `ERROR` level of Python's `logging`,
-    it does not print a subset of the `WARNING` lines. A thread has one level at a time, so
-    `ERROR` cannot be combined with `INFO`.
+    A thread has 1 level at a time, so `ERROR` can't be combined with `INFO`.
     """
 
     OFF = "off"

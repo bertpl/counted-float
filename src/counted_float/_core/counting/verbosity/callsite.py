@@ -1,8 +1,8 @@
-"""Resolution of the user-code location that triggered a counted flop.
+"""This module finds the line of user code that a report is about, and formats it for printing.
 
-Locating a call and rendering it are separate steps on purpose: warnings are deduplicated per call
-site, so they locate every call but render only the first from each — and rendering is the
-expensive half.
+Finding and formatting are 2 functions, because an uncounted operation is reported only once per line of code.
+Every such operation needs its location, to look up whether it was reported before, but only the first one is
+formatted, which is the slower step.
 """
 
 from __future__ import annotations
@@ -14,24 +14,20 @@ _PACKAGE = "counted_float"
 _PACKAGE_PREFIX = "counted_float."
 _UNKNOWN = "<unknown>"
 
-# Stands in for a call that could not be attributed to user code, so that the walk is fail-safe and
-# always has a location to report. It is not a situation a caller of the library produces: reaching
-# it means no frame outside this package was on the stack, and the entry module (__main__, pytest, a
-# notebook) is always one. The only realistic way in is the package driving counted code itself,
-# e.g. while its own tests run.
+# `locate_call` returns this location when all frames on the stack belong to this package. That doesn't happen
+# in user code, because the module that Python started with is always on the stack. It can happen when the
+# package runs counted code itself.
 UNKNOWN_LOCATION = (_UNKNOWN, 0)
 
 
 def locate_call() -> tuple[str, int]:
-    """Return the `(file path, line number)` of the innermost stack frame outside this package.
+    """Return the file path and the line number of the user code that is running now.
 
-    Walks outward past the counting machinery's own frames (operators, `math` replacements, the
-    logging target) so the location is the expression the user wrote rather than the internals
-    that counted it. Nothing is formatted here: this runs per call, while rendering does not.
+    This is the innermost stack frame outside this package, so the location is the expression that the user
+    wrote, and not the operator or replacement that counted it.
 
     Returns:
-        The frame's file path and line number, or `UNKNOWN_LOCATION` when every frame on the
-        stack belongs to this package — see that constant for when that can happen.
+        The file path and the line number, or `UNKNOWN_LOCATION` if every frame belongs to this package.
     """
     frame = sys._getframe(1)  # noqa: SLF001 -- the documented way to walk the Python stack
     while frame is not None:
@@ -43,16 +39,9 @@ def locate_call() -> tuple[str, int]:
 
 
 def format_location(location: tuple[str, int]) -> str:
-    """Render a located call as `file.py:lineno`.
+    """Format a location of `locate_call` as `file.py:42`, or as `<unknown>` for `UNKNOWN_LOCATION`.
 
-    Only the file's base name is kept: verbose counting is a microscope for small snippets, where
-    a full path is noise.
-
-    Args:
-        location: A `(file path, line number)` pair, as returned by `locate_call`.
-
-    Returns:
-        `file.py:lineno`, or `<unknown>` for a call with no user frame behind it.
+    Only the name of the file is kept, without its folder, so that the printed lines stay short.
     """
     file_path, line_number = location
     if file_path == _UNKNOWN:
