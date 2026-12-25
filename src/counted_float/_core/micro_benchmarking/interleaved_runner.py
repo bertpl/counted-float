@@ -48,7 +48,7 @@ class SliceController:
 
     MAX_ADJUST_FACTOR_CALIBRATION = 10.0
     MAX_ADJUST_FACTOR_CALIBRATED = 2.0
-    MAX_N_EXECUTIONS = 10**12  # same overflow backstop as ContiguousBenchmarkRunner
+    MAX_N_EXECUTIONS = 10**12  # same cap against int64 overflow as in ContiguousBenchmarkRunner
     CALIBRATION_TOLERANCE = 0.2
     DEADBAND_LOW = 0.7
     DEADBAND_HIGH = 1.4
@@ -267,5 +267,6 @@ class InterleavedBenchmarkRunner[K]:
 
     @staticmethod
     def _advance(progress: Progress, task_id: TaskID, amount: int = 1) -> None:
+        """Advance a phase's bar by `amount` and repaint it, because the bar does not refresh by itself."""
         progress.advance(task_id, amount)
         progress.refresh()

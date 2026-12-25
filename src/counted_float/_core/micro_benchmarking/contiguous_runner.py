@@ -1,9 +1,11 @@
-"""Contiguous execution of a single micro-benchmark.
+"""Run a single micro-benchmark contiguously.
 
 All runs of the benchmark follow each other directly, and the number of executions per run is
-adapted until a run takes a target time. When several benchmarks are run this way, one after the
-other, a disturbance of the machine can hit one and not the next; `InterleavedBenchmarkRunner`
-exists for results that will be subtracted from each other.
+adapted until a run takes a target time.
+
+Use `InterleavedBenchmarkRunner` for results that will be subtracted from each other: when several
+benchmarks run contiguously, one after the other, a disturbance of the machine can slow down one and
+not the next.
 """
 
 from __future__ import annotations
@@ -22,7 +24,7 @@ if TYPE_CHECKING:
 
 
 class ContiguousBenchmarkRunner:
-    """Runs 1 MicroBenchmark many times in a row.
+    """A contiguous runner runs 1 MicroBenchmark many times in a row.
 
     Each run repeats the benchmark `n_executions` times, a number that is adapted to a target time
     per run. The first runs are warmup: they let this number settle, and bring the processor and its
@@ -47,7 +49,7 @@ class ContiguousBenchmarkRunner:
         """Create a runner for 1 benchmark.
 
         Args:
-            benchmark: The benchmark to run.
+            benchmark: The benchmark to run. The printed progress shows its name and its unit of execution.
             n_runs_total: Total number of runs, warmup included.
             n_runs_warmup: How many of these runs, counted from the first, are warmup.
             n_seconds_per_run_target: Target wall time per run, preparation included.
@@ -64,7 +66,8 @@ class ContiguousBenchmarkRunner:
         """Run the benchmark `n_runs_total` times and return the timing of every run.
 
         The first run makes 1 execution. After each run, `n_executions` is rescaled so that the next run
-        should take the target time. Progress is printed to the shared benchmark console.
+        should take the target time. Progress is printed to the shared benchmark console, which
+        `output_quiet` silences.
         """
         console.print(f"{self.benchmark.name.ljust(35)}: ", end="")
 
@@ -103,5 +106,5 @@ class ContiguousBenchmarkRunner:
         t_run_sec = max(t_run_sec, 1e-9)
         n_executions_min = max(1, int(n_executions / self.MAX_N_EXECUTIONS_FACTOR))
         n_executions_max = min(int(n_executions * self.MAX_N_EXECUTIONS_FACTOR), self.MAX_N_EXECUTIONS)
-        n_executions_on_target = int(n_executions * self.n_seconds_per_run_target / t_run_sec)
-        return max(n_executions_min, min(n_executions_max, n_executions_on_target))
+        n_executions_for_target_time = int(n_executions * self.n_seconds_per_run_target / t_run_sec)
+        return max(n_executions_min, min(n_executions_max, n_executions_for_target_time))

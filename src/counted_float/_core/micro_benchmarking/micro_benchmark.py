@@ -9,7 +9,7 @@ from counted_float._core.utils import Timer, convert_nsecs_to_cycles
 #  Base class for micro-benchmarks
 # ==================================================================================================
 class MicroBenchmark(ABC):
-    """Base class for micro-benchmarks: a benchmark defines what is timed, a runner how often and when.
+    """A micro-benchmark defines what is timed; a runner defines how often and when.
 
     A child class implements `_run_benchmark`, the code to time. It overrides a preparation hook only
     when it has something to prepare; the time spent in the hooks is not part of a result.
@@ -17,8 +17,8 @@ class MicroBenchmark(ABC):
     Each runner calls its own method for 1 prepared, timed run:
 
       - `ContiguousBenchmarkRunner` calls `run_once`, which prepares with `_prepare_benchmark`
-      - `InterleavedBenchmarkRunner` calls `prepare_suite` once, and then `run_slice`, which prepares
-        with `prepare_slice`
+      - `InterleavedBenchmarkRunner` calls `prepare_suite` once, and then `run_slice` for each slice,
+        a short run between those of other benchmarks; `run_slice` prepares with `prepare_slice`
     """
 
     def __init__(self, name: str, single_execution: str = "execution") -> None:
@@ -29,7 +29,7 @@ class MicroBenchmark(ABC):
     #  Timed runs
     # --------------------------------------------------------------------------
     def run_once(self, n_executions: int) -> SingleRunResult:
-        """Run once for the contiguous runner: full preparation + one timed call of `n_executions` executions.
+        """Run once: full preparation + one timed call of `n_executions` executions.
 
         The result holds the elapsed time only, no cpu cycles.
         """
@@ -43,9 +43,9 @@ class MicroBenchmark(ABC):
         )
 
     def run_slice(self, n_executions: int, round_index: int, cpu_freq_mhz: float | None) -> SingleRunResult:
-        """Run one interleaved slice: cheap preparation + one timed call of `n_executions` executions.
+        """Run one slice: cheap preparation + one timed call of `n_executions` executions.
 
-        The caller samples the CPU frequency once per round; without one, the result holds no cpu cycles.
+        When `cpu_freq_mhz` is None, the result holds no cpu cycles.
         """
         self.prepare_slice(n_executions, round_index)
         with Timer() as t:
@@ -78,12 +78,12 @@ class MicroBenchmark(ABC):
         self._prepare_benchmark(n_executions)
 
     def _prepare_benchmark(self, n_executions: int) -> None:  # noqa: B027 -- optional hook, deliberately non-abstract
-        """Full preparation (e.g. setting up data) before a timed run of `n_executions` executions.
+        """Prepare fully (e.g. set up data) before a timed run of `n_executions` executions.
 
-        Default: no-op — subclasses that need fresh data for every run override this.
+        The default does nothing; subclasses that need fresh data for every run override it.
         """
 
     @abstractmethod
     def _run_benchmark(self, n_executions: int) -> None:
-        """Run the code to time `n_executions` times. All time spent here is counted."""
+        """Run the timed code `n_executions` times. All time spent in this method is measured."""
         ...

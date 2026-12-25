@@ -31,12 +31,12 @@ def _zero_function(x: float) -> float:
 
 
 class BisectionWorkload(MicroBenchmark):
-    """The practical workload, on plain floats or on CountedFloats that are counted.
+    """This benchmark runs the practical workload on plain floats, or on CountedFloats that are counted.
 
-    The counted variant needs an open FlopCountingContext, because math.lgamma is only patched — and
-    the zero function's call only counted and type-preserving — while one is open. The workload
-    opens this context inside the timed region, where the fixed patch/unpatch cost amortizes over
-    the run's target duration.
+    The counted variant needs an open FlopCountingContext: math.lgamma is patched only while one is
+    open, and only the patched function counts the call and returns a CountedFloat. The workload opens
+    this context inside the timed region, where the fixed patch/unpatch cost amortizes over the run's
+    target duration.
     """
 
     def __init__(self, *, in_counting_context: bool) -> None:
@@ -48,19 +48,19 @@ class BisectionWorkload(MicroBenchmark):
         """Run n_executions bisections of _zero_function over the bracket."""
         if self._in_counting_context:
             with FlopCountingContext():
-                self._bisect(CountedFloat, n_executions)
+                self._run_bisections(CountedFloat, n_executions)
         else:
-            self._bisect(float, n_executions)
+            self._run_bisections(float, n_executions)
 
     # --------------------------------------------------------------------------
     #  Helpers
     # --------------------------------------------------------------------------
     @staticmethod
-    def _bisect(number_type: type[float], n_executions: int) -> None:
+    def _run_bisections(number_type: type[float], n_executions: int) -> None:
         """Run n_executions bisections on numbers of the given type.
 
         Only the bracket is converted to number_type: with CountedFloat endpoints, every operation
-        that follows is counted arithmetic.
+        that follows is counted, provided that the caller has opened a FlopCountingContext.
         """
         for _ in range(n_executions):
             a = number_type(_BRACKET_LO)

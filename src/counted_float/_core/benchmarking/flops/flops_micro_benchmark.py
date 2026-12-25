@@ -73,7 +73,7 @@ class FlopsMicroBenchmark(MicroBenchmark):
         self.out_i = np.zeros(self.size, dtype=int)
 
     def prepare_slice(self, n_executions: int, round_index: int) -> None:
-        """Cheap per-slice preparation: pick this round's pool slot."""
+        """Select this round's input array from the pool."""
         self.in_f = self.input_pool[round_index % len(self.input_pool)]
 
     def _prepare_benchmark(self, n_executions: int) -> None:
@@ -85,5 +85,5 @@ class FlopsMicroBenchmark(MicroBenchmark):
         self.out_i: np.ndarray = np.full(self.size, 0, dtype=int)
 
     def _run_benchmark(self, n_executions: int) -> None:
-        """Call the probe `f` once; it repeats its loop over the input array `n_executions` times."""
+        """Call the function `f` once; `f` itself repeats its loop over the input array `n_executions` times."""
         self.f(n_executions, self.size, self.in_f, self.out_f, self.out_i)

@@ -30,12 +30,12 @@ def test_flops_micro_benchmark():
 
 
 def test_flops_micro_benchmark_passes_the_execution_count_to_the_probe():
-    """Both kinds of run call the probe once and leave the repetition to it."""
+    """`run_once` and `run_slice` each call the probe once, and pass it the number of repetitions."""
     # --- arrange ----------------------
-    received = []
+    probe_calls = []
 
     def recording_probe(n_executions: int, size: int, *arrays: object) -> None:
-        received.append((n_executions, size))
+        probe_calls.append((n_executions, size))
 
     benchmark = FlopsMicroBenchmark(
         name="test", f=recording_probe, size=16, array_init=ArrayGenerator.lin_range(0.9, 1.1)
@@ -47,4 +47,4 @@ def test_flops_micro_benchmark_passes_the_execution_count_to_the_probe():
     benchmark.run_slice(n_executions=5, round_index=0, cpu_freq_mhz=None)
 
     # --- assert -----------------------
-    assert received == [(3, 16), (5, 16)]
+    assert probe_calls == [(3, 16), (5, 16)]

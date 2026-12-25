@@ -1,4 +1,4 @@
-"""How MicroBenchmark prepares and times 1 run, for each of its 2 runners."""
+"""These tests check how MicroBenchmark prepares and times 1 run for each of its runners."""
 
 import time
 
@@ -11,7 +11,7 @@ from counted_float._core.micro_benchmarking import MicroBenchmark
 #  Helpers
 # ==================================================================================================
 class RecordingBenchmark(MicroBenchmark):
-    """Records which method was called with which n_executions; each call takes 1 us on a fake clock."""
+    """This benchmark records which method was called with which n_executions; each call takes 1 us on a fake clock."""
 
     def __init__(self, monkeypatch) -> None:
         super().__init__(name="recording")
@@ -29,7 +29,7 @@ class RecordingBenchmark(MicroBenchmark):
 
 
 class UnpreparedBenchmark(MicroBenchmark):
-    """Implements only the timed method."""
+    """This benchmark implements only the timed method."""
 
     def __init__(self) -> None:
         super().__init__(name="unprepared")
@@ -50,7 +50,7 @@ class UnpreparedBenchmark(MicroBenchmark):
     ],
 )
 def test_a_run_prepares_first_and_times_only_the_benchmark(monkeypatch, method_name: str, kwargs: dict):
-    """Both kinds of run pass n_executions on, and leave the preparation out of the measured time."""
+    """`run_once` and `run_slice` pass n_executions on, and leave the preparation out of the measured time."""
     # --- arrange ----------------------
     benchmark = RecordingBenchmark(monkeypatch)
 

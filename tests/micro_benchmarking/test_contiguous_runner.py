@@ -1,10 +1,10 @@
-"""ContiguousBenchmarkRunner's control logic: adaptive sizing, the warmup split, and quantile stats.
+"""These tests cover ContiguousBenchmarkRunner's control logic: adaptive sizing, the warmup split, and quantile stats.
 
 The subject is a feedback controller — each run rescales n_executions from the previous run's
 Timer reading toward the per-run time target. Timing enters only through time.perf_counter_ns(),
 so most of these tests drive a fake clock that only the benchmark's simulated work advances:
-every assertion is exact and immune to a loaded runner. One test at the bottom does exercise the
-real clock, asserting only a floor, so faking cannot hide a benchmark loop that never times
+every assertion is exact and immune to a loaded machine. One test at the bottom does exercise the
+real clock, asserting only a minimum time, so faking cannot hide a benchmark loop that never times
 anything.
 """
 
@@ -143,7 +143,8 @@ def test_run_survives_runs_measuring_zero_elapsed_time(fake_clock):
     # --- assert -----------------------
     assert isinstance(results, MicroBenchmarkResult)
     assert results.summary_stats_nsecs_per_exec().q50 == 0.0
-    assert max(benchmark.n_executions_per_run) == ContiguousBenchmarkRunner.MAX_N_EXECUTIONS  # 1e-9 floor, then capped
+    # a run of 0 ns counts as 1 ns, so n_executions keeps growing until it reaches the cap
+    assert max(benchmark.n_executions_per_run) == ContiguousBenchmarkRunner.MAX_N_EXECUTIONS
 
 
 # ==================================================================================================
@@ -232,9 +233,8 @@ def test_run_prints_one_line_per_benchmark(fake_clock, capsys):
 def test_run_measures_the_real_clock():
     """Insurance against the fake clock hiding a benchmark loop that never times anything.
 
-    Asserts only a floor: the busy-wait guarantees a minimum of real elapsed time per execution,
-    never a maximum, and how far a loaded runner overshoots is not something the runner promises
-    anything about.
+    The test asserts only a minimum time per execution, which the busy-wait guarantees. It asserts no
+    maximum, because a loaded machine can overshoot that minimum by any amount.
     """
     # --- arrange ----------------------
     nsecs_per_execution = 1_000
