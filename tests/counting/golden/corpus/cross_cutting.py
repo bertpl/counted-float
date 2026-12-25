@@ -15,6 +15,7 @@ from tests.counting.golden.schema import (
     R_SCOPE,
     CorpusRow,
     row,
+    rows,
 )
 
 CF = CountedFloat
@@ -51,6 +52,9 @@ ROWS: list[CorpusRow] = [
     row("A4",  "num(1.0) / 0.0",                                   {},                       ZeroDivisionError, R_RECORDS),
     row("A4",  "num(1.0) % 0.0",                                   {},                       ZeroDivisionError, R_RECORDS),
     row("A4",  "num(10**400)",                                     {},                       OverflowError, R_RECORDS),
+    *rows("A4", "num(1.0) {op} 10**400",                           {},                       OverflowError, R_RECORDS, op=["+", "-", "*"]),
+    *rows("A4", "10**400 {op} num(1.0)",                           {},                       OverflowError, R_RECORDS, op=["+", "-", "*"]),
+    row("A4",  "0.0 ** num(-1.0)",                                 {},                       ZeroDivisionError, R_RECORDS),
     row("A4",  "math.prod([num(2.0), num(3.0), None])",            {},                       TypeError,    R_RECORDS, I_LOOPS),
     row("A4",  "math.prod([num(2.0), None])",                      {},                       TypeError,    R_RECORDS, I_LOOPS),
     row("A5",  "num(1.0) + 2",                                     {"ADD": 1},               CF,           R_CONTRACT),
