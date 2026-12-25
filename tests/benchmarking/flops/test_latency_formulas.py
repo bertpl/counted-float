@@ -2,7 +2,7 @@
 
 import pytest
 
-from counted_float._core.benchmarking.flops import FlopsBenchmarkSuite
+from counted_float._core.benchmarking.flops.latency_estimation import floor_latencies
 from counted_float._core.micro_benchmarking import InterleavedBenchmarkRunner
 from counted_float._core.models import FlopsBenchmarkType, FlopType, MicroBenchmarkResult, SingleRunResult
 from counted_float.benchmarking import run_flops_benchmark
@@ -93,4 +93,4 @@ def test_each_latency_is_computed_from_the_right_probes(monkeypatch: pytest.Monk
 
 def test_every_expected_latency_lies_above_the_minimum() -> None:
     """The suite raises no expected latency to its minimum; a raised latency would hide a wrong formula."""
-    assert FlopsBenchmarkSuite.floor_latencies(EXPECTED_LATENCIES) == EXPECTED_LATENCIES
+    assert floor_latencies(EXPECTED_LATENCIES) == EXPECTED_LATENCIES
