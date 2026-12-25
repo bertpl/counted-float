@@ -216,24 +216,12 @@ def test_as_geo_mean_rejects_weights_from_which_missing_ones_cannot_be_estimated
         FlopWeights.as_geo_mean([weights1, weights2])
 
 
-def test_as_geo_mean_of_a_zero_weight_is_zero_when_no_weight_is_missing():
-    """When no weight is missing, a weight of 0 is accepted and gives a mean of 0 for its own flop type only."""
-    # --- arrange ----------------------
-    weights1 = FlopWeights(weights={**dict.fromkeys(FlopType, 1.0), FlopType.ABS: 0.0})
-    weights2 = FlopWeights(weights=dict.fromkeys(FlopType, 4.0))
-
-    # --- act --------------------------
-    geo_mean_weights = FlopWeights.as_geo_mean([weights1, weights2])
-
-    # --- assert -----------------------
-    assert geo_mean_weights.weights[FlopType.ABS] == 0.0
-    assert geo_mean_weights.weights[FlopType.MUL] == pytest.approx(2.0)
-
-
+@pytest.mark.parametrize("abs_weight", [0.0, 1.0])
 @pytest.mark.parametrize("fill_missing_data", [True, False])
-def test_flop_weights_as_geo_mean(sample_flop_weights_dict_by_enum, fill_missing_data: bool):
+def test_flop_weights_as_geo_mean(sample_flop_weights_dict_by_enum, fill_missing_data: bool, abs_weight: float):
+    """Without missing weights, each mean is that of its own flop type, also when 1 weight is 0."""
     # --- arrange ----------------------
-    weights1 = FlopWeights(weights=sample_flop_weights_dict_by_enum)
+    weights1 = FlopWeights(weights={**sample_flop_weights_dict_by_enum, FlopType.ABS: abs_weight})
 
     weights2_dict = {k: v + 1 for k, v in sample_flop_weights_dict_by_enum.items()}
     weights2 = FlopWeights(weights=weights2_dict)
