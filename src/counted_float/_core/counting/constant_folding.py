@@ -12,7 +12,7 @@ a rule from that page and an entry of docs/cost_model_interpretations.md.
 
 from __future__ import annotations
 
-from math import frexp as _frexp  # contexts that report can replace math.frexp, so this keeps the original
+from math import frexp as _frexp  # a FlopCountingContext can replace math.frexp, so this keeps the original
 from typing import TYPE_CHECKING
 
 from .thread_counter import _TLS, _create_thread_state
@@ -32,7 +32,7 @@ def count_pow_with_constant_exponent(exponent: float) -> None:
     - 0.5: SQRT
     - -0.5: SQRT + DIV
     - -1: DIV
-    - any other whole number from -16 to 16: the MULs of repeated squaring and multiplying, such as 2 MUL for
+    - any other whole number from -16 to 16: the MULs of a square-and-multiply chain, such as 2 MUL for
       `x ** 3` and 3 MUL for `x ** 8`, plus DIV if the exponent is negative. The entry exponent-chain-bound of
       docs/cost_model_interpretations.md explains why the range ends at 16.
     - anything else: POW
@@ -113,9 +113,8 @@ def count_mul_with_identity_multiplier(multiplier: float) -> None:
     Multiplying by 1.0 counts nothing, because the compiled port emits no instruction for it. Multiplying by
     -1.0 counts MINUS, because it only changes the sign (rule 1 - identity-folds-are-sign-exact).
 
-    The caller must check that the multiplier is 1.0 or -1.0, because any other value would count MINUS too.
-    This function doesn't check it, so that a multiplication by another constant doesn't pay for a function
-    call.
+    The caller must check that the multiplier is 1.0 or -1.0, because any other value would count MINUS too. A
+    check in this function would add a function call to every multiplication by another constant.
     """
     if multiplier == 1.0:
         return

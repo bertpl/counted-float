@@ -15,7 +15,7 @@ the reasons, and explains the terms in the docstrings below.
 from __future__ import annotations
 
 import math
-from math import copysign as _copysign  # contexts replace math.copysign, so this keeps the original
+from math import copysign as _copysign  # a FlopCountingContext replaces math.copysign, so this keeps the original
 from typing import TYPE_CHECKING
 
 from . import math_originals

@@ -99,7 +99,7 @@ class FlopCountingContext:
         return self._active
 
     def flop_counts(self) -> FlopCounts:
-        """Return the flops that this context has counted so far.
+        """Return the flop counts of this context so far.
 
         Raises:
             RuntimeError: If this context is counting on another thread than the calling one.
@@ -117,6 +117,9 @@ class FlopCountingContext:
     # --------------------------------------------------------------------------
     def pause(self) -> None:
         """Stop counting for this context until `resume()` is called; other contexts are not paused.
+
+        The reports of the `verbosity` level continue, because that level applies to the whole thread. A
+        `PauseFlopCounting` block stops them too.
 
         Raises:
             RuntimeError: If this context has no open with-block, or if another thread opened it.
@@ -141,8 +144,8 @@ class FlopCountingContext:
     def _require_open(self, action: str) -> None:
         """Raise a RuntimeError if this context has no open with-block.
 
-        Outside the block, `math` may not be patched, so resuming there would count the operators but not the
-        `math` functions.
+        Outside the block, `math` can hold the original functions, so resuming there would count the operators
+        but not the `math` functions.
 
         Calling `__exit__` outside the block would set the thread's verbosity to a level from before this
         context opened, which could stop the reporting of another context that is still open.
@@ -179,7 +182,7 @@ class FlopCountingContext:
         self._depth = 1
 
     def _close(self) -> None:
-        """Undo `_open`, as far as it got.
+        """Undo the steps of `_open` that have run.
 
         Running a step twice is harmless, so calling this method again completes a call that was interrupted.
         """
@@ -296,7 +299,7 @@ class PauseFlopCounting:
         """Pause counting on the calling thread, and remember whether it was active."""
         if self._owner_ident is not None:
             # Entering again would overwrite the state that the open block has to restore. This check runs
-            # before anything changes, so that state is still right if the caller catches the error.
+            # before anything changes, so the stored state is still right if the caller catches the error.
             raise RuntimeError(_PAUSE_REENTRY_MESSAGE)
         try:
             self._open()

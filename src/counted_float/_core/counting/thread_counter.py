@@ -75,7 +75,7 @@ def _create_thread_state() -> CountsTarget:
 
 
 def thread_reporting_level() -> Verbosity:
-    """Return the level at which the calling thread reports operations that can't be counted.
+    """Return the calling thread's reporting level for operations that can't be counted.
 
     This is the thread's verbosity level, or OFF while the thread is paused: a pause leaves operations out of
     the count on purpose, so there is nothing to report.
@@ -159,7 +159,7 @@ class ThreadLocalFlopCounter:
         return _TLS.flop_counts_active.copy()  # no other thread changes them, so the copy is consistent
 
     def total_count(self) -> int:
-        """Return the total number of flops that the calling thread has counted."""
+        """Return the total flop count of the calling thread."""
         self._ensure()
         return _TLS.flop_counts_active.total_count()
 
@@ -182,7 +182,7 @@ class ThreadLocalFlopCounter:
         """Set the verbosity level of the calling thread, and return the previous one.
 
         Args:
-            level: The new level of this thread. If the thread is paused, it takes effect at the end of the
+            level: The new level of this thread. If the thread is paused, the level takes effect at the end of the
                 pause.
         """
         self._ensure()

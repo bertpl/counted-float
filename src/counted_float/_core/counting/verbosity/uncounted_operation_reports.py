@@ -49,8 +49,8 @@ def report_uncounted_operation(level: Verbosity, operation: str, consequence: st
     - At `OFF`, nothing happens.
 
     Args:
-        level: The level at which the calling thread reports, from `thread_reporting_level()`. The caller
-            passes it, because this package can't import `thread_counter`, which imports this package itself.
+        level: The calling thread's reporting level, from `thread_reporting_level()`. The caller passes it,
+            because this package can't import `thread_counter`, which imports this package itself.
         operation: Name of the operation, such as `"frexp"`.
         consequence: How the uncounted operation affects the flop count.
 

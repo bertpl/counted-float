@@ -46,7 +46,9 @@ class FlopCountsWithLogging:
         """Set the explanation that is printed with the next flop.
 
         Args:
-            rationale: Short explanation of the rule that decides which flop is counted.
+            rationale: Short explanation of the rule that decides which flop is counted. Pass a constant
+                string, because `FlopCounts.note` is called with the same text when nothing is printed, and
+                formatting would slow that down.
         """
         self._pending_rationale = rationale
 

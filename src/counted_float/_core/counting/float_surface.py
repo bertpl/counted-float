@@ -12,12 +12,11 @@ classes, with different effects:
 - A member that `float` defines may compute a value, so a change can affect the counting.
 - A member that `object` defines computes no float value, so a change doesn't affect the counting.
 
-The test also checks which class defines each member. For example, if `float` got a `__str__` of its own,
-`str(x)` would print something else for a `CountedFloat`.
+The test also checks which class defines each member, because `float` could replace a member of `object`. If
+`float` got a `__str__` of its own, for example, `str(x)` would print something else for a `CountedFloat`.
 """
 
-# These members are defined by `float`. The reasons also help to decide about a new member that is similar to
-# one of them.
+# The reasons in this table also help to decide about a new member that is similar to one of these.
 _FLOAT_DEFINED_UNPATCHED: dict[str, str] = {
     "imag": (
         "plain +0.0 for every receiver, signs and nan payloads included: a compile-time constant "
@@ -58,14 +57,13 @@ _FLOAT_DEFINED_UNPATCHED: dict[str, str] = {
     ),
 }
 if hasattr(float, "__getformat__"):
-    # The docstring of this helper tells users not to use it, so CPython may remove it. It is therefore listed
-    # only where it exists.
+    # The docstring of `float.__getformat__` tells users not to use it, so CPython may remove it. It is
+    # therefore listed only where it exists.
     _FLOAT_DEFINED_UNPATCHED["__getformat__"] = (
         "structurally not a float operation: binds to the type and reads no value (its return "
         "string is endianness-dependent, so only existence is pinned)"
     )
 
-# These members are defined by `object`. None of them computes a float value.
 _OBJECT_PLUMBING = "object plumbing: computes no float value"
 
 # For the members in this set, the test accepts either `float` or `object` as the class that defines them.

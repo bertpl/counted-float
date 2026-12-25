@@ -20,7 +20,7 @@ rule from that page and an entry of docs/cost_model_interpretations.md.
 from __future__ import annotations
 
 import operator
-from math import copysign as _copysign  # contexts replace math.copysign, so this keeps the original
+from math import copysign as _copysign  # a FlopCountingContext replaces math.copysign, so this keeps the original
 from typing import TYPE_CHECKING, SupportsIndex, final
 
 from .constant_folding import (
@@ -63,7 +63,7 @@ class CountedFloat(float):
     __slots__ = ()
 
     # `CountedFloat` can't be subclassed: `@final` tells this to type checkers, and this method enforces it at
-    # runtime. It makes counting faster in 2 ways:
+    # runtime. Having no subclasses makes counting faster in 2 ways:
     # - An operator can test `type(other) is CountedFloat`, which is faster than `isinstance` for a plain
     #   float.
     # - An operator can always return a `CountedFloat`, without looking up the type of its operand.
@@ -160,10 +160,11 @@ class CountedFloat(float):
     def as_integer_ratio(self) -> tuple[int, int]:
         """Return the value as a ratio of 2 integers, and report that the call is not counted.
 
-        Taking a float apart is integer work, which the cost model doesn't price. But dividing the 2 integers
-        gives a plain float, whose operations are not counted either. The call is therefore reported like a
-        call of `math.frexp`: at the verbosity level of the calling thread, and not at all while its counting
-        is paused.
+        Decomposing a float is integer work, which the cost model doesn't price. But dividing the 2 integers
+        gives a plain float, whose operations are not counted either.
+
+        The call is therefore reported like a call of `math.frexp`: at the verbosity level of the calling
+        thread, and not at all while its counting is paused.
 
         Raises:
             UncountedOperationError: If the thread's verbosity level is ERROR, and its counting is not paused.
