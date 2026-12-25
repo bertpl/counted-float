@@ -24,7 +24,7 @@ class Timer:
     # --------------------------------------------------------------------------
     def __enter__(self) -> Self:
         """Start the timer."""
-        # `t_elapsed_nsec` takes a block as still running only while `_end` is None
+        # While the block runs, `_end` must be None, so that `t_elapsed_nsec` measures up to the current time.
         self._end = None
         self._start = time.perf_counter_ns()
         return self

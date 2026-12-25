@@ -95,11 +95,11 @@ def test_a_second_block_is_measured_on_its_own(scripted_clock):
     # --- act --------------------------
     with timer:
         elapsed_while_running_ns = timer.t_elapsed_nsec()
-    elapsed_after_block_ns = timer.t_elapsed_nsec()
+    second_block_elapsed_ns = timer.t_elapsed_nsec()
 
     # --- assert -----------------------
     assert elapsed_while_running_ns == 200_000_000
-    assert elapsed_after_block_ns == 300_000_000
+    assert second_block_elapsed_ns == 300_000_000
 
 
 def test_reading_a_timer_that_never_started_raises():
