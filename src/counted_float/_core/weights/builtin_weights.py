@@ -22,7 +22,9 @@ from .weights_tree_view import FlopWeightsTreeView
 #  Built-in data
 # ==================================================================================================
 class BuiltInData:
-    """This class gives access to the benchmark results and published instruction latencies in the package.
+    """This class gives access to the benchmark results in the package, and to all built-in flop weights.
+
+    The flop weights are computed from the benchmark results and from published instruction latencies.
 
     Every entry has a key of dot-separated parts, such as 'arm.v8_x.benchmarks.apple_m1_github_actions'
     or 'x86.intel.2023_redwood_cove_ultra_1.other.specs_intel'. A `key_filter` selects all entries whose
@@ -39,6 +41,9 @@ class BuiltInData:
         The selected entries form a tree with 1 level per key part. The weights of each branch are the
         geometric mean of its children's weights, with missing weights imputed, and this method returns
         the weights of the root.
+
+        A weight stays missing, which is NaN, if none of the selected entries has it. The filter "specs", for
+        example, selects only published latencies, which don't cover every flop type.
 
         Raises:
             ValueError: If `key_filter` selects no entry.

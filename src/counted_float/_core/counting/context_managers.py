@@ -49,8 +49,8 @@ class FlopCountingContext:
     - **Threads:** a context counts only the flops of the thread that opened it, and other threads can't
       pause, resume or close it. To measure a computation on several threads, open a context in each of them,
       and add up the counts.
-    - **Reporting:** with a `verbosity` level, the context reports what it counts and what it can't count, or
-      raises an error at an operation that it can't count; see `Verbosity`.
+    - **Reporting:** with a `verbosity` level, the context reports what it counts, and which operations it notices
+      but can't count, or raises an error at such an operation; see `Verbosity`.
     """
 
     # --------------------------------------------------------------------------

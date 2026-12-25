@@ -52,8 +52,9 @@ class CountedFloat(float):
     - **Constants:** a plain number, such as 3.0 above, is a constant that a compiler would know. Make each
       value that varies while the code runs a `CountedFloat`, because some constants make an operation
       cheaper, or free.
-    - **`math` functions** such as `math.sqrt` count only while a `FlopCountingContext` is open. Otherwise,
-      they return plain floats.
+    - **Most `math` functions,** such as `math.sqrt`, count only while a `FlopCountingContext` is open. Otherwise,
+      they return plain floats. Only `math.prod` and `math.sumprod` then still return a `CountedFloat`, because
+      they use its operators.
     - **To stop counting a value,** convert it with `float(x)`.
 
     docs/known_limitations.md lists what is not counted.
