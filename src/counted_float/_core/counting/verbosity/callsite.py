@@ -14,9 +14,9 @@ _PACKAGE = "counted_float"
 _PACKAGE_PREFIX = "counted_float."
 _UNKNOWN = "<unknown>"
 
-# `locate_call` returns this location when all frames on the stack belong to this package. That doesn't happen
-# in user code, because the module that Python started with is always on the stack. It can happen when the
-# package runs counted code itself.
+# `locate_call` returns this location when all frames on the stack belong to this package. That is not
+# expected, because the module that Python started with is normally on the stack. If it does happen, the
+# report is still printed, without a location.
 UNKNOWN_LOCATION = (_UNKNOWN, 0)
 
 

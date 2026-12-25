@@ -93,7 +93,7 @@ class BuiltInData:
 #  Flop weights
 # ==================================================================================================
 def get_default_consensus_flop_weights(rounding_mode: RoundingMode | None = "10%") -> FlopWeights:
-    """Get the default consensus flop weights, which are the geometric mean of all built-in data.
+    """Get the default consensus flop weights, which are the average of all built-in data.
 
     These are the weights of `get_builtin_flop_weights` without a key filter.
 
@@ -113,7 +113,7 @@ def get_builtin_flop_weights(
     key_filter: str = "",
     rounding_mode: RoundingMode | None = "10%",
 ) -> FlopWeights:
-    """Get the geometric mean of all built-in flop weights, or of a selection of them.
+    """Get the average of all built-in flop weights, or of a selection of them.
 
     The weights come from benchmark results and from published instruction latencies.
     `BuiltInData.get_flop_weights` describes how they are averaged.

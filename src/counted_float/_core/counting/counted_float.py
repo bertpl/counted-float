@@ -41,8 +41,8 @@ if TYPE_CHECKING:
 class CountedFloat(float):
     """A `CountedFloat` is a float that counts the flops of the operations on it.
 
-    It calculates like a plain float, and the float results of its operations are `CountedFloat` objects too.
-    Code is therefore counted from its input values onward:
+    It calculates like a plain float. When an operator returns a float that depends on the value, that float is
+    a `CountedFloat` too. Code is therefore counted from its input values onward:
 
         with FlopCountingContext() as ctx:
             x = CountedFloat(2.0)
@@ -52,21 +52,22 @@ class CountedFloat(float):
     - **Constants:** a plain number, such as 3.0 above, is a constant that a compiler would know. Make each
       value that varies while the code runs a `CountedFloat`, because some constants make an operation
       cheaper, or free.
-    - **`math` functions** count, and return a `CountedFloat`, only while a `FlopCountingContext` is open.
+    - **`math` functions** such as `math.sqrt` count only while a `FlopCountingContext` is open. Otherwise,
+      they return plain floats.
     - **To stop counting a value,** convert it with `float(x)`.
 
     docs/known_limitations.md lists what is not counted.
     """
 
     # With empty slots, an instance has no `__dict__`. Setting an attribute or creating a weak reference then
-    # raises the same error as for a plain float, and an instance takes less memory.
+    # raises the same error as for a plain float, and an instance takes less memory than with a `__dict__`.
     __slots__ = ()
 
     # `CountedFloat` can't be subclassed: `@final` tells this to type checkers, and this method enforces it at
     # runtime. Having no subclasses makes counting faster in 2 ways:
     # - An operator can test `type(other) is CountedFloat`, which is faster than `isinstance` for a plain
     #   float.
-    # - An operator can always return a `CountedFloat`, without looking up the type of its operand.
+    # - An operator can create its result as a `CountedFloat`, without looking up the type of its operand.
     def __init_subclass__(cls, **kwargs: object) -> None:
         """Raise a TypeError, because `CountedFloat` can't be subclassed."""
         raise TypeError(
@@ -78,9 +79,10 @@ class CountedFloat(float):
     # `CountedFloat` as an operand, with 2 effects:
     # - `np.float64` is a subclass of `float`. When it is the left operand, numpy leaves the operation to the
     #   reflected operator of `CountedFloat`, which counts it.
-    # - An operation with an array, or with a numpy scalar that is not a `float`, such as `np.float32`, raises
-    #   a TypeError. Otherwise it would return an uncounted result, and converting that to `CountedFloat`
-    #   later would hide the missing flops.
+    # - With an array, or with a numpy scalar that is not a `float`, such as `np.float32`, arithmetic and
+    #   ordering comparisons raise a TypeError. Otherwise they would return an uncounted result, and
+    #   converting that to `CountedFloat` later would hide the missing flops. Only `==` and `!=` don't raise:
+    #   they return False and True, and count nothing.
     __array_ufunc__ = None
 
     # --------------------------------------------------------------------------
@@ -603,8 +605,8 @@ class CountedFloat(float):
         - **Constant exponents:** many of them count cheaper flops; see `count_pow_with_constant_exponent`.
         - **A constant exponent of 0** counts nothing, and the result is a plain float. It is 1.0 for every x,
           NaN included, so it is a constant for the compiled port too.
-        - **A negative x with a fractional exponent** gives a complex number. That is outside the cost model,
-          so it counts nothing and is returned as it is.
+        - **A negative finite x with a fractional exponent** gives a complex number. That is outside the cost
+          model, so it counts nothing and is returned as it is.
 
         An exponent that is a `CountedFloat` counts POW, also when its value is 0.
         """
@@ -630,8 +632,8 @@ class CountedFloat(float):
         - **Constant bases:** some of them count another flop type; see `count_pow_with_constant_base`.
         - **A constant base of 1** counts nothing, and the result is a plain float. It is 1.0 for every x, NaN
           included, so it is a constant for the compiled port too.
-        - **A negative base with a fractional x** gives a complex number. That is outside the cost model, so
-          it counts nothing and is returned as it is.
+        - **A negative finite base with a fractional x** gives a complex number. That is outside the cost model,
+          so it counts nothing and is returned as it is.
         """
         result = float.__rpow__(self, other)
         if result is NotImplemented:

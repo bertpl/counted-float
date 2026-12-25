@@ -57,7 +57,7 @@ class VerbosityWriter:
 
         Args:
             flop_type: Name of the flop type.
-            count: Number of flops that 1 statement counted.
+            count: Number of flops of this type.
             rationale: Short explanation of the counting rule, or an empty string if the rule is obvious.
             location: Location of the user code, as `file.py:42`.
         """

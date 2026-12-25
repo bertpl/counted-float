@@ -267,8 +267,8 @@ class FlopCountingContext:
 class PauseFlopCounting:
     """A `PauseFlopCounting` pauses flop counting on the calling thread during its with-block.
 
-    The pause applies to all contexts of the thread. It doesn't change the type of any result: operations on
-    `CountedFloat` values still return `CountedFloat` values, so that later operations on them are counted.
+    The pause applies to all contexts of the thread. It doesn't change the type of any result, so that later
+    operations on a `CountedFloat` result are counted.
 
     When the block closes, the thread goes back to its state from before the block. If the thread was paused
     already, it stays paused.

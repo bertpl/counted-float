@@ -8,6 +8,9 @@ none at all: `x ** 2` becomes `x * x`, which counts MUL and not POW.
 
 The rules are in docs/cost_model_rules.md. A citation such as "rule 1 - identity-folds-are-sign-exact" names
 a rule from that page and an entry of docs/cost_model_interpretations.md.
+
+A call such as `cnt.note("const base 2 -> exp2")` sets the explanation that `Verbosity.INFO` prints with the
+next flop. At the other levels, it does nothing.
 """
 
 from __future__ import annotations

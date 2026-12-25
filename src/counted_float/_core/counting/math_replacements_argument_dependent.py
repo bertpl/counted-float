@@ -107,10 +107,10 @@ def math_log(  # noqa: C901 -- branches mirror the per-log-variant counting rule
 def math_pow(x: float, y: float) -> float | CountedFloat:
     """Return `math.pow(x, y)`, counted like `x ** y`; see `CountedFloat.__pow__` and `CountedFloat.__rpow__`.
 
-    A negative x with a fractional y raises a ValueError, where `x ** y` returns a complex number.
+    A negative finite x with a fractional y raises a ValueError, where `x ** y` returns a complex number.
     """
     if type(x) is CountedFloat or type(y) is CountedFloat:
-        # a negative x with a fractional y raises an error, for example
+        # a negative finite x with a fractional y raises an error, for example
         result = math_originals.pow(x, y)
         if type(x) is CountedFloat and type(y) is CountedFloat:
             try:

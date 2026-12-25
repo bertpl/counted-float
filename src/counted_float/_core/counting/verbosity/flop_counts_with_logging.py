@@ -40,7 +40,7 @@ class FlopCountsWithLogging:
         self._pending_rationale = ""
 
     # --------------------------------------------------------------------------
-    #  Increment-target contract
+    #  Explanations and count fields
     # --------------------------------------------------------------------------
     def note(self, rationale: str) -> None:
         """Set the explanation that is printed with the next flop.
