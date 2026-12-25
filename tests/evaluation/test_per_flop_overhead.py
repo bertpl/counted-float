@@ -243,12 +243,7 @@ def test_per_flop_type_loop_runs_the_requested_passes():
     loop = PerFlopTypeLoop(name="probe", loop=passes.append, pool=pool, in_counting_context=False)
 
     # --- act / assert -----------------
-    loop._run_benchmark()
-    assert passes == [pool]  # a fresh loop defaults to a single pass
-
-    passes.clear()
-    loop._prepare_benchmark(3)
-    loop._run_benchmark()
+    loop._run_benchmark(3)
     assert passes == [pool, pool, pool]
 
     assert loop.name == "probe"
@@ -265,16 +260,41 @@ def test_per_flop_type_loop_counts_only_in_the_counted_variant():
     loop_float = PerFlopTypeLoop(
         name="ADD [float]", loop=spec.loop, pool=spec.make_pool(False), in_counting_context=False
     )
-    loop_counted._prepare_benchmark(2)
-    loop_float._prepare_benchmark(2)
 
     # --- act --------------------------
     with FlopCountingContext() as ctx:  # outer context: the counted variant's own context nests inside it
-        loop_float._run_benchmark()
+        loop_float._run_benchmark(2)
         counts_after_float = ctx.flop_counts()
-        loop_counted._run_benchmark()
+        loop_counted._run_benchmark(2)
     counts = ctx.flop_counts()
 
     # --- assert -----------------------
     assert _total_count(counts_after_float) == 0  # the float variant registers nothing
     assert 2 * len(pool_counted) == counts.ADD  # n_executions passes, one ADD per pool element
+
+
+@pytest.mark.parametrize(
+    ("in_counting_context", "expected_type"),
+    [
+        (False, float),
+        (True, CountedFloat),
+    ],
+)
+def test_per_flop_type_loop_opens_its_own_context(in_counting_context: bool, expected_type: type):
+    """Only the counted variant opens a context: without an open one, math.sqrt returns a plain float."""
+    # --- arrange ----------------------
+    result_types = []
+
+    def recording_loop(pool: list[CountedFloat]) -> None:
+        """Record the type that math.sqrt returns for the operand."""
+        result_types.append(type(math.sqrt(pool[0])))
+
+    loop = PerFlopTypeLoop(
+        name="probe", loop=recording_loop, pool=[CountedFloat(1.7)], in_counting_context=in_counting_context
+    )
+
+    # --- act --------------------------
+    loop._run_benchmark(2)
+
+    # --- assert -----------------------
+    assert result_types == [expected_type, expected_type]

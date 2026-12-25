@@ -1,102 +1,68 @@
 import random
 from abc import ABC, abstractmethod
 
-from counted_float._core.models import MicroBenchmarkResult, SingleRunResult
-from counted_float._core.utils import (
-    Timer,
-    convert_nsecs_to_cycles,
-    format_time_duration,
-)
-
-from .output import console
+from counted_float._core.models import SingleRunResult
+from counted_float._core.utils import Timer, convert_nsecs_to_cycles
 
 
 # ==================================================================================================
 #  Base class for micro-benchmarks
 # ==================================================================================================
 class MicroBenchmark(ABC):
-    """Base class for micro-benchmarks, where a child class needs to implement the abstract methods below.
+    """A micro-benchmark defines what is timed; a runner defines how often and when.
 
-      _prepare_benchmark --> prepares the benchmark_runs (e.g. sets up data); is called once before each _run_benchmark
-                                and time spent here is not counted.
-      _run_benchmark     --> runs the benchmark_runs; is called multiple times and time spent here is counted.
+    A child class implements `_run_benchmark`, the code to time. It overrides a preparation hook only
+    when it has something to prepare; the time spent in the hooks is not part of a result.
 
-    NOTE: this essentially offers similar functionality as the python-builtin timeit module, but with some benefits:
-            - automatic resizing of the benchmark_runs to achieve a target time per run
-            - automatic warmup_runs runs
-            - robust computation of median run time and ± range based on quantiles, rather than mean & std.
-                  (=more robust to outliers)
+    Each runner calls a different method of this class for 1 prepared, timed run:
+
+      - `ContiguousBenchmarkRunner` calls `run_once`, which prepares with `_prepare_benchmark`
+      - `InterleavedBenchmarkRunner` calls `prepare_suite` once, and then `run_slice` for each slice;
+        a slice is a short run between the runs of other benchmarks, and `run_slice` prepares it with
+        `prepare_slice`
     """
-
-    MAX_N_EXECUTIONS_FACTOR = 10  # never adjust n_executions by more than this factor (up or down)
-    MAX_N_EXECUTIONS = 10**12  # absolute cap; unbounded growth (e.g. when a jit-compiled probe is
-    #                            dead-code-eliminated and runtime stays flat) would overflow int64
 
     def __init__(self, name: str, single_execution: str = "execution") -> None:
         self.name = name
         self.single_execution = single_execution
 
-    def run_many(
-        self, n_runs_total: int = 20, n_runs_warmup: int = 5, n_seconds_per_run_target: float = 0.5
-    ) -> MicroBenchmarkResult:
-        """Run the MicroBenchmark multiple times and return (q25, q50, q75) quantiles of run times in nanoseconds.
+    # --------------------------------------------------------------------------
+    #  Timed runs
+    # --------------------------------------------------------------------------
+    def run_once(self, n_executions: int) -> SingleRunResult:
+        """Call `_prepare_benchmark`, then time 1 call of `_run_benchmark` with `n_executions` executions.
 
-        Per-run progress goes to the shared benchmark console (silenced via output_quiet).
-
-        Runs consist of warmup_runs & actual test runs, with the provided parameters.
-
-        Args:
-            n_runs_total: Total number of runs.
-            n_runs_warmup: How many leading runs are warmup rather than measurement. They are
-                excluded from the timing stats, and serve to settle n_executions and to bring the
-                processor, caches and so on into a stable, representative state.
-            n_seconds_per_run_target: Target wall time per run (prepare + run), in seconds.
-                n_executions is iteratively adjusted to hit it.
+        The result holds the elapsed time only, no cpu cycles.
         """
-        console.print(f"{self.name.ljust(35)}: ", end="")
-
-        # repeat benchmark_runs n_runs_total times
-        n_executions = 1  # start with a benchmark_runs of 1 operation and scale up as needed
-        warmup_runs: list[SingleRunResult] = []
-        benchmark_runs: list[SingleRunResult] = []
-        for i in range(n_runs_total):
-            # --- run benchmark_runs -------------
-            with Timer() as t:
-                single_run_result = self.run_once(n_executions)
-            # floored: an immeasurably fast run must not divide the rescale below by zero
-            t_tot_seconds = max(t.t_elapsed_sec(), 1e-9)  # total time (sec) of prepare + run
-
-            # --- capture result -----------------
-            if i < n_runs_warmup:
-                # warmup run that doesn't count
-                console.print("w", end="")
-                warmup_runs.append(single_run_result)
-            else:
-                # benchmark run that does count
-                console.print(".", end="")
-                benchmark_runs.append(single_run_result)
-
-            # --- adjust n_executions ------------
-            n_executions_min = max(1, int(n_executions / self.MAX_N_EXECUTIONS_FACTOR))
-            n_executions_max = min(int(n_executions * self.MAX_N_EXECUTIONS_FACTOR), self.MAX_N_EXECUTIONS)
-            n_executions = max(
-                n_executions_min, min(n_executions_max, int(n_executions * n_seconds_per_run_target / t_tot_seconds))
-            )
-
-        # final results
-        benchmark_result = MicroBenchmarkResult(
-            warmup_runs=warmup_runs,
-            benchmark_runs=benchmark_runs,
+        self._prepare_benchmark(n_executions)
+        with Timer() as t:
+            self._run_benchmark(n_executions)
+        return SingleRunResult(
+            n_executions=n_executions,
+            t_nsecs=t.t_elapsed_nsec(),
+            t_cycles=None,
         )
 
-        # display duration estimates
-        stats_nsecs = benchmark_result.summary_stats_nsecs_per_exec()
-        s_time_duration = f"{format_time_duration(stats_nsecs.q50)}{stats_nsecs.format_uncertainty_suffix()}"
-        console.print(f"   [{s_time_duration} ]  /  {self.single_execution}")
+    def run_slice(self, n_executions: int, round_index: int, cpu_freq_mhz: float | None) -> SingleRunResult:
+        """Call `prepare_slice`, then time 1 call of `_run_benchmark` with `n_executions` executions.
 
-        # return final result
-        return benchmark_result
+        `round_index` counts the runner's rounds and restarts at 0 in each phase; `prepare_slice` can use
+        it to vary the input between rounds. When `cpu_freq_mhz` is None, the result holds no cpu cycles.
+        """
+        self.prepare_slice(n_executions, round_index)
+        with Timer() as t:
+            self._run_benchmark(n_executions)
+        return SingleRunResult(
+            n_executions=n_executions,
+            t_nsecs=t.t_elapsed_nsec(),
+            t_cycles=None
+            if cpu_freq_mhz is None
+            else convert_nsecs_to_cycles(nsec=t.t_elapsed_nsec(), cpu_freq_mhz=cpu_freq_mhz),
+        )
 
+    # --------------------------------------------------------------------------
+    #  Hooks
+    # --------------------------------------------------------------------------
     def prepare_suite(self, rng: random.Random) -> None:  # noqa: B027 -- optional hook, deliberately non-abstract
         """One-time setup before interleaved execution (buffer allocation, input pools).
 
@@ -113,52 +79,13 @@ class MicroBenchmark(ABC):
         """
         self._prepare_benchmark(n_executions)
 
-    def run_slice(self, n_executions: int, round_index: int, cpu_freq_mhz: float | None) -> SingleRunResult:
-        """Run one interleaved slice: cheap preparation + one timed call.
+    def _prepare_benchmark(self, n_executions: int) -> None:  # noqa: B027 -- optional hook, deliberately non-abstract
+        """Prepare a timed run of `n_executions` executions (e.g. set up data).
 
-        Unlike `run_once`, the CPU frequency is passed in by the caller (sampled once
-        per round) instead of being read per call.
+        The default does nothing; subclasses that need fresh data for every run override it.
         """
-        self.prepare_slice(n_executions, round_index)
-        with Timer() as t:
-            self._run_benchmark()
-        return SingleRunResult(
-            n_executions=n_executions,
-            t_nsecs=t.t_elapsed_nsec(),
-            t_cycles=None
-            if cpu_freq_mhz is None
-            else convert_nsecs_to_cycles(nsec=t.t_elapsed_nsec(), cpu_freq_mhz=cpu_freq_mhz),
-        )
-
-    def run_once(self, n_executions: int) -> SingleRunResult:
-        """Run benchmark_runs once for a given # of executions and return time per execution.
-
-        Time is returned in nanoseconds & cpu cycles.
-        """
-        # prepare
-        self._prepare_benchmark(n_executions)
-
-        # run
-        with Timer() as t:
-            self._run_benchmark()
-
-        # report
-        return SingleRunResult(
-            n_executions=n_executions,
-            t_nsecs=t.t_elapsed_nsec(),
-            t_cycles=None,
-        )
 
     @abstractmethod
-    def _prepare_benchmark(self, n_executions: int) -> None:
-        """Prepare benchmark_runs (e.g. set up data) based on requested number of executions.
-
-        This argument is adjusted each run by the MicroBenchmarkRunner class to ensure that the benchmark_runs
-        runs for a reasonable amount of time (e.g. 1 second per run).
-        """
-        ...
-
-    @abstractmethod
-    def _run_benchmark(self) -> None:
-        """Run benchmark_runs. This method is called multiple times and the time spent here is measured."""
+    def _run_benchmark(self, n_executions: int) -> None:
+        """Run the timed code `n_executions` times. All time spent in this method is measured."""
         ...

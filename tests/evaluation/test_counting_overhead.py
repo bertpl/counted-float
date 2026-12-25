@@ -4,15 +4,16 @@ import pytest
 
 from counted_float._core.counting import CountedFloat, FlopCountingContext
 from counted_float._core.evaluation import (
-    CountedFloatBisection,
+    BisectionWorkload,
     CountingOverheadResults,
     ExcludedFlopType,
-    FloatBisection,
     PerFlopTypeOverhead,
     evaluate_counting_overhead,
+    practical_workload,
 )
 from counted_float._core.evaluation.practical_workload import _zero_function
-from counted_float._core.models import FlopType
+from counted_float._core.micro_benchmarking import ContiguousBenchmarkRunner
+from counted_float._core.models import FlopType, MicroBenchmarkResult, SingleRunResult
 
 # golden output for the show() test below; module-level so the wide table rows stay unindented
 _EXPECTED_SHOW_OUTPUT = """\
@@ -39,18 +40,45 @@ def test_evaluate_counting_overhead():
     result.show()
 
 
+def test_evaluate_counting_overhead_compares_both_variants(monkeypatch):
+    """Each workload runs once per variant, and the report keeps the 2 timings apart."""
+    # --- arrange ----------------------
+    timed_benchmarks = []
+
+    def fake_run(runner: ContiguousBenchmarkRunner) -> MicroBenchmarkResult:
+        """Record the benchmark, and return a timing that is 3 times higher for the counted variant."""
+        in_counting_context = runner.benchmark._in_counting_context
+        timed_benchmarks.append((runner.benchmark.name, in_counting_context))
+        t_nsecs = 3000.0 if in_counting_context else 1000.0
+        run = SingleRunResult(n_executions=1, t_nsecs=t_nsecs, t_cycles=None)
+        return MicroBenchmarkResult(warmup_runs=[], benchmark_runs=[run])
+
+    monkeypatch.setattr(ContiguousBenchmarkRunner, "run", fake_run)
+
+    # --- act --------------------------
+    result = evaluate_counting_overhead(verbose=False)
+
+    # --- assert -----------------------
+    expected = []
+    for row in result.per_flop_type:
+        expected += [(f"{row.flop_type.name} [float]", False), (f"{row.flop_type.name} [CountedFloat]", True)]
+    assert timed_benchmarks == [*expected, ("float", False), ("CountedFloat", True)]
+    for row in result.per_flop_type:
+        assert row.counted_float_time_nsec == pytest.approx(3 * row.float_time_nsec)
+    assert (result.float_time_nsec, result.counted_float_time_nsec) == (1000.0, 3000.0)
+
+
 def test_counted_bisection_registers_the_expected_operation_mix():
     # one bisection over [2, 100] runs N halvings; per zero-function call (N+2: fa, fb, then one
     # per iteration) it counts LGAMMA + SUB, per midpoint ADD + MUL, per while-check SUB + COMP
     # (N+1 checks), and per sign test COMP (N) — so the relations below hold for any N, and the
     # N-range pins that the bracket/tolerance produce a real bisection rather than a degenerate one
     # --- arrange ----------------------
-    benchmark = CountedFloatBisection()
-    benchmark._prepare_benchmark(1)
+    benchmark = BisectionWorkload(in_counting_context=True)
 
     # --- act --------------------------
     with FlopCountingContext() as ctx:
-        benchmark._run_benchmark()
+        benchmark._run_benchmark(1)
     counts = ctx.flop_counts()
     n_iterations = counts.ADD
 
@@ -64,15 +92,52 @@ def test_counted_bisection_registers_the_expected_operation_mix():
 
 def test_float_bisection_registers_nothing():
     # --- arrange ----------------------
-    benchmark = FloatBisection()
-    benchmark._prepare_benchmark(1)
+    benchmark = BisectionWorkload(in_counting_context=False)
 
     # --- act --------------------------
     with FlopCountingContext() as ctx:
-        benchmark._run_benchmark()
+        benchmark._run_benchmark(1)
 
     # --- assert -----------------------
     assert sum(getattr(ctx.flop_counts(), flop_type.name) for flop_type in FlopType) == 0
+
+
+@pytest.mark.parametrize(
+    ("in_counting_context", "expected_name", "expected_type"),
+    [
+        (False, "float", float),
+        (True, "CountedFloat", CountedFloat),
+    ],
+)
+def test_bisection_workload_selects_its_variant(
+    monkeypatch, in_counting_context: bool, expected_name: str, expected_type: type
+):
+    """The flag selects the number type, and each execution runs the whole bisection again.
+
+    The type of the zero function's results also shows that the counted variant opens a
+    FlopCountingContext of its own: without one, math.lgamma returns a plain float.
+    """
+    # --- arrange ----------------------
+    result_types = []
+
+    def recording_zero_function(x: float) -> float:
+        """Call the real zero function and record the type of its result."""
+        result = _zero_function(x)
+        result_types.append(type(result))
+        return result
+
+    monkeypatch.setattr(practical_workload, "_zero_function", recording_zero_function)
+    benchmark = BisectionWorkload(in_counting_context=in_counting_context)
+
+    # --- act --------------------------
+    benchmark._run_benchmark(1)
+    n_calls_per_execution = len(result_types)
+    benchmark._run_benchmark(3)
+
+    # --- assert -----------------------
+    assert benchmark.name == expected_name
+    assert set(result_types) == {expected_type}
+    assert len(result_types) == 4 * n_calls_per_execution
 
 
 def test_show_prints_the_full_report(capsys):

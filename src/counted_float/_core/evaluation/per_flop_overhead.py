@@ -522,18 +522,13 @@ class PerFlopTypeLoop(MicroBenchmark):
         self._loop = loop
         self._pool = pool
         self._in_counting_context = in_counting_context
-        self._n_executions = 1
 
-    def _prepare_benchmark(self, n_executions: int) -> None:
-        """Store the pass count for the next timed run."""
-        self._n_executions = n_executions
-
-    def _run_benchmark(self) -> None:
+    def _run_benchmark(self, n_executions: int) -> None:
         """Run n_executions passes over the pool."""
         if self._in_counting_context:
             with FlopCountingContext():
-                for _ in range(self._n_executions):
+                for _ in range(n_executions):
                     self._loop(self._pool)
         else:
-            for _ in range(self._n_executions):
+            for _ in range(n_executions):
                 self._loop(self._pool)

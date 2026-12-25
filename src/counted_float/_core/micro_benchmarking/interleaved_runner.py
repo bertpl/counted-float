@@ -48,7 +48,7 @@ class SliceController:
 
     MAX_ADJUST_FACTOR_CALIBRATION = 10.0
     MAX_ADJUST_FACTOR_CALIBRATED = 2.0
-    MAX_N_EXECUTIONS = 10**12  # same overflow backstop as MicroBenchmark.run_many
+    MAX_N_EXECUTIONS = 10**12  # this cap prevents int64 overflow, as in ContiguousBenchmarkRunner
     CALIBRATION_TOLERANCE = 0.2
     DEADBAND_LOW = 0.7
     DEADBAND_HIGH = 1.4
@@ -244,7 +244,8 @@ class InterleavedBenchmarkRunner[K]:
         """The clock rate to stamp onto this round's slices, or None when no caller asked for one."""
         return None if self.cpu_freq_source is None else self.cpu_freq_source()
 
-    def _make_progress(self) -> Progress:
+    @staticmethod
+    def _make_progress() -> Progress:
         """One bar per phase, rendered strictly from the orchestrating thread.
 
         auto_refresh is off so rich never repaints from its background timer thread —
@@ -264,6 +265,8 @@ class InterleavedBenchmarkRunner[K]:
             console=console,
         )
 
-    def _advance(self, progress: Progress, task_id: TaskID, amount: int = 1) -> None:
+    @staticmethod
+    def _advance(progress: Progress, task_id: TaskID, amount: int = 1) -> None:
+        """Advance a phase's bar by `amount` and repaint it, because the bar does not refresh by itself."""
         progress.advance(task_id, amount)
         progress.refresh()

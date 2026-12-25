@@ -53,7 +53,6 @@ class FlopsMicroBenchmark(MicroBenchmark):
         self.size = size
         self.array_init = array_init
         self.f = f
-        self.n_executions = 0
         # input arrays
         self.in_f: np.ndarray = np.zeros(size, dtype=float)
         self.input_pool: list[np.ndarray] = []
@@ -74,18 +73,17 @@ class FlopsMicroBenchmark(MicroBenchmark):
         self.out_i = np.zeros(self.size, dtype=int)
 
     def prepare_slice(self, n_executions: int, round_index: int) -> None:
-        """Cheap per-slice preparation: record the workload and pick this round's pool slot."""
-        self.n_executions = n_executions
+        """Select this round's input array from the pool."""
         self.in_f = self.input_pool[round_index % len(self.input_pool)]
 
     def _prepare_benchmark(self, n_executions: int) -> None:
-        self.n_executions = n_executions
+        """Generate a new input array and allocate new output arrays."""
         # input array
         self.in_f = self.array_init.new_array(self.size)
         # output arrays
         self.out_f: np.ndarray = np.full(self.size, 0.0, dtype=float)
         self.out_i: np.ndarray = np.full(self.size, 0, dtype=int)
 
-    def _run_benchmark(self) -> None:
-        # call 'f' with appropriate n_executions & size parameters
-        self.f(self.n_executions, self.size, self.in_f, self.out_f, self.out_i)
+    def _run_benchmark(self, n_executions: int) -> None:
+        """Call the function `f` once; `f` itself repeats its loop over the input array `n_executions` times."""
+        self.f(n_executions, self.size, self.in_f, self.out_f, self.out_i)

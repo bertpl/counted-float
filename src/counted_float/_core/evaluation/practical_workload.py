@@ -30,23 +30,41 @@ def _zero_function(x: float) -> float:
     return math.lgamma(x) - _LGAMMA_TARGET
 
 
-class FloatBisection(MicroBenchmark):
-    """The practical workload on plain floats."""
+class BisectionWorkload(MicroBenchmark):
+    """This benchmark runs the practical workload on plain floats, or on CountedFloats in a FlopCountingContext.
 
-    def __init__(self) -> None:
-        """Create the float variant."""
-        super().__init__(name="float")
-        self._n_executions = 1
+    The counted variant needs an open FlopCountingContext: math.lgamma is patched only while one is
+    open, and only the patched function counts the call and returns a CountedFloat. The workload opens
+    this context inside the timed region, where the fixed patch/unpatch cost amortizes over the run's
+    target duration.
+    """
 
-    def _prepare_benchmark(self, n_executions: int) -> None:
-        """Store the execution count for the next timed run."""
-        self._n_executions = n_executions
+    def __init__(self, *, in_counting_context: bool) -> None:
+        """Create the workload; in_counting_context selects the counted variant."""
+        super().__init__(name="CountedFloat" if in_counting_context else "float")
+        self._in_counting_context = in_counting_context
 
-    def _run_benchmark(self) -> None:
+    def _run_benchmark(self, n_executions: int) -> None:
         """Run n_executions bisections of _zero_function over the bracket."""
-        for _ in range(self._n_executions):
-            a = _BRACKET_LO
-            b = _BRACKET_HI
+        if self._in_counting_context:
+            with FlopCountingContext():
+                self._run_bisections(CountedFloat, n_executions)
+        else:
+            self._run_bisections(float, n_executions)
+
+    # --------------------------------------------------------------------------
+    #  Helpers
+    # --------------------------------------------------------------------------
+    @staticmethod
+    def _run_bisections(number_type: type[float], n_executions: int) -> None:
+        """Run n_executions bisections on numbers of the given type.
+
+        Only the bracket is converted to number_type: with CountedFloat endpoints, every operation
+        that follows is counted, provided that the caller has opened a FlopCountingContext.
+        """
+        for _ in range(n_executions):
+            a = number_type(_BRACKET_LO)
+            b = number_type(_BRACKET_HI)
             # NOTE: fa/fb are never read (the loop re-evaluates fmid instead); they are kept
             #       on purpose so the probe mimics a realistic bisection workload
             fa = _zero_function(a)
@@ -60,44 +78,3 @@ class FloatBisection(MicroBenchmark):
                 else:
                     b = mid
                     fb = fmid  # noqa: F841
-
-
-class CountedFloatBisection(MicroBenchmark):
-    """The practical workload on CountedFloat, counted inside an open FlopCountingContext.
-
-    The context is required, not a convenience: math.lgamma is only patched — and the zero
-    function's call only counted and type-preserving — while one is open. It is entered inside
-    the timed region, where its fixed patch/unpatch cost amortizes over the run's target duration.
-    """
-
-    def __init__(self) -> None:
-        """Create the CountedFloat variant."""
-        super().__init__(name="CountedFloat")
-        self._n_executions = 1
-
-    def _prepare_benchmark(self, n_executions: int) -> None:
-        """Store the execution count for the next timed run."""
-        self._n_executions = n_executions
-
-    def _run_benchmark(self) -> None:
-        """Run n_executions bisections, identical to FloatBisection except for the wrapped bracket.
-
-        Initializing a and b as CountedFloat makes every downstream operation counted arithmetic.
-        """
-        with FlopCountingContext():
-            for _ in range(self._n_executions):
-                a = CountedFloat(_BRACKET_LO)
-                b = CountedFloat(_BRACKET_HI)
-                # NOTE: fa/fb are never read (the loop re-evaluates fmid instead); they are kept
-                #       on purpose so the probe mimics a realistic bisection workload
-                fa = _zero_function(a)
-                fb = _zero_function(b)
-                while b - a > 1e-12:
-                    mid = 0.5 * (a + b)
-                    fmid = _zero_function(mid)
-                    if fmid < 0:
-                        a = mid
-                        fa = fmid  # noqa: F841
-                    else:
-                        b = mid
-                        fb = fmid  # noqa: F841

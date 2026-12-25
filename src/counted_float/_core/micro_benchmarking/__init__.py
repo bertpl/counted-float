@@ -6,6 +6,7 @@ not, since it reports a ratio. That is what keeps this layer free of psutil, and
 install carrying no extras.
 """
 
+from .contiguous_runner import ContiguousBenchmarkRunner
 from .interleaved_runner import InterleavedBenchmarkRunner, SliceController
 from .micro_benchmark import MicroBenchmark
 from .output import console, output_quiet

@@ -34,10 +34,7 @@ class FakeBenchmark(MicroBenchmark):
         if self.shared_log is not None:
             self.shared_log.append((self.name, round_index))
 
-    def _prepare_benchmark(self, n_executions: int) -> None:
-        pass
-
-    def _run_benchmark(self) -> None:
+    def _run_benchmark(self, n_executions: int) -> None:
         pass
 
 
