@@ -33,8 +33,10 @@ from collections.abc import Callable
 import pytest
 
 from counted_float import CountedFloat, FlopCountingContext, FlopCounts
-from counted_float._core.counting import counted_float, math_patching
+from counted_float._core.counting import math_patching
 from counted_float._core.counting.thread_counter import THREAD_COUNTER
+
+from .thread_state_creating_modules import THREAD_STATE_CREATING_MODULES
 
 CF = CountedFloat
 _PATCH_NAMES = sorted(math_patching._PATCHES.keys())  # excludes fma/sumprod on interpreters without them
@@ -121,6 +123,8 @@ _OPERATORS: list[tuple[str, Callable[[], object]]] = [
     # divisor 1.0 folds in count_div (no counter access), so __floordiv__'s own RND increment is
     # the first access on the thread — exercising its handler rather than count_div's
     ("floordiv_by_one", lambda: CF(7.0) // 1.0),
+    # the same holds for the RND increment of count_mod_with_constant_divisor
+    ("mod_by_one", lambda: CF(7.0) % 1.0),
     ("mul_minus_one", lambda: CF(2.5) * -1.0),
     ("round_ndigits_zero", lambda: round(CF(2.567), 0)),
     ("rsub_minus_zero", lambda: CF(2.0).__rsub__(-0.0)),
@@ -262,7 +266,6 @@ def test_math_patch_alternate_path_first_op_on_fresh_thread(case_id: str, call: 
 # contract is to ACCUMULATE onto whatever counter the helper hands back, and an assignment there
 # would clobber existing counts the moment that helper returns anything but a zeroed counter. The
 # cases below make the contract observable by handing the site a counter that already holds counts.
-_LAZY_INIT_MODULES = (counted_float, math_patching)
 _PRELOAD = 7
 
 
@@ -287,11 +290,11 @@ def _lazy_init_counts_with_preloaded_state(call: Callable[[], object]) -> dict[s
         except BaseException as exc:  # noqa: BLE001 -- surfaced on the main thread below
             captured["error"] = exc
 
-    # the helper is imported into each counting module's own namespace, so the replacement is
-    # installed per module — both of them, since a patch may count through an operator (math.prod
-    # multiplies) and so reach the site in counted_float rather than its own
-    originals = {m: m._create_thread_state for m in _LAZY_INIT_MODULES}
-    for m in _LAZY_INIT_MODULES:
+    # each counting module imports `_create_thread_state` into its own namespace, so the function has
+    # to be replaced in every counting module. Replacing it only in math_patching is not enough: the
+    # patched math.pow, for example, counts a constant exponent in constant_folding
+    originals = {m: m._create_thread_state for m in THREAD_STATE_CREATING_MODULES}
+    for m in THREAD_STATE_CREATING_MODULES:
         m._create_thread_state = lambda: preloaded
     try:
         thread = threading.Thread(target=target)

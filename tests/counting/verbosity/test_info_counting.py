@@ -1,4 +1,5 @@
 import math
+import operator
 import threading
 
 import pytest
@@ -98,6 +99,28 @@ def test_plainly_counted_flops_carry_no_rationale(logged_lines):
     fields = line.split()
     assert fields[:3] == ["INFO", "MUL", "+1"]
     assert len(fields) == 4, "Without a rationale, a line holds only level, flop type, count and location."
+
+
+@pytest.mark.parametrize("operation", [operator.mod, divmod])
+@pytest.mark.parametrize(
+    ("dividend", "divisor", "flop_types"),
+    [
+        (CountedFloat(7.5), CountedFloat(3.0), ["DIV", "MUL", "RND", "SUB"]),
+        (7.5, CountedFloat(3.0), ["DIV", "RND", "MUL", "SUB"]),
+        (CountedFloat(7.5), 3.0, ["DIV", "MUL", "RND", "SUB"]),
+        (CountedFloat(7.5), 8.0, ["MUL", "MUL", "RND", "SUB"]),
+        (CountedFloat(7.5), 1.0, ["RND", "SUB"]),
+        (CountedFloat(7.5), -1.0, ["MINUS", "MINUS", "RND", "SUB"]),
+    ],
+)
+def test_mod_and_divmod_log_their_flops_in_the_same_order(logged_lines, operation, dividend, divisor, flop_types):
+    """`%` and `divmod` log the same flop types in the same order. A constant dividend has an order of its own."""
+    # --- act --------------------------
+    with FlopCountingContext(verbosity=Verbosity.INFO):
+        _ = operation(dividend, divisor)
+
+    # --- assert -----------------------
+    assert [line.split()[1] for line in logged_lines()] == flop_types
 
 
 # ==================================================================================================
