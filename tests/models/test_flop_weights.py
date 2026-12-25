@@ -217,7 +217,7 @@ def test_as_geo_mean_rejects_weights_from_which_missing_ones_cannot_be_estimated
 
 
 def test_as_geo_mean_of_a_zero_weight_is_zero_when_no_weight_is_missing():
-    """A weight of 0 is accepted when no weight is missing, and only makes the mean of its own flop type 0."""
+    """When no weight is missing, a weight of 0 is accepted and gives a mean of 0 for its own flop type only."""
     # --- arrange ----------------------
     weights1 = FlopWeights(weights={**dict.fromkeys(FlopType, 1.0), FlopType.ABS: 0.0})
     weights2 = FlopWeights(weights=dict.fromkeys(FlopType, 4.0))

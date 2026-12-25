@@ -87,7 +87,7 @@ def impute_missing_data(data: list[list[float]]) -> list[list[float]]:
         for value in row:
             if not (math.isnan(value) or (math.isfinite(value) and value > 0)):
                 raise ValueError(
-                    f"missing values cannot be estimated, because a known value is not finite and positive: {value}"
+                    f"missing values cannot be estimated, because a known value is 0, negative or infinite: {value}"
                 )
 
     # --- rank-1 approx --------------------------

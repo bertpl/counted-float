@@ -150,8 +150,11 @@ class FlopWeights(JsonReprModel):
                 In both cases, the mean is missing for a flop type whose weight is missing in all sets.
 
         Raises:
-            ValueError: If there are no sets of weights, if a weight is negative, or if a weight is 0 or
-                infinite while missing weights are estimated.
+            ValueError: In each of these cases:
+
+                - There are no sets of weights.
+                - A weight is negative.
+                - A weight is 0 or infinite while missing weights are estimated.
         """
         # --- prep -------------------------------
         all_flop_weights = list(all_flop_weights)
