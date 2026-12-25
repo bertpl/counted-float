@@ -52,22 +52,6 @@ def test_builtin_data_get_flop_weights(key_filter: str):
     assert isinstance(result, FlopWeights)
 
 
-def test_get_flop_weights_returns_independent_copies_per_call():
-    # The precomputed file covers the filter "", and its contents are cached. Each call must return its
-    # own deep copy, because a change to a shared object would reach every later caller.
-    # --- arrange ----------------------
-    first = BuiltInData.get_flop_weights(key_filter="")
-    second = BuiltInData.get_flop_weights(key_filter="")
-
-    # --- act --------------------------
-    first.weights[FlopType.ADD] = -999.0  # mutate one copy
-
-    # --- assert -----------------------
-    assert first is not second  # distinct objects...
-    assert second.weights[FlopType.ADD] != -999.0  # ...the sibling copy is untouched...
-    assert BuiltInData.get_flop_weights(key_filter="").weights[FlopType.ADD] != -999.0  # ...and so is the cache
-
-
 @pytest.mark.parametrize("method", [BuiltInData.get_flop_weights, BuiltInData.show])
 def test_a_key_filter_without_matches_raises(method):
     # --- act / assert -----------------
@@ -184,8 +168,11 @@ def test_an_unknown_rounding_mode_raises(getter):
         getter(rounding_mode="nearest")
 
 
-@pytest.mark.parametrize("getter", [get_builtin_flop_weights, get_default_consensus_flop_weights])
+@pytest.mark.parametrize(
+    "getter", [BuiltInData.get_flop_weights, get_builtin_flop_weights, get_default_consensus_flop_weights]
+)
 def test_builtin_flop_weight_getters_return_defensive_copies(getter):
+    """Each getter returns a copy, because the package keeps the weights in memory for later calls."""
     # --- act --------------------------
     flop_weights = getter()
     flop_weights.weights[FlopType.ADD] = -12345.0  # mutate the returned object

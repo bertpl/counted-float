@@ -5,6 +5,8 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 
+import pytest
+
 from counted_float import CountedFloat, FlopCountingContext
 from tests.counting.golden.corpus import ROWS
 from tests.counting.patched_math_names import PATCHED_FUNCTION_NAMES
@@ -28,69 +30,58 @@ class CorpusCoverage:
     math_names: set[str] = field(default_factory=set)
     dunders: set[str] = field(default_factory=set)
 
+    # --------------------------------------------------------------------------
+    #  Main API
+    # --------------------------------------------------------------------------
+    @staticmethod
+    def reachable_dunders() -> set[str]:
+        """Return the `CountedFloat` dunders that a corpus probe can reach."""
+        own = {name for name, value in vars(CountedFloat).items() if name.startswith("__") and callable(value)}
+        return own - _UNREACHABLE_DUNDERS
 
-def record_corpus_coverage() -> CorpusCoverage:
-    """Run every runnable corpus row once and return the operations the run reached.
+    # --------------------------------------------------------------------------
+    #  Helpers
+    # --------------------------------------------------------------------------
+    @contextmanager
+    def _recording(self) -> Iterator[None]:
+        """Count flops, and record each operation that the block reaches."""
+        # `patcher` restores the operations before the context closes, because the recorders replace the
+        # counting replacements that the open context has installed in `math`
+        with FlopCountingContext(), pytest.MonkeyPatch.context() as patcher:
+            for name in PATCHED_FUNCTION_NAMES:
+                patcher.setattr(math, name, self._build_recorder(self.math_names, name, getattr(math, name)))
+            for name in self.reachable_dunders():
+                original = getattr(CountedFloat, name)
+                patcher.setattr(CountedFloat, name, self._build_recorder(self.dunders, name, original))
+            yield
 
-    Rows whose availability gate is unmet are skipped, so on an interpreter lacking an
-    operation the corresponding names are absent from both the covered set and the expected set.
-    """
-    coverage = CorpusCoverage()
-    with FlopCountingContext(), _recording(coverage):
-        for row in ROWS:
-            if gate_reason(row.requires):
-                continue
-            # A raising row still reached the operation it pins; the exception itself is the
-            # golden test's business, not this run's.
-            with suppress(Exception):
-                row.probe(CountedFloat)
-    return coverage
+    @staticmethod
+    def _build_recorder(reached_names: set[str], name: str, original: Callable[..., object]) -> Callable[..., object]:
+        """Return a function that adds `name` to `reached_names` and then calls `original`."""
 
+        def recorder(*args: object, **kwargs: object) -> object:
+            reached_names.add(name)
+            return original(*args, **kwargs)
 
-def reachable_dunders() -> set[str]:
-    """Return the `CountedFloat` dunders a corpus probe can reach."""
-    own = {name for name, value in vars(CountedFloat).items() if name.startswith("__") and callable(value)}
-    return own - _UNREACHABLE_DUNDERS
+        return recorder
 
+    # --------------------------------------------------------------------------
+    #  Factory methods
+    # --------------------------------------------------------------------------
+    @classmethod
+    def from_corpus_run(cls) -> "CorpusCoverage":
+        """Run every runnable corpus row once and return the operations that the run reached.
 
-@contextmanager
-def _recording(coverage: CorpusCoverage) -> Iterator[None]:
-    """Wrap every counted operation in a recorder for the duration of the block.
-
-    Enter inside an active `FlopCountingContext`: the `math` names are wrapped over the
-    counting replacements the context installed, so unwrapping restores the patch rather
-    than the stdlib original.
-    """
-    original_math = {name: getattr(math, name) for name in PATCHED_FUNCTION_NAMES}
-    original_dunders = {name: getattr(CountedFloat, name) for name in reachable_dunders()}
-    try:
-        for name, original in original_math.items():
-            setattr(math, name, _math_recorder(name, original, coverage))
-        for name, original in original_dunders.items():
-            setattr(CountedFloat, name, _dunder_recorder(name, original, coverage))
-        yield
-    finally:
-        for name, original in original_math.items():
-            setattr(math, name, original)
-        for name, original in original_dunders.items():
-            setattr(CountedFloat, name, original)
-
-
-def _math_recorder(name: str, original: Callable[..., object], coverage: CorpusCoverage) -> Callable[..., object]:
-    """Return a stand-in for one patched `math` name that records the call and delegates."""
-
-    def recorder(*args: object, **kwargs: object) -> object:
-        coverage.math_names.add(name)
-        return original(*args, **kwargs)
-
-    return recorder
-
-
-def _dunder_recorder(name: str, original: Callable[..., object], coverage: CorpusCoverage) -> Callable[..., object]:
-    """Return a stand-in for one `CountedFloat` dunder that records the call and delegates."""
-
-    def recorder(*args: object, **kwargs: object) -> object:
-        coverage.dunders.add(name)
-        return original(*args, **kwargs)
-
-    return recorder
+        A row is skipped when it needs something that is missing here, such as a `math` function of a later
+        Python version, so the result doesn't hold such a function.
+        """
+        coverage = cls()
+        with coverage._recording():
+            for row in ROWS:
+                if gate_reason(row.requires):
+                    continue
+                # a row that expects an error still reaches its operation; `test_golden_counting` checks the
+                # error itself
+                with suppress(Exception):
+                    row.probe(CountedFloat)
+        return coverage

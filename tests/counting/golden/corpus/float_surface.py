@@ -7,7 +7,7 @@ from decimal import Decimal
 from fractions import Fraction
 
 from counted_float import CountedFloat
-from tests.counting.golden.schema import R_CONTRACT, R_ENDINGS, R_RECORDS, R_SCOPE, CorpusRow, row
+from tests.counting.golden.schema import R_CONTRACT, R_ENDINGS, R_RECORDS, R_SCOPE, CorpusRow, row, rows
 
 CF = CountedFloat
 
@@ -15,9 +15,12 @@ CF = CountedFloat
 ROWS: list[CorpusRow] = [
     row("D1",  "int(num(2.7))",                                              {"F2I": 1},  int,                R_ENDINGS),
     row("D1",  "int(num(math.inf))",                                         {},          OverflowError,      R_RECORDS),
+    row("D1",  "int(num(math.nan))",                                         {},          ValueError,         R_RECORDS),
     row("D1",  "math.floor(num(2.7))",                                       {"F2I": 1},  int,                R_ENDINGS),
     row("D1",  "math.ceil(num(2.2))",                                        {"F2I": 1},  int,                R_ENDINGS),
     row("D1",  "math.trunc(num(2.7))",                                       {"F2I": 1},  int,                R_ENDINGS),
+    *rows("D1", "math.{f}(num(math.inf))",                                   {},          OverflowError,      R_RECORDS, f=["floor", "ceil", "trunc"]),
+    *rows("D1", "math.{f}(num(math.nan))",                                   {},          ValueError,         R_RECORDS, f=["floor", "ceil", "trunc"]),
     row("D2",  "float(num(2.7))",                                            {},          float,              R_CONTRACT),
     row("D3",  "bool(num(2.7))",                                             {},          bool,               R_ENDINGS),
     row("D4",  "repr(num(1.5))",                                             {},          str,                R_ENDINGS, plain_parity=False),
