@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fix the error of `FlopWeights.as_geo_mean` for a weight of 0 or infinity when another weight is missing
+
 ### Security
 
 ## 2.9.0 (2026-12-25)

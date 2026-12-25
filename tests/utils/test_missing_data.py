@@ -228,6 +228,16 @@ def test_a_ragged_matrix_is_rejected(data: Matrix):
         impute_missing_data(data)
 
 
+@pytest.mark.parametrize("unusable_value", [0.0, -1.0, math.inf, -math.inf])
+def test_a_known_value_that_is_not_finite_and_positive_is_rejected(unusable_value: float):
+    # --- arrange ----------------------
+    data = [[1.0, 2.0], [unusable_value, math.nan]]
+
+    # --- act / assert -----------------
+    with pytest.raises(ValueError, match=rf"^missing values cannot be estimated, .*: {unusable_value}$"):
+        impute_missing_data(data)
+
+
 def test_a_fully_missing_matrix_is_returned_unchanged():
     """With nothing anywhere to fit against, every cell stays missing.
 
