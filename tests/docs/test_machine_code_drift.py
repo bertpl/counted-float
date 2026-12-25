@@ -26,8 +26,7 @@ GENERATOR = REPO_ROOT / "scripts" / "generate_machine_code_docs.py"
     or not Capability.FLOPS_BENCHMARKING.is_available()
     or os.environ.get("CI") is not None,
     reason="listings are ARM64 machine code, need numba to regenerate, and are pinned to the "
-    "regen machine's toolchain -- CI's macos runners are arm64 too, but their LLVM/numba may "
-    "legitimately generate different code",
+    "regen machine's toolchain -- CI's arm64 runners may legitimately generate different code",
 )
 def test_machine_code_listings_match_committed_content():
     """Fails when a probe compiles differently and `make regen-machine-code` was not re-run."""
