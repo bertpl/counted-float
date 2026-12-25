@@ -1,0 +1,5 @@
+# GitHub's blame view skips the commits in this file, because they change many lines without changing what the code
+# does. To skip them locally too, run once: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Unify the formatting of comments and docstrings (#409)
+6b10ec1850cb8b44af30d6718ec02879af28b8bd
