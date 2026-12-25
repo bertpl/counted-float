@@ -8,12 +8,12 @@ Before you write a new test, try to extend an existing one: add a parameter, or 
 
 | What the test checks | Folder |
 |---|---|
-| Which flops an operation counts, or what an operation on a `CountedFloat` returns | `counting/`, see below |
-| Behavior that users rely on, compared with literal values: names, signatures, exit codes, stored data | `public_api/` |
-| What an import loads or exports, and the version | `shared/` |
+| Which flops an operation counts, what an operation on a `CountedFloat` returns, or how counting contexts, threads and verbosity levels work | `counting/`, see below |
+| Other behavior that users rely on, compared with literal values: exported names, signatures, exit codes, stored data | `public_api/` |
+| What an import loads, that each `__all__` is complete, and the version | `shared/` |
 | That the generated parts of the documentation are up to date | `docs/` |
 | The structure of the source, `pyproject.toml` and the scripts for development | `tooling/` |
-| 1 module below `src/counted_float/_core/` | the folder with the name of its package, such as `weights/` |
+| 1 module or package below `src/counted_float/_core/` | the folder with its name, such as `weights/` or `cli/` |
 
 ## Folders of `tests/counting/`
 
@@ -34,7 +34,7 @@ Before you write a new test, try to extend an existing one: add a parameter, or 
 
 ## Shared code
 
-- **Fixtures** for all counting tests are in `counting/conftest.py`.
+- **Fixtures** for all counting tests are in `counting/conftest.py`; those that read the printed messages are in `counting/verbosity/conftest.py`.
 - **`counting/patched_math_names.py`** lists the `math` functions that a counting context replaces. Use it in every test over those functions, because a list of your own misses a function that is added later.
 - **`needs` in `_capabilities.py`** skips a test when an optional extra is not installed.
 - **Import** from another test folder by its full path, such as `from tests.counting.conftest import FakeCountedFloat`.
