@@ -5,6 +5,8 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 
+import pytest
+
 from counted_float import CountedFloat, FlopCountingContext
 from tests.counting.golden.corpus import ROWS
 from tests.counting.patched_math_names import PATCHED_FUNCTION_NAMES
@@ -29,33 +31,32 @@ class CorpusCoverage:
     dunders: set[str] = field(default_factory=set)
 
     # --------------------------------------------------------------------------
+    #  Main API
+    # --------------------------------------------------------------------------
+    @staticmethod
+    def reachable_dunders() -> set[str]:
+        """Return the `CountedFloat` dunders that a corpus probe can reach."""
+        own = {name for name, value in vars(CountedFloat).items() if name.startswith("__") and callable(value)}
+        return own - _UNREACHABLE_DUNDERS
+
+    # --------------------------------------------------------------------------
     #  Helpers
     # --------------------------------------------------------------------------
     @contextmanager
     def _recording(self) -> Iterator[None]:
-        """Count flops, and record each operation that the block reaches.
-
-        The recorders wrap the counting replacements that the context installs in `math`, so the operations
-        still count. They are removed before the context closes: removing them later would put the counting
-        replacements back into `math`.
-        """
-        with FlopCountingContext():
-            original_math = {name: getattr(math, name) for name in PATCHED_FUNCTION_NAMES}
-            original_dunders = {name: getattr(CountedFloat, name) for name in reachable_dunders()}
-            try:
-                for name, original in original_math.items():
-                    setattr(math, name, self._recorder(self.math_names, name, original))
-                for name, original in original_dunders.items():
-                    setattr(CountedFloat, name, self._recorder(self.dunders, name, original))
-                yield
-            finally:
-                for name, original in original_math.items():
-                    setattr(math, name, original)
-                for name, original in original_dunders.items():
-                    setattr(CountedFloat, name, original)
+        """Count flops, and record each operation that the block reaches."""
+        # `patcher` restores the operations before the context closes, because the recorders replace the
+        # counting replacements that the open context has installed in `math`
+        with FlopCountingContext(), pytest.MonkeyPatch.context() as patcher:
+            for name in PATCHED_FUNCTION_NAMES:
+                patcher.setattr(math, name, self._build_recorder(self.math_names, name, getattr(math, name)))
+            for name in self.reachable_dunders():
+                original = getattr(CountedFloat, name)
+                patcher.setattr(CountedFloat, name, self._build_recorder(self.dunders, name, original))
+            yield
 
     @staticmethod
-    def _recorder(reached_names: set[str], name: str, original: Callable[..., object]) -> Callable[..., object]:
+    def _build_recorder(reached_names: set[str], name: str, original: Callable[..., object]) -> Callable[..., object]:
         """Return a function that adds `name` to `reached_names` and then calls `original`."""
 
         def recorder(*args: object, **kwargs: object) -> object:
@@ -71,22 +72,16 @@ class CorpusCoverage:
     def from_corpus_run(cls) -> "CorpusCoverage":
         """Run every runnable corpus row once and return the operations that the run reached.
 
-        Rows whose availability gate is unmet are skipped, so on an interpreter lacking an
-        operation the corresponding names are absent from both the covered set and the expected set.
+        A row is skipped when it needs something that is missing here, such as a `math` function of a later
+        Python version, so the result doesn't hold such a function.
         """
         coverage = cls()
         with coverage._recording():
             for row in ROWS:
                 if gate_reason(row.requires):
                     continue
-                # A raising row still reached the operation it pins; the exception itself is the
-                # golden test's business, not this run's.
+                # a row that expects an error still reaches its operation; `test_golden_counting` checks the
+                # error itself
                 with suppress(Exception):
                     row.probe(CountedFloat)
         return coverage
-
-
-def reachable_dunders() -> set[str]:
-    """Return the `CountedFloat` dunders a corpus probe can reach."""
-    own = {name for name, value in vars(CountedFloat).items() if name.startswith("__") and callable(value)}
-    return own - _UNREACHABLE_DUNDERS
