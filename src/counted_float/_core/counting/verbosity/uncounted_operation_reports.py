@@ -9,9 +9,9 @@ from .callsite import format_location, locate_call
 from .levels import Verbosity
 from .output import VerbosityWriter
 
-# _reported holds the call sites written to stderr so far, for the lifetime of the process.  Each
-# entry pairs the operation that could not be counted with the exact place it was called from --
-# ("erf", ("/proj/my_algo.py", 42)) -- so one operation called from 2 places is 2 findings,
+# _reported holds the call sites written to stderr so far, for the lifetime of the process. Each
+# entry pairs the operation that could not be counted with the exact place it was called from —
+# ("erf", ("/proj/my_algo.py", 42)) — so one operation called from 2 places is 2 findings,
 # while a call site inside a loop stays one however often it runs.
 #
 # A finding belongs to a source line, not to a run or a thread, so reporting it once is enough;
@@ -27,9 +27,9 @@ class UncountedOperationError(RuntimeError):
     """An operation touched a counted value without being counted, at ERROR verbosity.
 
     Attributes:
-        operation: Name of the operation that could not be counted, e.g. ``"frexp"``.
+        operation: Name of the operation that could not be counted, e.g. `"frexp"`.
         consequence: Short statement of what the missing count costs.
-        location: ``file.py:lineno`` of the user code that made the call.
+        location: `file.py:lineno` of the user code that made the call.
     """
 
     def __init__(self, operation: str, consequence: str, location: str) -> None:
@@ -56,10 +56,10 @@ def report_uncounted_operation(level: Verbosity, operation: str, consequence: st
 
     Args:
         level: The calling thread's verbosity level, as `thread_reporting_level()` returns it;
-            at OFF nothing is reported.  The caller reads the level and passes it in, because
+            at OFF nothing is reported. The caller reads the level and passes it in, because
             this package cannot import `thread_counter`, which sits beside it, and because the
             `math` replacements need the level first, to skip scanning their arguments at OFF.
-        operation: Name of the operation that could not be counted, e.g. ``"erf"``.
+        operation: Name of the operation that could not be counted, e.g. `"erf"`.
         consequence: Short statement of what that costs the count, e.g. that the result comes
             back as a plain float and stops counting downstream.
 
@@ -72,7 +72,7 @@ def report_uncounted_operation(level: Verbosity, operation: str, consequence: st
     if level is Verbosity.ERROR:
         raise UncountedOperationError(operation, consequence, format_location(location))
     # the record is deduplicated on the raw location, so that a call site already reported costs a
-    # tuple and a set lookup -- rendering it (and walking pathlib to do so) happens once, on the
+    # tuple and a set lookup — rendering it (and walking pathlib to do so) happens once, on the
     # first report
     key = (operation, location)
     if key in _reported:

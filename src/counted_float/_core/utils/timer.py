@@ -4,14 +4,18 @@ from typing import Self
 
 
 class Timer:
-    """Class acting as a context manager to measure time elapsed.  Elapsed time can be retrieved using t_elapsed()."""
+    """Class acting as a context manager to measure time elapsed. Elapsed time can be retrieved using t_elapsed()."""
 
-    # --- constructor -------------------------------------
+    # --------------------------------------------------------------------------
+    #  Constructor
+    # --------------------------------------------------------------------------
     def __init__(self) -> None:
         self._start: float | None = None
         self._end: float | None = None
 
-    # --- context manager ---------------------------------
+    # --------------------------------------------------------------------------
+    #  Context manager
+    # --------------------------------------------------------------------------
     def __enter__(self) -> Self:
         self._start = time.perf_counter_ns()
         return self
@@ -24,7 +28,9 @@ class Timer:
     ) -> None:
         self._end = time.perf_counter_ns()
 
-    # --- extract results ---------------------------------
+    # --------------------------------------------------------------------------
+    #  Extract results
+    # --------------------------------------------------------------------------
     def t_elapsed_nsec(self) -> float:
         if self._start is None:
             raise RuntimeError("Timer has not been started.")

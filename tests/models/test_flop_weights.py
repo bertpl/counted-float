@@ -25,14 +25,13 @@ def sample_flop_weights_dict_by_str(sample_flop_weights_dict_by_enum) -> dict[st
 def test_flop_weights_construction(
     sample_flop_weights_dict_by_enum, sample_flop_weights_dict_by_str, use_dict_by_str: bool
 ) -> None:
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     weights_dict = sample_flop_weights_dict_by_str if use_dict_by_str else sample_flop_weights_dict_by_enum
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     flop_weights = FlopWeights(weights=weights_dict)
 
-    # --- assert ------------------------------------------
-
+    # --- assert -----------------------
     # check if result is correct
     assert all(isinstance(k, FlopType) for k in flop_weights.weights)
     assert set(FlopType) == set(flop_weights.weights.keys())
@@ -40,30 +39,30 @@ def test_flop_weights_construction(
 
 @pytest.mark.parametrize("has_missing_data", [True, False])
 def test_flop_weights_has_missing_data(sample_flop_weights_dict_by_enum, has_missing_data: bool):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     weights_dict = sample_flop_weights_dict_by_enum
     if has_missing_data:
         weights_dict[FlopType.SQRT] = math.nan  # introduce missing data
 
     flop_weights = FlopWeights(weights=weights_dict)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     flag = flop_weights.has_missing_data()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert flag == has_missing_data
 
 
 def test_get_sorted_flop_types_orders_by_weight_with_nan_last():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     weights = FlopWeights(
         weights={FlopType.MUL: 3.0, FlopType.ADD: 1.0, FlopType.DIV: 5.0}
     )  # every other type defaults to NaN via the validator
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     ordered = weights.get_sorted_flop_types()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     finite = [ft for ft in ordered if not math.isnan(weights.weights[ft])]
     missing = [ft for ft in ordered if math.isnan(weights.weights[ft])]
 
@@ -73,25 +72,25 @@ def test_get_sorted_flop_types_orders_by_weight_with_nan_last():
 
 
 def test_flop_weights_serialization(sample_flop_weights_dict_by_str):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     flop_weights = FlopWeights(weights=sample_flop_weights_dict_by_str)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = flop_weights.model_dump()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert result == {"weights": sample_flop_weights_dict_by_str}
     assert not any(isinstance(k, FlopType) for k in result["weights"]), "keys should be pure strings"
 
 
 def test_serialized_json_keys_on_stable_names_not_labels():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     flop_weights = FlopWeights(weights={FlopType.ADD: 1.0, FlopType.MUL: 2.0})
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     on_disk = json.loads(flop_weights.model_dump_json())["weights"]
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert on_disk["ADD"] == 1.0  # stable names, not "x+y" / "x*y"
     assert on_disk["MUL"] == 2.0
 
@@ -120,23 +119,23 @@ def test_unrecognized_weight_key_raises_instead_of_becoming_missing_data():
 def test_flop_weights_missing_flop_types(
     sample_flop_weights_dict_by_enum, sample_flop_weights_dict_by_str, use_dict_by_str: bool
 ) -> None:
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     weights_dict = sample_flop_weights_dict_by_str if use_dict_by_str else sample_flop_weights_dict_by_enum
 
     # remove 1 key to trigger ValueError
     del weights_dict[FlopType.ABS]
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     flop_weights = FlopWeights(weights=weights_dict)
     assert math.isnan(flop_weights.weights[FlopType.ABS])
 
 
 def test_flop_weights_show_smoke(sample_flop_weights_dict_by_str):
     """Very minimal test to check if show() at least does not raise exceptions."""
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     flop_weights = FlopWeights(weights=sample_flop_weights_dict_by_str)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     flop_weights.show()
 
 
@@ -145,13 +144,13 @@ def test_round_nearest_int_floors_at_one_and_returns_int(weight: float, expected
     # 0.3 would round to 0, but the max(1, ...) floor lifts it to 1; 2.4 is a normal round above
     # the floor. Both must come back as a genuine int, not a 1.0 float (the "10%"/round_number path
     # returns floats, so the type is what tells the two apart).
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     flop_weights = FlopWeights(weights={FlopType.ADD: weight})
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     rounded = flop_weights.round("nearest_int").weights[FlopType.ADD]
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert rounded == expected
     assert isinstance(rounded, int)  # a genuine int...
     assert not isinstance(rounded, float)  # ...never a float (the "10%"/round_number path returns floats)
@@ -175,13 +174,13 @@ def test_round_rejects_an_unknown_mode(mode: str | None):
 def test_round_nearest_int_leaves_missing_weights_missing():
     # a NaN weight marks "unknown"; rounding must skip it, not turn it into a number (and note that
     # round(nan) would itself raise, so a dropped NaN guard blows up here rather than degrading)
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     flop_weights = FlopWeights(weights={FlopType.ADD: 2.0, FlopType.MUL: math.nan})
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     rounded = flop_weights.round("nearest_int")
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert rounded.weights[FlopType.ADD] == 2
     assert math.isnan(rounded.weights[FlopType.MUL])  # missing stays missing
 
@@ -190,17 +189,17 @@ def test_as_geo_mean_fill_missing_data_imputes_only_when_true(sample_flop_weight
     # one genuinely missing entry makes the two branches diverge: fill=True imputes it to a finite
     # value (so the row's geo-mean is finite), fill=False leaves it NaN (so the geo-mean propagates
     # NaN). Present entries must be untouched either way.
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     weights1 = FlopWeights(weights=dict(sample_flop_weights_dict_by_enum))
     weights2_dict = {k: v + 1 for k, v in sample_flop_weights_dict_by_enum.items()}
     weights2_dict[FlopType.MUL] = math.nan  # the only missing entry
     weights2 = FlopWeights(weights=weights2_dict)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     filled = FlopWeights.as_geo_mean([weights1, weights2], fill_missing_data=True)
     unfilled = FlopWeights.as_geo_mean([weights1, weights2], fill_missing_data=False)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert not math.isnan(filled.weights[FlopType.MUL])  # imputed -> finite
     assert math.isnan(unfilled.weights[FlopType.MUL])  # left missing -> NaN propagates
     assert filled.weights[FlopType.ADD] == unfilled.weights[FlopType.ADD]  # present data untouched by fill
@@ -208,19 +207,19 @@ def test_as_geo_mean_fill_missing_data_imputes_only_when_true(sample_flop_weight
 
 @pytest.mark.parametrize("fill_missing_data", [True, False])
 def test_flop_weights_as_geo_mean(sample_flop_weights_dict_by_enum, fill_missing_data: bool):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     weights1 = FlopWeights(weights=sample_flop_weights_dict_by_enum)
 
     weights2_dict = {k: v + 1 for k, v in sample_flop_weights_dict_by_enum.items()}
     weights2 = FlopWeights(weights=weights2_dict)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     geo_mean_weights = FlopWeights.as_geo_mean(
         all_flop_weights=[weights1, weights2],
         fill_missing_data=fill_missing_data,  # there is no missing data, so should not have any effect
     )
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     for flop_type in FlopType:
         expected = math.sqrt(weights1.weights[flop_type] * weights2.weights[flop_type])
         assert math.isclose(geo_mean_weights.weights[flop_type], expected, rel_tol=1e-15, abs_tol=1e-15)
@@ -231,51 +230,51 @@ def test_flop_weights_as_geo_mean(sample_flop_weights_dict_by_enum, fill_missing
 def test_flop_weights_show(key_filter: str, rounding_mode: str | None):
     # make sure FlopWeights.show() doesn't raise exceptions, for int/float and with/without nan values
 
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     flop_weights = get_builtin_flop_weights(key_filter, rounding_mode)
 
-    # --- act & assert ------------------------------------
+    # --- act / assert -----------------
     flop_weights.show()
 
 
 def test_from_abs_flop_costs_without_add_raises_value_error():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     flop_costs = {FlopType.MUL: 1.0}
 
-    # --- act / assert ------------------------------------
+    # --- act / assert -----------------
     with pytest.raises(ValueError, match="reference operation"):
         FlopWeights.from_abs_flop_costs(flop_costs)
 
 
 @pytest.mark.parametrize("ref_cost", [0.0, -2.0, math.nan, math.inf])
 def test_from_abs_flop_costs_with_unusable_add_raises_value_error(ref_cost: float):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     flop_costs = dict.fromkeys(FlopType, 1.0)
     flop_costs[FlopType.ADD] = ref_cost
 
-    # --- act / assert ------------------------------------
+    # --- act / assert -----------------
     with pytest.raises(ValueError, match="finite and positive"):
         FlopWeights.from_abs_flop_costs(flop_costs)
 
 
 def test_weights_with_missing_data_survive_a_json_round_trip():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     weights = FlopWeights(weights={FlopType.ADD: 1.0, FlopType.MUL: math.nan})
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     restored = FlopWeights.model_validate_json(weights.model_dump_json())
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert restored.weights[FlopType.ADD] == 1.0
     assert math.isnan(restored.weights[FlopType.MUL])  # missing must stay missing, not become a number
 
 
 def test_every_builtin_source_survives_a_json_round_trip():
     """Every built-in per-source weight set has missing data, so all of them exercise the null path."""
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     per_source_weights = BuiltInData.get_flop_weights_dict()
 
-    # --- act / assert ------------------------------------
+    # --- act / assert -----------------
     for key, weights in per_source_weights.items():
         restored = FlopWeights.model_validate_json(weights.model_dump_json())
         for flop_type, weight in weights.weights.items():
@@ -288,11 +287,11 @@ def test_every_builtin_source_survives_a_json_round_trip():
 
 @pytest.mark.parametrize("bad_cost", [-0.5, -math.inf, math.inf])
 def test_from_abs_flop_costs_with_an_unusable_non_reference_cost_raises_value_error(bad_cost: float):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     flop_costs = dict.fromkeys(FlopType, 1.0)
     flop_costs[FlopType.MUL] = bad_cost
 
-    # --- act / assert ------------------------------------
+    # --- act / assert -----------------
     with pytest.raises(ValueError, match="finite and non-negative"):
         FlopWeights.from_abs_flop_costs(flop_costs)
 
@@ -300,14 +299,14 @@ def test_from_abs_flop_costs_with_an_unusable_non_reference_cost_raises_value_er
 @pytest.mark.parametrize(("cost", "expected"), [(0.0, 0.0), (math.nan, math.nan)])
 def test_from_abs_flop_costs_accepts_a_free_or_unknown_non_reference_cost(cost: float, expected: float):
     """Zero means free and NaN means unknown; only negative and infinite costs are nonsense."""
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     flop_costs = dict.fromkeys(FlopType, 1.0)
     flop_costs[FlopType.MUL] = cost
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     weights = FlopWeights.from_abs_flop_costs(flop_costs)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     weight = weights.weights[FlopType.MUL]
     if math.isnan(expected):
         assert math.isnan(weight)
@@ -316,29 +315,29 @@ def test_from_abs_flop_costs_accepts_a_free_or_unknown_non_reference_cost(cost: 
 
 
 def test_show_lists_measured_weights_before_missing_ones(capsys):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     weights = dict.fromkeys(FlopType, math.nan)
     weights[FlopType.ADD] = 1.0
     weights[FlopType.MUL] = 2.0
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     FlopWeights(weights=weights).show()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     shown = [line for line in capsys.readouterr().out.split("\n") if ":" in line]
     assert FlopType.ADD.long_name() in shown[0]
     assert FlopType.MUL.long_name() in shown[1]
 
 
 def test_show_formats_each_row_and_wraps_in_braces(capsys):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     fw = FlopWeights(weights={FlopType.ADD: 1.0, FlopType.MUL: 5.0})  # every other type auto-fills to NaN
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     fw.show()
     lines = capsys.readouterr().out.splitlines()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert lines[0] == "{"
     assert lines[-1] == "}"
     assert lines[1] == "    FlopType.ADD            [x+y]             :   1.00000"  # 9.5f, name-padded
@@ -349,27 +348,27 @@ def test_show_formats_each_row_and_wraps_in_braces(capsys):
 
 def test_show_renders_integer_weights_without_decimals(capsys):
     # nearest_int rounding yields int weights, which take the >4 integer format instead of 9.5f
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     fw = FlopWeights(weights={FlopType.ADD: 3.0, FlopType.MUL: 7.0}).round("nearest_int")
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     fw.show()
     rows = [line for line in capsys.readouterr().out.splitlines() if ":" in line]
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert rows[0] == "    FlopType.ADD            [x+y]             :    3"
     assert rows[1] == "    FlopType.MUL            [x*y]             :    7"
 
 
 def test_str_uses_display_labels_not_stable_names():
     # JsonReprModel.__str__ renders under a {"display": True} context, so FlopType keys become human
-    # labels rather than the stable on-disk names -- this pins that context (see models/base.py)
-    # --- arrange -----------------------------------------
+    # labels rather than the stable on-disk names — this pins that context (see models/base.py)
+    # --- arrange ----------------------
     fw = FlopWeights(weights={FlopType.ADD: 1.0})
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     rendered = str(fw)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert '"x+y": 1.0' in rendered  # ADD's human display label
     assert '"ADD"' not in rendered  # not the stable on-disk key

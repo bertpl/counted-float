@@ -3,7 +3,7 @@ from counted_float._core.models import MicroBenchmarkResult, SingleRunResult
 
 
 def test_flops_micro_benchmark():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     import numpy as np
 
     def test_function(n_executions: int, size: int, in_f: np.ndarray, out_f: np.ndarray, out_i: np.ndarray):
@@ -15,10 +15,10 @@ def test_flops_micro_benchmark():
         name="test", f=test_function, size=1234, array_init=ArrayGenerator.lin_range(0.9, 1.1)
     )
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     single_run_result = benchmark.run_once(n_executions=10)
     multi_run_result = benchmark.run_many(n_runs_total=10, n_runs_warmup=2, n_seconds_per_run_target=0.01)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert isinstance(single_run_result, SingleRunResult)
     assert isinstance(multi_run_result, MicroBenchmarkResult)

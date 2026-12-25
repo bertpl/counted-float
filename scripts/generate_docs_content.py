@@ -93,17 +93,17 @@ IMAGE_MANIFEST = Path(__file__).resolve().parent / "image_manifest.json"
 TERMSHOT_PINNED_VERSION = "0.6.1"
 
 # The two render stages' parameters, named once and used both to build an image and to fingerprint
-# it -- so changing a parameter invalidates every image it affects, with nothing to remember to bump.
+# it — so changing a parameter invalidates every image it affects, with nothing to remember to bump.
 TERMSHOT_FLAGS = ["--no-decoration", "--no-shadow"]
 MAGICK_FLAGS = ["-strip", "-resize", "40%", "-quality", "75", "-define", "webp:method=5"]
-# Bump when the *shape* of the pipeline changes -- a stage added, reordered, or swapped for another
+# Bump when the *shape* of the pipeline changes — a stage added, reordered, or swapped for another
 # tool. Parameter values need no bump: they are hashed above.
 RENDER_RECIPE_VERSION = "1"
 
 # Terminal captures are byte-exact ANSI, which is comparable across POSIX platforms but not against
 # Windows: rich decides its color support there through the Windows console API rather than the
 # COLORTERM / FORCE_COLOR environment this script sets, so the same output carries different escape
-# sequences. Windows therefore neither checks nor rewrites the captures -- rewriting would ping-pong
+# sequences. Windows therefore neither checks nor rewrites the captures — rewriting would ping-pong
 # the committed bytes against every other platform. Nothing is lost in coverage: the *visible* text
 # is what drifts with the data, and it is checked everywhere through the text blocks (the show-data
 # docs slice is that same capture with its escapes stripped).
@@ -182,8 +182,8 @@ def capture_snippet_stderr_ansi(snippet: Path) -> str:
 def generate_source_counts() -> str:
     """The README bullet stating how many sources of each type back the shipped weights.
 
-    Comes from `source_summary`, which the chart's provenance footnote also uses -- counts, wording
-    and named projects alike -- so the two statements cannot drift apart.
+    Comes from `source_summary`, which the chart's provenance footnote also uses — counts, wording
+    and named projects alike — so the two statements cannot drift apart.
     """
     return f"- {source_summary()}"
 
@@ -270,12 +270,12 @@ def generate_builtin_data_table() -> str:
     return "\n".join(rows)
 
 
-# --------------------------------------------------------------------------
+# ==================================================================================================
 #  math-coverage table
-# --------------------------------------------------------------------------
+# ==================================================================================================
 # Membership comes from the patch tables in the library; what follows is only how each function is
-# presented and in what order.  Every currently patched function must appear in one of the two
-# instrumented buckets, so patching something new breaks this generator until its row is decided --
+# presented and in what order. Every currently patched function must appear in one of the two
+# instrumented buckets, so patching something new breaks this generator until its row is decided —
 # which is what keeps the table from drifting behind the code.
 #
 # The arity-parametric, version-gated and decomposed-into-more-than-one-type entries carry a note;
@@ -324,7 +324,7 @@ _MATH_DECOMPOSED_CELL = (
     "1-argument `hypot` → ABS; 1-D `dist` → SUB + ABS"
 )
 # registered conditionally by the patch table, so they are absent from it on an older interpreter
-# while still belonging in the committed table -- the note on each says from which version
+# while still belonging in the committed table — the note on each says from which version
 _MATH_VERSION_GATED = {"fma", "sumprod", "fmax", "fmin", "isnormal", "issubnormal", "signbit"}
 
 
@@ -538,7 +538,7 @@ def _screenshot_render_inputs(name: str) -> list[str]:
 def chart_files() -> list[GeneratedFile]:
     """The flop-weight chart, one committed SVG per theme.
 
-    Byte-reproducible -- pure Python, no renderer -- so these are re-derived and compared rather than
+    Byte-reproducible — pure Python, no renderer — so these are re-derived and compared rather than
     fingerprinted, which catches a generator change as well as a data change. One file per theme
     because the surface has to be opaque for the chart to stay legible on any page; see the chart
     module for why the themes differ in nothing but neutral inks.

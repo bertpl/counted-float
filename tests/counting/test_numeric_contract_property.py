@@ -1,12 +1,12 @@
 """Property-based tests: a CountedFloat behaves exactly like the float it wraps.
 
-For every supported operator and operand type, ``CountedFloat(x) op y`` must match ``x op y`` in
+For every supported operator and operand type, `CountedFloat(x) op y` must match `x op y` in
 value, result type (contagion), and error behavior. These blanket the numeric contract that the
 hand-written tests probe point-by-point: a point-by-point suite only reaches the operand types and
 values someone thought to enumerate, so a hole in the protocol surface — a reflected operator, an
 operand type that silently demotes to plain float — survives until a caller finds it. Only
-operators are covered here; the patched ``math.*`` functions have their own tests in
-``test_math_patching.py``.
+operators are covered here; the patched `math.*` functions have their own tests in
+`test_math_patching.py`.
 """
 
 import math
@@ -20,7 +20,9 @@ from hypothesis import strategies as st
 
 from counted_float import CountedFloat
 
-# --- strategies ----------------------------------------------------------------------------------
+# ==================================================================================================
+#  Strategies
+# ==================================================================================================
 _floats = st.floats(allow_nan=True, allow_infinity=True, width=64)
 _finite = st.floats(allow_nan=False, allow_infinity=False, width=64)
 
@@ -29,9 +31,11 @@ _ARITHMETIC = [operator.add, operator.sub, operator.mul, operator.truediv, opera
 _COMPARISONS = [operator.eq, operator.ne, operator.lt, operator.le, operator.gt, operator.ge]
 
 
-# --- helpers -------------------------------------------------------------------------------------
+# ==================================================================================================
+#  Helpers
+# ==================================================================================================
 def _outcome(op: Callable, a: object, b: object) -> tuple[str, object]:
-    """Return ``("ok", value)`` or ``("err", ExceptionType)`` for ``op(a, b)``."""
+    """Return `("ok", value)` or `("err", ExceptionType)` for `op(a, b)`."""
     try:
         return ("ok", op(a, b))
     except Exception as e:  # noqa: BLE001 -- deliberately capturing to compare error parity with plain float
@@ -52,7 +56,7 @@ def _values_match(plain: object, counted: object) -> bool:
 
 
 def _assert_parity(op: Callable, x: float, other: object) -> None:
-    """``op(CountedFloat(x), other)`` matches ``op(x, other)`` in value, type, and error."""
+    """`op(CountedFloat(x), other)` matches `op(x, other)` in value, type, and error."""
     plain = _outcome(op, x, other)
     counted = _outcome(op, CountedFloat(x), other)
     assert plain[0] == counted[0]  # both produced a value, or both raised
@@ -62,7 +66,9 @@ def _assert_parity(op: Callable, x: float, other: object) -> None:
         assert _values_match(plain[1], counted[1])
 
 
-# --- arithmetic ----------------------------------------------------------------------------------
+# ==================================================================================================
+#  Arithmetic
+# ==================================================================================================
 @pytest.mark.parametrize("op", _ARITHMETIC)
 @settings(deadline=None)
 @given(x=_floats, y=_floats)
@@ -101,7 +107,9 @@ def test_divmod_matches_float(x: float, y: float) -> None:
     assert isinstance(remainder, CountedFloat)
 
 
-# --- comparisons ---------------------------------------------------------------------------------
+# ==================================================================================================
+#  Comparisons
+# ==================================================================================================
 @pytest.mark.parametrize("op", _COMPARISONS)
 @settings(deadline=None)
 @given(x=_floats, y=_floats)
@@ -111,7 +119,9 @@ def test_comparison_matches_float(op: Callable, x: float, y: float) -> None:
     assert isinstance(result, bool)
 
 
-# --- unary ---------------------------------------------------------------------------------------
+# ==================================================================================================
+#  Unary
+# ==================================================================================================
 @settings(deadline=None)
 @given(x=_floats)
 def test_unary_operators_match_float(x: float) -> None:
@@ -120,7 +130,9 @@ def test_unary_operators_match_float(x: float) -> None:
         assert isinstance(counted, CountedFloat)
 
 
-# --- foreign / mixed operand types ---------------------------------------------------------------
+# ==================================================================================================
+#  Foreign / mixed operand types
+# ==================================================================================================
 @pytest.mark.parametrize("op", [*_ARITHMETIC, operator.pow])
 @settings(deadline=None)
 @given(x=_finite, n=st.integers(min_value=-1000, max_value=1000))

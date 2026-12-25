@@ -1,7 +1,7 @@
 """The shipped data files must key FlopType dicts on stable names.
 
 These guard the label->name key migration: every serialized FlopType-keyed dict in the source tree
-and the precomputed aggregate keys on the stable member name, and all of them parse -- the reader
+and the precomputed aggregate keys on the stable member name, and all of them parse — the reader
 accepts nothing else (legacy label keys raise; pre-2.0.0 files must be regenerated).
 """
 
@@ -30,7 +30,7 @@ def _shipped_flop_type_keyed_dicts() -> list[tuple[str, dict]]:
 
 
 def test_shipped_data_files_key_on_stable_names() -> None:
-    # --- act / assert ------------------------------------
+    # --- act / assert -----------------
     for source_key, flop_dict in _shipped_flop_type_keyed_dicts():
         unexpected = set(flop_dict) - _CANONICAL_NAMES
         assert not unexpected, f"{source_key}: non-name keys {sorted(unexpected)} (migrate to stable names)"
@@ -38,10 +38,10 @@ def test_shipped_data_files_key_on_stable_names() -> None:
 
 def test_every_builtin_benchmark_result_still_parses() -> None:
     """Sanity: the migrated benchmark files load as FlopsBenchmarkResults with name-keyed latencies."""
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     from counted_float._core.counting import BuiltInData
 
-    # --- act / assert ------------------------------------
+    # --- act / assert -----------------
     results = BuiltInData.benchmarks()
     assert results, "expected shipped benchmark results"
     for key, result in results.items():

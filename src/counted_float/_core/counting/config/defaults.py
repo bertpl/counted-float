@@ -5,9 +5,9 @@ from counted_float._core.models import FlopWeights
 from counted_float._core.utils import RoundingMode, require_supported_rounding_mode
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Public accessors
-# =================================================================================================
+# ==================================================================================================
 def get_default_consensus_flop_weights(rounding_mode: RoundingMode | None = "10%") -> FlopWeights:
     """Get the default CONSENSUS flop weights.
 

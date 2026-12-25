@@ -23,9 +23,9 @@ _ALL_FLOP_TYPES = list(FlopType)
 _FOLD_TRIGGERS = {0.0, 1.0, -1.0}
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Helpers
-# =================================================================================================
+# ==================================================================================================
 def _spec_for(flop_type: FlopType):
     """The loop spec for flop_type, skipping the test when it has no standalone loop here."""
     excluded = excluded_flop_types()
@@ -42,7 +42,7 @@ def _operand_columns(pool) -> list[list]:
     """The pool's operand streams as columns, one list per operand position.
 
     Handles every element schema the pools use: single operands, operand tuples, pairs of
-    2-element points, and (constructor, int) pairs -- for the latter only the int stream is a
+    2-element points, and (constructor, int) pairs — for the latter only the int stream is a
     column; the constructors are checked separately.
     """
     first = pool[0]
@@ -69,9 +69,9 @@ def _measured_operands(pool) -> list:
         return list(pool)
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Registry partition
-# =================================================================================================
+# ==================================================================================================
 def test_every_flop_type_is_measured_or_excluded():
     # --- arrange ----------------------
     measured = {spec.flop_type for spec in per_flop_type_specs()}
@@ -127,9 +127,9 @@ def test_builders_return_fresh_objects_per_call():
     assert excluded_flop_types() is not excluded_flop_types()
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Per-type loops and pools
-# =================================================================================================
+# ==================================================================================================
 @pytest.mark.parametrize("flop_type", _ALL_FLOP_TYPES, ids=lambda flop_type: flop_type.name)
 def test_counted_loop_counts_exactly_its_flop_type(flop_type):
     # the operand pools must keep every loop on the generic counting path: one count of the
@@ -167,7 +167,7 @@ def test_float_baseline_loop_counts_nothing(flop_type):
 def test_pools_are_full_sized_spread_and_fold_safe(flop_type):
     # the invariants the module docstring promises of every pool: full size, genuinely varied
     # operands (a collapsed spread would time a constant-input loop), no fold-trigger values,
-    # and the measured position -- only that position -- wrapped in the counted variant
+    # and the measured position — only that position — wrapped in the counted variant
     # --- arrange ----------------------
     spec = _spec_for(flop_type)
     pool_counted = spec.make_pool(True)
@@ -233,9 +233,9 @@ def test_the_expression_column_states_the_measured_operation(flop_type):
     assert _total_count(counts) == 1
 
 
-# =================================================================================================
+# ==================================================================================================
 #  PerFlopTypeLoop
-# =================================================================================================
+# ==================================================================================================
 def test_per_flop_type_loop_runs_the_requested_passes():
     # --- arrange ----------------------
     passes = []

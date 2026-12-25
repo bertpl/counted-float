@@ -53,11 +53,11 @@ def extra_not_installed(monkeypatch):
     monkeypatch.setattr(Capability, "is_available", lambda _: False)
 
 
-# =================================================================================================
+# ==================================================================================================
 #  what stays reachable without the extra
-# =================================================================================================
+# ==================================================================================================
 def test_counting_works_without_the_benchmarking_modules():
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = _run_without_benchmarking_modules("""
         from counted_float import CountedFloat, FlopCountingContext
 
@@ -66,15 +66,15 @@ def test_counting_works_without_the_benchmarking_modules():
         print(ctx.flop_counts().ADD, ctx.flop_counts().MUL)
     """)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "1 1"
 
 
 def test_the_benchmarking_package_still_imports_without_them():
-    # the result model and the deprecated alias must survive the flops suite becoming unreachable --
+    # the result model and the deprecated alias must survive the flops suite becoming unreachable —
     # the package has to stay importable for its own guard to be able to report anything
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = _run_without_benchmarking_modules("""
         import warnings
 
@@ -87,20 +87,20 @@ def test_the_benchmarking_package_still_imports_without_them():
         print(FlopsBenchmarkResults.__name__, run_counted_float_benchmark.__name__)
     """)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "FlopsBenchmarkResults evaluate_counting_overhead"
 
 
 def test_the_shipped_benchmark_data_still_parses_without_them():
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = _run_without_benchmarking_modules("""
         from counted_float import BuiltInData
 
         print(len(BuiltInData.benchmarks()) > 0)
     """)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "True"
 
@@ -108,15 +108,15 @@ def test_the_shipped_benchmark_data_still_parses_without_them():
 def test_holding_the_entry_point_costs_nothing_without_the_extra(extra_not_installed):
     # the guard sits inside the call rather than at module level, so having the function in hand is
     # free: nothing raises until someone actually asks for a benchmark
-    # --- act / assert ------------------------------------
+    # --- act / assert -----------------
     assert callable(benchmarking.run_flops_benchmark)
 
 
-# =================================================================================================
+# ==================================================================================================
 #  what is guarded
-# =================================================================================================
+# ==================================================================================================
 def test_running_the_flops_benchmark_names_the_extra_that_installs_it(extra_not_installed):
-    # --- act / assert ------------------------------------
+    # --- act / assert -----------------
     with pytest.raises(MissingCapabilityError, match=re.escape(f"counted-float[{Capability.FLOPS_BENCHMARKING}]")):
         benchmarking.run_flops_benchmark()
 
@@ -124,11 +124,11 @@ def test_running_the_flops_benchmark_names_the_extra_that_installs_it(extra_not_
 def test_the_guard_refuses_before_importing_anything(extra_not_installed, monkeypatch):
     # a precondition, not a rescued failure: with the extra absent the import is never attempted, so
     # a heavy sub-package is not half-loaded on the way to an error
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     monkeypatch.delattr(benchmarking, "flops", raising=False)
     monkeypatch.delitem(sys.modules, "counted_float._core.benchmarking.flops", raising=False)
 
-    # --- act / assert ------------------------------------
+    # --- act / assert -----------------
     with pytest.raises(MissingCapabilityError):
         benchmarking.run_flops_benchmark()
 
@@ -138,20 +138,20 @@ def test_the_guard_refuses_before_importing_anything(extra_not_installed, monkey
 def test_stamping_the_running_machine_names_the_extra_that_installs_it(extra_not_installed):
     # ProcessorInfo.from_system reaches the benchmarking-only cpu probes; without the extra the call
     # must name what to install rather than surface a bare ModuleNotFoundError
-    # --- act / assert ------------------------------------
+    # --- act / assert -----------------
     with pytest.raises(MissingCapabilityError, match=re.escape(f"counted-float[{Capability.FLOPS_BENCHMARKING}]")):
         ProcessorInfo.from_system()
 
 
-# =================================================================================================
+# ==================================================================================================
 #  with the extra present
-# =================================================================================================
+# ==================================================================================================
 @needs(Capability.FLOPS_BENCHMARKING)
 def test_the_suite_runs_when_the_extra_is_there():
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = benchmarking.run_flops_benchmark(
         t_slice_target_ms=0.1, n_rounds_measure=5, n_rounds_warmup=1, seed=42, verbose=False
     )
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert result is not None

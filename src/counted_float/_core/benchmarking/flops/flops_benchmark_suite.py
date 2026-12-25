@@ -29,9 +29,9 @@ class FlopsBenchmarkSuite:
     # The spec-sheet path applies its own floor via Latency.consensus().
     MIN_LATENCY_ADD_FRACTION = 0.1
 
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     #  Main API
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     def run(
         self,
         array_size: int = 1000,
@@ -45,7 +45,7 @@ class FlopsBenchmarkSuite:
         All benchmarks run round-robin interleaved (see InterleavedBenchmarkRunner): each
         measurement round runs every benchmark for one ~t_slice_target_ms slice, in an
         order re-shuffled per round, so machine-wide disturbances cancel in the pairwise
-        differences below.  Per-benchmark latency is estimated from the q10 of its
+        differences below. Per-benchmark latency is estimated from the q10 of its
         recorded slices: contention is strictly additive noise, so a low quantile
         approaches the uncontended latency (q10 rather than the minimum, so a single
         too-low CPU-frequency sample cannot select the worst conversion outlier).
@@ -55,7 +55,7 @@ class FlopsBenchmarkSuite:
         """
         # a missing CPU-frequency reading makes the ns->cycles conversion fall back to 1 GHz
         # (see convert_nsecs_to_cycles), so the reported per-op "cycle" figures are then really
-        # nanoseconds -- surface that; only the derived flop-weight ratios (scale-invariant) stay valid
+        # nanoseconds — surface that; only the derived flop-weight ratios (scale-invariant) stay valid
         if get_cpu_frequency_mhz_current() is None:
             warnings.warn(
                 "CPU frequency is unavailable; benchmark per-op figures are reported in nanoseconds, "
@@ -81,7 +81,7 @@ class FlopsBenchmarkSuite:
             n_rounds_measure=n_rounds_measure,
             n_rounds_warmup=n_rounds_warmup,
             seed=seed,
-            # absolute per-op cost is this suite's deliverable, so it is the caller that wants cycles --
+            # absolute per-op cost is this suite's deliverable, so it is the caller that wants cycles —
             # and the one that accepts the fallback clock when the real one cannot be read, having
             # warned about it above
             cpu_freq_source=lambda: get_cpu_frequency_mhz_current() or FALLBACK_CPU_FREQ_MHZ,
@@ -179,16 +179,16 @@ class FlopsBenchmarkSuite:
             estimated_flop_latencies=estimated_flop_latencies,
         )
 
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     #  Static methods
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     @classmethod
     def floor_latencies(cls, latencies: dict[FlopType, float]) -> dict[FlopType, float]:
         """Clamp estimated per-flop latencies to a small positive floor.
 
         The floor is MIN_LATENCY_ADD_FRACTION times the estimated ADD latency, so a noisy
         run can never produce zero, negative, or otherwise invalid weights downstream
-        (a negative weight reaching a geometric mean would go complex).  If even the ADD
+        (a negative weight reaching a geometric mean would go complex). If even the ADD
         estimate is non-positive, the run is garbage anyway; the floor then degrades to
         the smallest positive float so results remain representable.
         """
@@ -197,7 +197,7 @@ class FlopsBenchmarkSuite:
 
     # The arity probes read a window of elements behind the current index via negative offsets
     # (the widest, the arity-8 sumprod form, reaches 15 back), so arrays below this size would
-    # index out of bounds -- an IndexError in pure Python, a silent out-of-bounds read under
+    # index out of bounds — an IndexError in pure Python, a silent out-of-bounds read under
     # numba's default unchecked indexing.
     MIN_ARRAY_SIZE = 16
 
@@ -214,11 +214,11 @@ class FlopsBenchmarkSuite:
                 f"{FlopsBenchmarkSuite.MIN_ARRAY_SIZE - 1} elements behind the current index"
             )
         # imported here rather than at module level: the probes bind libm ctypes functions when
-        # imported, which fails loudly on platforms without a locatable C math library -- that
+        # imported, which fails loudly on platforms without a locatable C math library — that
         # failure belongs to running the flops benchmark, not to importing the benchmarking API
         from . import flops_probes as probes
 
-        # --- assemble the registry -----------------------
+        # --- assemble the registry --------------
         return {
             key: FlopsMicroBenchmark(name=str(key), size=size, f=f, array_init=array_init)
             for key, f, array_init in [
@@ -238,7 +238,7 @@ class FlopsBenchmarkSuite:
                 (FBT.ADD_CBRT, probes.f_add_cbrt, ArrayGenerator.lin_range(min_value=-1e16, max_value=1e16)),
                 # log family (and the chained exp partners, which must share the range so the log
                 # cost cancels): measured flat across 2..1000 vs 1e10..1e100, so the range is not
-                # load-bearing -- kept as registered
+                # load-bearing — kept as registered
                 (FBT.ADD_LOG, probes.f_add_log, ArrayGenerator.lin_range(min_value=1e10, max_value=1e100)),
                 (FBT.ADD_LOG_EXP, probes.f_add_log_exp, ArrayGenerator.lin_range(min_value=1e10, max_value=1e100)),
                 (FBT.ADD_LOG2, probes.f_add_log2, ArrayGenerator.lin_range(min_value=1e10, max_value=1e100)),
@@ -250,8 +250,8 @@ class FlopsBenchmarkSuite:
                     ArrayGenerator.lin_range(min_value=1e10, max_value=1e100),
                 ),
                 # sin/cos/tan: +/-100 targets the flat general-case plateau (+/-16 .. +/-1e4 measured
-                # flat) -- +/-2 would underprice (sub-reduction regime), +/-1e6 would overprice
-                # (huge-argument reduction regime, ~5-7% above the plateau).  The asin/acos chains
+                # flat) — +/-2 would underprice (sub-reduction regime), +/-1e6 would overprice
+                # (huge-argument reduction regime, ~5-7% above the plateau). The asin/acos chains
                 # share sin's range so the sin cost cancels in their subtraction
                 (FBT.ADD_SIN, probes.f_add_sin, ArrayGenerator.lin_range(min_value=-100.0, max_value=100.0)),
                 (FBT.ADD_COS, probes.f_add_cos, ArrayGenerator.lin_range(min_value=-100.0, max_value=100.0)),
@@ -268,7 +268,7 @@ class FlopsBenchmarkSuite:
                 ),
                 # atan/atan2: +/-100 keeps most magnitudes above 1 (atan's reciprocal branch,
                 # the general case) while avoiding the huge-argument regime, where glibc's atan
-                # gets ~10% *cheaper* (Apple libm is flat there; atan2 is flat on both) -- and it
+                # gets ~10% *cheaper* (Apple libm is flat there; atan2 is flat on both) — and it
                 # keeps the whole trig family on one range.
                 (FBT.ADD_ATAN, probes.f_add_atan, ArrayGenerator.lin_range(min_value=-100.0, max_value=100.0)),
                 (FBT.ADD_ATAN2, probes.f_add_atan2, ArrayGenerator.lin_range(min_value=-100.0, max_value=100.0)),
@@ -305,9 +305,9 @@ class FlopsBenchmarkSuite:
                 # tanh saturates to +/-1 via a cheap early-return for |arg| > ~20, so (unlike the
                 # periodic sin/cos/tan) keep inputs small to measure its real, exp-based cost
                 (FBT.ADD_TANH, probes.f_add_tanh, ArrayGenerator.lin_range(min_value=-5.0, max_value=5.0)),
-                # asinh/acosh: moderate arguments price the general case -- huge arguments
+                # asinh/acosh: moderate arguments price the general case — huge arguments
                 # (1e10..1e100) would land in the asymptotic asinh(x) ~ log(2x) shortcut regime,
-                # measured ~35-40% cheaper than the flat 0.5..1e6 plateau.  The sinh/cosh chains
+                # measured ~35-40% cheaper than the flat 0.5..1e6 plateau. The sinh/cosh chains
                 # share the range so the asinh/acosh cost cancels in their subtraction (their own
                 # arguments are the moderate asinh/acosh outputs).  acosh's positive range also
                 # keeps its argument >= 1 (acosh's domain)
@@ -330,7 +330,7 @@ class FlopsBenchmarkSuite:
                     ArrayGenerator.lin_range(min_value=-1e6, max_value=1e6),
                 ),
                 # gamma/lgamma: the sin bound makes these probes insensitive to the input range (it
-                # only perturbs the sin argument), so any finite range works -- match the halfsin span
+                # only perturbs the sin argument), so any finite range works — match the halfsin span
                 (
                     FBT.ADD_GAMMABASE,
                     probes.f_add_gammabase,
@@ -347,10 +347,10 @@ class FlopsBenchmarkSuite:
                     ArrayGenerator.lin_range(min_value=-1e6, max_value=1e6),
                 ),
                 # erf/erfc saturate to constants at the tails via cheap fast-paths (erf: |x|>~6; erfc:
-                # x>~27), so -- like tanh -- keep the argument small to measure their real, polynomial cost
+                # x>~27), so — like tanh — keep the argument small to measure their real, polynomial cost
                 (FBT.ADD_ERF, probes.f_add_erf, ArrayGenerator.lin_range(min_value=0.5, max_value=2.0)),
                 (FBT.ADD_ERFC, probes.f_add_erfc, ArrayGenerator.lin_range(min_value=0.5, max_value=2.5)),
-                # pow: measured flat (log 0.5..2 vs log 0.1..10) -- kept; the geomean-1 log range
+                # pow: measured flat (log 0.5..2 vs log 0.1..10) — kept; the geomean-1 log range
                 # also keeps the chained tmp ** x bounded
                 (FBT.POW, probes.f_pow, ArrayGenerator.log_range(min_value=0.1, max_value=10.0)),
                 (FBT.POW_POW, probes.f_pow_pow, ArrayGenerator.log_range(min_value=0.1, max_value=10.0)),

@@ -33,7 +33,7 @@ NestedFlopWeights = dict[str, "NestedFlopWeights | FlopWeights"]
 
 # Every source file is one of these two shapes. Their field sets are disjoint, so pydantic's
 # smart union resolves them on its own, and a file matching neither raises an error naming what
-# failed in each branch -- which a try-each-class loop can only approximate.
+# failed in each branch — which a try-each-class loop can only approximate.
 _SourceFile = FlopsBenchmarkResults | InstructionLatencies
 _SOURCE_FILE_ADAPTER: TypeAdapter[_SourceFile] = TypeAdapter(_SourceFile)
 
@@ -48,15 +48,15 @@ def _precomputed_weights_file() -> Traversable:
     return files(DATA_PACKAGE) / PRECOMPUTED_DIR / PRECOMPUTED_WEIGHTS_FILE
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Main accessor class
-# =================================================================================================
+# ==================================================================================================
 class BuiltInData:
     """A class that provides access to built-in data for the counted_float package."""
 
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     #  FlopWeights
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     @classmethod
     def get_flop_weights(cls, key_filter: str = "") -> FlopWeights:
         """Return averaged FlopWeights over all FlopWeights from get_flop_weights_dict for the provided key_filter.
@@ -67,7 +67,7 @@ class BuiltInData:
 
         The aggregation parses every source file, so results for the most-used key filters ship
         precomputed and are read from disk instead; any other filter is aggregated on the spot. The
-        two paths agree by construction -- the shipped values are this method's own output, and a
+        two paths agree by construction — the shipped values are this method's own output, and a
         test re-derives them to keep it that way.
         """
         cached = _precomputed_flop_weights().get(key_filter)
@@ -97,9 +97,9 @@ class BuiltInData:
             if key_filter in key
         }
 
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     #  Benchmarks
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     @classmethod
     def benchmarks(cls) -> dict[str, FlopsBenchmarkResults]:
         return {
@@ -108,9 +108,9 @@ class BuiltInData:
             if "benchmark" in key
         }
 
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     #  Visualization
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     @classmethod
     def show(cls, key_filter: str = "") -> None:
         """Show the flop weights of all built-in data, or only of the entries whose keys contain key_filter.
@@ -123,9 +123,9 @@ class BuiltInData:
         tree_view.show()
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Utilities
-# =================================================================================================
+# ==================================================================================================
 def _get_nonempty_flop_weights_dict(key_filter: str) -> dict[str, FlopWeights]:
     """Return the flop weights whose source keys contain key_filter, or raise a ValueError if no key does."""
     flat_flop_weights_dict = BuiltInData.get_flop_weights_dict(key_filter)

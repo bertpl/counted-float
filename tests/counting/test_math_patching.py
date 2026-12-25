@@ -12,9 +12,9 @@ from .conftest import STDLIB_MATH_FUNCTIONS
 from .patched_math_names import PATCHED_FUNCTION_NAMES
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Patch lifecycle - math module untouched outside contexts, patched inside
-# =================================================================================================
+# ==================================================================================================
 def test_import_does_not_patch_math():
     # run in a fresh interpreter, so this test is independent of any context activity in this one
     code = (
@@ -29,10 +29,10 @@ def test_math_module_patched_inside_context_only(fname):
     original = STDLIB_MATH_FUNCTIONS[fname]
     replacement = math_patching._PATCHES[fname]
 
-    # --- before any context ------------------------------
+    # --- before any context ---------------------
     assert getattr(math, fname) is original
 
-    # --- inside (nested) contexts ------------------------
+    # --- inside (nested) contexts ---------------
     with FlopCountingContext():
         assert getattr(math, fname) is replacement
         with FlopCountingContext():
@@ -40,17 +40,17 @@ def test_math_module_patched_inside_context_only(fname):
         # still patched after the inner context exits
         assert getattr(math, fname) is replacement
 
-    # --- after all contexts have exited ------------------
+    # --- after all contexts have exited ---------
     assert getattr(math, fname) is original
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Playing nice with third-party math patches
-# =================================================================================================
+# ==================================================================================================
 def test_third_party_math_patches_are_delegated_through_and_restored():
     # a third party patches math.sqrt AFTER counted_float was imported; our patching must
     # delegate through that patch while active and restore it (not the stdlib) afterwards
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     stdlib_sqrt = STDLIB_MATH_FUNCTIONS["sqrt"]
     third_party_calls = []
 
@@ -60,7 +60,7 @@ def test_third_party_math_patches_are_delegated_through_and_restored():
 
     math.sqrt = third_party_sqrt
     try:
-        # --- act & assert --------------------------------
+        # --- act / assert -------------
         with FlopCountingContext() as ctx:
             result = math.sqrt(CountedFloat(4.0))
 
@@ -73,31 +73,29 @@ def test_third_party_math_patches_are_delegated_through_and_restored():
         math.sqrt = stdlib_sqrt
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Behavior outside a counting context
-# =================================================================================================
+# ==================================================================================================
 def test_math_functions_do_not_count_outside_context():
     # no context active here: math.* functions are the stdlib originals, so a CountedFloat input
     # produces a plain float and no counts (operator-based contagion is unaffected by this)
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     cf = CountedFloat(4.0)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = math.sqrt(cf)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert result == 2.0
     assert not isinstance(result, CountedFloat)
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Patch snapshot capture and restore
-# =================================================================================================
-
-
+# ==================================================================================================
 def test_unbalanced_remove_math_patches_does_not_clobber_a_later_patch():
     """An unbalanced removal must not re-apply the snapshot over a third-party patch."""
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     with FlopCountingContext():
         pass  # patches applied and restored; the snapshot has served its purpose
 
@@ -107,14 +105,14 @@ def test_unbalanced_remove_math_patches_does_not_clobber_a_later_patch():
     original_sqrt = math.sqrt
     math.sqrt = third_party_sqrt  # ty: ignore[invalid-assignment]
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     try:
         math_patching.remove_math_patches()  # unbalanced: no context is open
         survived = math.sqrt is third_party_sqrt
     finally:
         math.sqrt = original_sqrt  # ty: ignore[invalid-assignment]
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert survived
 
 
@@ -126,10 +124,10 @@ def test_capture_originals_keeps_both_original_tables_in_sync():
     while forgetting its global leaves restoration working while delegation silently calls a
     stale import-time reference, so nothing downstream would notice.
     """
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     math_patching._capture_originals()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     for name in math_patching._PATCHES:
         delegation_target = getattr(math_patching, f"original_math_{name}", None)
         assert delegation_target is not None, f"no original_math_{name} global for patched '{name}'"
@@ -138,26 +136,27 @@ def test_capture_originals_keeps_both_original_tables_in_sync():
         )
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Version-gated stand-ins and teardown guard
-# =================================================================================================
+# ==================================================================================================
 @pytest.mark.parametrize("fname", ["sumprod", "fma", "fmax", "fmin", "isnormal", "issubnormal", "signbit"])
 def test_version_gated_stand_in_raises(fname: str) -> None:
     # the stand-ins exist so every original_math_* is callable on an interpreter predating its
     # function; calling one must raise rather than silently return a value
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     stand_in = getattr(math_patching, f"_math_{fname}_unavailable")
 
-    # --- act / assert ------------------------------------
+    # --- act / assert -----------------
     with pytest.raises(NotImplementedError, match=rf"math\.{fname}"):
         stand_in(1.0, 2.0, 3.0)
 
 
 def test_remove_uncounted_math_patches_is_a_noop_when_none_installed() -> None:
     # the guard returns early when no thread is reporting, so there is nothing to undo
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     assert math_patching._reporting_thread_count == 0
 
-    # --- act / assert (must not raise or touch the math module) ---
+    # --- act / assert -----------------
+    # Removing patches that were never applied must not raise or touch the math module.
     math_patching.remove_uncounted_math_patches()
     assert math_patching._reporting_thread_count == 0

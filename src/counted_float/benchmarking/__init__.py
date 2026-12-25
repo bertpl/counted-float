@@ -1,8 +1,8 @@
 """Public benchmarking API: run the flop benchmark suite and inspect its results.
 
-``run_counted_float_benchmark`` still resolves here and is deprecated: what it measures is the
+`run_counted_float_benchmark` still resolves here and is deprecated: what it measures is the
 library rather than the machine, so it now lives in :mod:`counted_float.evaluation` as
-``evaluate_counting_overhead``.
+`evaluate_counting_overhead`.
 """
 
 import warnings
@@ -28,7 +28,7 @@ def __getattr__(name: str) -> object:
             stacklevel=2,
         )
         # bind it here so the warning fires once per process: `from x import y` consults __getattr__
-        # twice -- once for the import machinery's own hasattr probe, once for the actual lookup
+        # twice — once for the import machinery's own hasattr probe, once for the actual lookup
         globals()[name] = evaluate_counting_overhead
         return evaluate_counting_overhead
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

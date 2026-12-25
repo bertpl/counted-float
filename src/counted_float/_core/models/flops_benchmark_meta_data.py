@@ -6,9 +6,9 @@ from importlib.metadata import PackageNotFoundError, version
 from .base import JsonReprModel
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Benchmark Settings
-# =================================================================================================
+# ==================================================================================================
 class BenchmarkSettings(JsonReprModel):
     """Settings the round-robin interleaved benchmark run was collected with.
 
@@ -27,9 +27,9 @@ class BenchmarkSettings(JsonReprModel):
     order_shuffled: bool | None = None
 
 
-# =================================================================================================
+# ==================================================================================================
 #  System Info
-# =================================================================================================
+# ==================================================================================================
 class SystemInfo(JsonReprModel):
     processor: ProcessorInfo
     os: OSInfo
@@ -46,9 +46,9 @@ class SystemInfo(JsonReprModel):
         )
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Sub-models
-# =================================================================================================
+# ==================================================================================================
 class ProcessorInfo(JsonReprModel):
     description: str
     architecture: str
@@ -61,8 +61,8 @@ class ProcessorInfo(JsonReprModel):
     def from_system(cls) -> ProcessorInfo:
         """Describe the running machine's processor, as stamped onto a benchmark result."""
         # psutil, cpuinfo and the cpu_freq helpers sit behind the `benchmarking` extra, which only
-        # ProcessorInfo.from_system needs. The required() guard gives a base install -- which ships
-        # SystemInfo as public API but not the extra -- an actionable message rather than a bare
+        # ProcessorInfo.from_system needs. The required() guard gives a base install — which ships
+        # SystemInfo as public API but not the extra — an actionable message rather than a bare
         # ModuleNotFoundError; the imports stay deferred so that loading the model to parse shipped
         # data never pulls the extra in. The resulting upward models -> benchmarking dependency is
         # accepted, since from_system runs only while benchmarking.

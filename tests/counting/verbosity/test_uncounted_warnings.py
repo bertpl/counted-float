@@ -15,29 +15,29 @@ from .conftest import EXTRA_ARGUMENTS
 # ==================================================================================================
 @pytest.mark.parametrize("function_name", UNCOUNTED_FUNCTION_NAMES)
 def test_every_uncounted_math_function_is_reported(logged_lines, function_name):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     arguments = (CountedFloat(2.5), *EXTRA_ARGUMENTS.get(function_name, ()))
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext(verbosity=Verbosity.WARNING):
         # resolved inside the context, where the replacements are installed
         getattr(math, function_name)(*arguments)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     (line,) = logged_lines()
     assert line.split()[:2] == ["WARN", function_name]
 
 
 def test_isclose_is_counted_not_reported(logged_lines):
     # isclose graduated from the uncounted list: it counts its deterministic core, so at WARNING
-    # verbosity a counted isclose call must produce no report -- a CountedFloat tolerance
+    # verbosity a counted isclose call must produce no report — a CountedFloat tolerance
     # arriving by keyword counts the call exactly like a positional operand
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext(verbosity=Verbosity.WARNING) as ctx:
         _ = math.isclose(CountedFloat(2.0), 2.5)
         _ = math.isclose(2.0, 2.5, rel_tol=CountedFloat(0.1))
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert logged_lines() == []
     assert ctx.flop_counts().SUB == 2
 
@@ -46,11 +46,11 @@ def test_isclose_is_counted_not_reported(logged_lines):
 def test_sumprod_is_counted_not_reported(logged_lines):
     # sumprod graduated from the uncounted list: at WARNING verbosity (which stays silent about
     # counted flops) a counted sumprod call must produce no report at all
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext(verbosity=Verbosity.WARNING) as ctx:
         result = math.sumprod((CountedFloat(v) for v in (1.0, 2.0)), (v for v in (3.0, 4.0)))
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert logged_lines() == []
     assert float(result) == 11.0
     assert ctx.flop_counts().SUMPROD == 1
@@ -58,37 +58,37 @@ def test_sumprod_is_counted_not_reported(logged_lines):
 
 @pytest.mark.parametrize("level", [Verbosity.WARNING, Verbosity.ERROR])
 def test_a_call_without_counted_values_is_not_reported(logged_lines, level):
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext(verbosity=level):
         _ = math.ulp(2.5)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert logged_lines() == [], "Nothing was counted, but nothing was countable either."
 
 
 def test_the_original_result_is_returned(logged_lines):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     x = CountedFloat(2.5)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext(verbosity=Verbosity.WARNING):
         ulp = math.ulp(x)
         mantissa, exponent = math.frexp(x)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert ulp == math.ulp(2.5)
     assert (mantissa, exponent) == math.frexp(2.5)
 
 
 def test_reported_calls_are_not_counted():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     x = CountedFloat(2.5)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext(verbosity=Verbosity.WARNING) as ctx:
         _ = math.ulp(x)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert ctx.flop_counts().total_count() == 0, "Reporting an uncounted call must not invent a count."
 
 
@@ -96,56 +96,56 @@ def test_reported_calls_are_not_counted():
 #  Levels
 # ==================================================================================================
 def test_off_reports_nothing(logged_lines):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     x = CountedFloat(2.5)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext():
         _ = math.ulp(x)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert logged_lines() == []
 
 
 @pytest.mark.parametrize("level", [Verbosity.WARNING, Verbosity.ERROR])
 def test_a_call_while_paused_is_not_reported(logged_lines, level):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     x = CountedFloat(2.5)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext(verbosity=level), PauseFlopCounting():
         _ = math.ulp(x)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert logged_lines() == [], (
         "Paused operations are deliberately uncounted, so an uncountable one is nothing to warn about."
     )
 
 
 def test_warning_does_not_log_counted_flops(logged_lines):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     x = CountedFloat(2.5)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext(verbosity=Verbosity.WARNING):
         _ = x * x
         _ = math.ulp(x)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     (line,) = logged_lines()
     assert line.startswith("WARN"), "WARNING reports what could not be counted, not what could."
 
 
 def test_info_reports_uncounted_calls_too(logged_lines):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     x = CountedFloat(2.5)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext(verbosity=Verbosity.INFO):
         _ = x * x
         _ = math.ulp(x)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     counted, uncounted = logged_lines()
     assert counted.split()[:2] == ["INFO", "MUL"]
     assert uncounted.split()[:2] == ["WARN", "ulp"]
@@ -155,41 +155,41 @@ def test_info_reports_uncounted_calls_too(logged_lines):
 #  Deduplication
 # ==================================================================================================
 def test_one_call_site_is_reported_once(logged_lines):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     x = CountedFloat(2.5)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext(verbosity=Verbosity.WARNING):
         for _ in range(5):
             _ = math.ulp(x)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert len(logged_lines()) == 1, "A warning in a loop should be reported once, not per iteration."
 
 
 def test_each_call_site_is_reported_separately(logged_lines):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     x = CountedFloat(2.5)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext(verbosity=Verbosity.WARNING):
         _ = math.ulp(x)
         _ = math.ulp(x)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     first, second = logged_lines()
     assert first != second, "Two distinct call sites are two distinct findings."
 
 
 def test_two_operations_from_one_call_site_are_both_reported(logged_lines):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     x = CountedFloat(2.5)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext(verbosity=Verbosity.WARNING):
         _ = math.ulp(x), math.frexp(x)  # two operations, one source line -> one shared location
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     operations = {line.split()[1] for line in logged_lines()}
     assert operations == {"ulp", "frexp"}, (
         "The operation is half the dedup key, so two operations from one line are two findings."
@@ -197,18 +197,18 @@ def test_two_operations_from_one_call_site_are_both_reported(logged_lines):
 
 
 def test_a_call_site_is_reported_once_per_process(logged_lines):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     x = CountedFloat(2.5)
 
     def run() -> None:
         with FlopCountingContext(verbosity=Verbosity.WARNING):
             _ = math.ulp(x)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     run()
     run()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert len(logged_lines()) == 1, "A finding belongs to a source line, so once is enough."
 
 
@@ -216,25 +216,25 @@ def test_a_call_site_is_reported_once_per_process(logged_lines):
 #  Threads
 # ==================================================================================================
 def test_a_thread_that_never_counted_reports_nothing(logged_lines):
-    # --- arrange -----------------------------------------
-    # the math module is patched process-wide, so another thread meets the replacements too --
+    # --- arrange ----------------------
+    # the math module is patched process-wide, so another thread meets the replacements too —
     # while holding no verbosity state of its own to report through
     x = CountedFloat(2.5)
     results: list[float] = []
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext(verbosity=Verbosity.WARNING):
         worker = threading.Thread(target=lambda: results.append(math.ulp(x)))
         worker.start()
         worker.join()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert results == [math.ulp(2.5)]
     assert logged_lines() == []
 
 
 def test_reporting_survives_another_reporting_thread_finishing(logged_lines):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     # the replacements are installed while *any* thread reports, so one reporting thread
     # finishing must leave them in place for another that is still reporting
     x = CountedFloat(2.5)
@@ -248,7 +248,7 @@ def test_reporting_survives_another_reporting_thread_finishing(logged_lines):
             assert worker_may_finish.wait(timeout=5)
             _ = math.ulp(x)  # called after the other reporting thread has come and gone
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     thread = threading.Thread(target=worker)
     thread.start()
     assert worker_is_reporting.wait(timeout=5)
@@ -258,7 +258,7 @@ def test_reporting_survives_another_reporting_thread_finishing(logged_lines):
     worker_may_finish.set()
     thread.join()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert still_installed, "The worker was still reporting, so the replacements must stay installed."
     (line,) = logged_lines()
     assert line.split()[:2] == ["WARN", "ulp"]
@@ -270,10 +270,10 @@ def test_reporting_survives_another_reporting_thread_finishing(logged_lines):
 # ==================================================================================================
 @pytest.mark.parametrize("function_name", UNCOUNTED_FUNCTION_NAMES)
 def test_not_patched_at_the_default_verbosity(function_name):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     original = getattr(math, function_name)
 
-    # --- act & assert ------------------------------------
+    # --- act / assert -----------------
     with FlopCountingContext():
         assert getattr(math, function_name) is original, (
             "A context that reports nothing has no reason to route these calls through a wrapper."
@@ -282,10 +282,10 @@ def test_not_patched_at_the_default_verbosity(function_name):
 
 @pytest.mark.parametrize("function_name", UNCOUNTED_FUNCTION_NAMES)
 def test_patched_while_reporting_and_restored_after(function_name):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     original = getattr(math, function_name)
 
-    # --- act & assert ------------------------------------
+    # --- act / assert -----------------
     with FlopCountingContext():
         with FlopCountingContext(verbosity=Verbosity.WARNING):
             assert getattr(math, function_name) is math_patching._UNCOUNTED_PATCHES[function_name]
@@ -295,22 +295,22 @@ def test_patched_while_reporting_and_restored_after(function_name):
 
 
 def test_a_silent_context_nested_in_a_reporting_one_suspends_reporting(logged_lines):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     x = CountedFloat(2.5)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext(verbosity=Verbosity.WARNING):
         with FlopCountingContext():
             _ = math.ulp(x)
         _ = math.nextafter(x, 3.0)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     (line,) = logged_lines()
     assert "nextafter" in line, "The silent inner context should have suspended reporting entirely."
 
 
 def test_reporting_refcount_survives_concurrent_context_churn():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     # the reporting analog of the counting patches' churn test: its refcount shares the lock but
     # is its own counter, so it gets its own hammer
     ulp_before = math.ulp
@@ -324,47 +324,47 @@ def test_reporting_refcount_survives_concurrent_context_churn():
             with FlopCountingContext(verbosity=Verbosity.WARNING):
                 _ = math.ulp(x)  # exercise the replacement itself while patches churn
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     threads = [threading.Thread(target=churn) for _ in range(n_threads)]
     for t in threads:
         t.start()
     for t in threads:
         t.join()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert math.ulp is ulp_before, "after the last reporting context closed, math.ulp must be restored"
     assert math_patching._reporting_thread_count == 0
     assert math_patching._active_context_count == 0
 
 
 def test_replacements_delegate_to_what_they_displaced():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     # the same property the counting replacements' snapshot carries: a replacement must delegate
     # to the function it replaced, never to a stale reference
     originals = {name: getattr(math, name) for name in UNCOUNTED_FUNCTION_NAMES}
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext(verbosity=Verbosity.WARNING):
         captured = dict(math_patching._uncounted_originals)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert captured == originals
 
 
 def test_the_two_patch_sets_are_disjoint():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     # they patch the same module, so an overlap would mean one silently overriding the other
     counting = set(math_patching._PATCHES)
     reporting = set(math_patching._UNCOUNTED_PATCHES)
 
-    # --- act & assert ------------------------------------
+    # --- act / assert -----------------
     assert counting & reporting == set()
     assert "sqrt" in counting, "Sanity check that the counting set is the one being compared against."
 
 
 @pytest.mark.parametrize("function_name", UNCOUNTED_FUNCTION_NAMES)
 def test_uncounted_functions_exist_in_math(function_name):
-    # --- act & assert ------------------------------------
+    # --- act / assert -----------------
     assert callable(getattr(math, function_name))
 
 
@@ -375,46 +375,46 @@ def test_uncounted_functions_exist_in_math(function_name):
 # import time, so only a factory call made inside a test exercises the closure where mutation
 # attribution can see it.
 def test_a_wrapper_delegates_untouched_when_nobody_reports(make_probe_wrapper, logged_lines):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     delegate_calls: list = []
     wrapper = make_probe_wrapper("probe_silent", delegate_calls)
     x = CountedFloat(2.5)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = wrapper(x, key=x)  # no context open anywhere: the thread is not reporting
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert result == "delegated"
     assert delegate_calls == [((x,), {"key": x})]
     assert logged_lines() == []
 
 
 def test_a_wrapper_stays_silent_for_plain_arguments_while_reporting(make_probe_wrapper, logged_lines):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     delegate_calls: list = []
     wrapper = make_probe_wrapper("probe_plain", delegate_calls)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext(verbosity=Verbosity.WARNING):
         result = wrapper(2.5, key=1.5)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert result == "delegated"
     assert delegate_calls == [((2.5,), {"key": 1.5})]
     assert logged_lines() == [], "Nothing countable was involved, so there is nothing to warn about."
 
 
 def test_a_wrapper_reports_its_name_and_consequence_for_counted_arguments(make_probe_wrapper, logged_lines):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     delegate_calls: list = []
     wrapper = make_probe_wrapper("probe_counted", delegate_calls)
     x = CountedFloat(2.5)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext(verbosity=Verbosity.WARNING):
         result = wrapper(x)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert result == "delegated"
     assert delegate_calls == [((x,), {})]
     (line,) = logged_lines()
@@ -423,14 +423,14 @@ def test_a_wrapper_reports_its_name_and_consequence_for_counted_arguments(make_p
 
 
 def test_a_wrapper_detects_a_counted_value_arriving_by_keyword(make_probe_wrapper, logged_lines):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     delegate_calls: list = []
     wrapper = make_probe_wrapper("probe_keyword", delegate_calls)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext(verbosity=Verbosity.WARNING):
         wrapper(2.5, key=CountedFloat(1.5))
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     (line,) = logged_lines()
     assert line.split()[:2] == ["WARN", "probe_keyword"]

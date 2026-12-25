@@ -37,12 +37,12 @@ _DISCOVER_PUBLIC_NAMES = textwrap.dedent(
 
 @pytest.mark.parametrize("module_name", PUBLIC_MODULE_NAMES)
 def test_every_name_in_all_resolves(module_name: str):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     module = importlib.import_module(module_name)
 
-    # --- act / assert ------------------------------------
+    # --- act / assert -----------------
     # a deprecated re-export is still an advertised name that has to resolve, and touching it is the
-    # whole point here -- so its warning is expected rather than a finding
+    # whole point here — so its warning is expected rather than a finding
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", DeprecationWarning)
         for name in module.__all__:
@@ -57,10 +57,10 @@ def test_every_public_name_from_this_package_is_advertised(module_name: str):
     this one catches a name that resolves but was never advertised. Importing such a name works
     either way, so only star imports and re-export-strict type checkers would ever notice.
 
-    Names imported from outside the package (stdlib, third-party) are excluded -- re-exporting
+    Names imported from outside the package (stdlib, third-party) are excluded — re-exporting
     those is not this package's business.
     """
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     result = subprocess.run(  # noqa: S603 -- fixed args, no user input
         [sys.executable, "-c", _DISCOVER_PUBLIC_NAMES, module_name],
         capture_output=True,
@@ -69,10 +69,10 @@ def test_every_public_name_from_this_package_is_advertised(module_name: str):
     )
     surface = json.loads(result.stdout)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     unadvertised = set(surface["bound"]) - set(surface["advertised"])
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert not unadvertised, f"{module_name} exposes {sorted(unadvertised)} but does not list them in __all__"
 
 
@@ -83,7 +83,7 @@ def test_bare_import_stays_free_of_the_benchmarking_stack():
     it is reachable by importing it directly. Runs in a fresh interpreter on purpose: in a shared
     process, other tests' imports would already have populated sys.modules.
     """
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     discover_loaded = textwrap.dedent(
         """
         import json, sys
@@ -93,7 +93,7 @@ def test_bare_import_stays_free_of_the_benchmarking_stack():
         """
     )
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = subprocess.run(  # noqa: S603 -- fixed args, no user input
         [sys.executable, "-c", discover_loaded],
         capture_output=True,
@@ -102,7 +102,7 @@ def test_bare_import_stays_free_of_the_benchmarking_stack():
     )
     loaded = json.loads(result.stdout)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert loaded == [], f"bare import loaded {loaded}"
 
 
@@ -111,13 +111,13 @@ def test_bare_import_does_not_load_the_deferred_dependencies():
 
     None of the four is reachable from the counting path: numpy is used only by the benchmark
     probes, rich only when something is rendered, and psutil / py-cpuinfo only when a benchmark
-    describes the machine it ran on. They are ordinary dependencies rather than extras -- so
+    describes the machine it ran on. They are ordinary dependencies rather than extras — so
     nothing fails if one of them creeps back to module level, it just gets slower. Which is
     exactly why the guard has to be a test.
 
     Fresh interpreter for the same reason as the sibling test above.
     """
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     discover_loaded = textwrap.dedent(
         """
         import json, sys
@@ -127,7 +127,7 @@ def test_bare_import_does_not_load_the_deferred_dependencies():
         """
     )
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = subprocess.run(  # noqa: S603 -- fixed args, no user input
         [sys.executable, "-c", discover_loaded],
         capture_output=True,
@@ -136,5 +136,5 @@ def test_bare_import_does_not_load_the_deferred_dependencies():
     )
     loaded = json.loads(result.stdout)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert loaded == [], f"bare import loaded {loaded}"

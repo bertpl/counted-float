@@ -76,7 +76,7 @@ def test_every_call_raises():
     # --- arrange ----------------------
     x = CountedFloat(2.5)
 
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     with FlopCountingContext(verbosity=Verbosity.ERROR):
         for _ in range(3):
             with pytest.raises(UncountedOperationError):
@@ -138,7 +138,7 @@ def test_an_inner_context_at_another_level_suspends_error(inner_level):
     # --- arrange ----------------------
     x = CountedFloat(2.5)
 
-    # --- act & assert -----------------
+    # --- act / assert -----------------
     with FlopCountingContext(verbosity=Verbosity.ERROR):
         with FlopCountingContext(verbosity=inner_level):
             _ = math.ulp(x)

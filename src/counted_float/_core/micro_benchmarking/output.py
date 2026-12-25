@@ -1,7 +1,7 @@
 """Centralized console for all benchmark progress output.
 
 A single module-global rich Console funnels every benchmark print, so verbosity is
-governed in exactly one place -- its ``quiet`` flag -- rather than by per-call guards
+governed in exactly one place — its `quiet` flag — rather than by per-call guards
 scattered across the suite, runner, and entry points. Benchmarks run single-threaded,
 so a shared mutable console is an accepted trade-off (unlike the FLOP counter, which
 keeps per-thread state).

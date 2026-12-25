@@ -103,18 +103,18 @@ _math_issubnormal_unavailable = _unavailable_stand_in("issubnormal", "3.15")
 _math_signbit_unavailable = _unavailable_stand_in("signbit", "3.15")
 
 
-# -------------------------------------------------------------------------
-#  original math module functions
-#  (import-time values are only a default; re-captured on every 0->1 patch
-#   application by _capture_originals, see module docstring)
+# ==================================================================================================
+#  Original math module functions
+# ==================================================================================================
+# (import-time values are only a default; re-captured on every 0->1 patch
+#  application by _capture_originals, see module docstring)
 #
-#  Written out one per line rather than generated, for one reason: the
-#  replacements below call these names directly, and a name conjured at
-#  runtime is a name the type checker cannot resolve. Their *values* are
-#  never maintained here -- _capture_originals rebinds every one of them --
-#  so what these lines really declare is which functions exist to delegate
-#  to, which a test holds against the patch table.
-# -------------------------------------------------------------------------
+# Written out one per line rather than generated, for one reason: the
+# replacements below call these names directly, and a name conjured at
+# runtime is a name the type checker cannot resolve. Their *values* are
+# never maintained here — _capture_originals rebinds every one of them —
+# so what these lines really declare is which functions exist to delegate
+# to, which a test holds against the patch table.
 _REFERENCE_PREFIX = "original_math_"
 
 original_math_sqrt = math.sqrt
@@ -171,9 +171,9 @@ original_math_signbit = getattr(math, "signbit", _math_signbit_unavailable)
 _NO_BASE = object()
 
 
-# -------------------------------------------------------------------------
-#  counting replacements
-# -------------------------------------------------------------------------
+# ==================================================================================================
+#  Counting replacements
+# ==================================================================================================
 def math_sqrt(x: float) -> float | CountedFloat:
     if isinstance(x, CountedFloat):
         result = original_math_sqrt(x)  # compute first: domain error (x < 0) raises before counting
@@ -258,7 +258,7 @@ def math_log(  # noqa: C901 -- branches mirror the per-log-variant counting rule
         if isinstance(x, CountedFloat):
             # the port precomputes C = 1/log(base) and multiplies by it; a C of exactly +/-1.0
             # identity-folds like any constant multiplier. Computing log(base) here mirrors that
-            # compile-time evaluation -- as for every fold, the observed value decides
+            # compile-time evaluation — as for every fold, the observed value decides
             log_of_base = original_math_log(float(base))
             if log_of_base == 1.0:
                 cnt.note("const base -> log(x); the 1/log(base) multiplier is 1.0 and folds away")
@@ -363,7 +363,7 @@ def math_fma(x: float, y: float, z: float) -> float | CountedFloat:
       - two constant multiplicands -> their product folds, leaving a compiled port with a bare
                                       add on the remaining runtime value -> ADD; a product of
                                       exactly -0.0 folds the add away too (z + (-0.0) is z for
-                                      every z -- rule 1 - fma-stays-as-written) and counts nothing, where
+                                      every z — rule 1 - fma-stays-as-written) and counts nothing, where
                                       a +0.0 product keeps the ADD ((-0.0) + 0.0 is +0.0)
       - any other counted operand  -> the port emits one fused instruction -> FMA
     Once an fma survives, constant *values* are never inspected: the explicit call is the author
@@ -382,7 +382,7 @@ def math_fma(x: float, y: float, z: float) -> float | CountedFloat:
             product = x * y  # the constant a compiled port folds at compile time (both multiplicands are plain)
             if product == 0.0 and _copysign(1.0, product) < 0.0:
                 # a -0.0 product leaves z + (-0.0), which is z for every z, so the port emits
-                # nothing -- the same sign-exact identity fold as a written -0.0 addend
+                # nothing — the same sign-exact identity fold as a written -0.0 addend
                 return float.__new__(CountedFloat, result)
             try:
                 _TLS.flop_counts.ADD += 1  # x*y is a constant product; only the add survives folding
@@ -748,7 +748,7 @@ def math_prod(iterable: Iterable[float], /, *, start: float = 1) -> float | Coun
     Counts n-1 MUL for n elements, and n when `start` is a CountedFloat (a runtime value, so
     its multiply is real) or differs from 1: a port seeds its accumulator from the first
     element, so only a start the port cannot fold opens the loop with a multiply. No element
-    folds, unlike the constant folds of rule 1 -- see loops-do-not-fold in docs/cost_model_interpretations.md.
+    folds, unlike the constant folds of rule 1 — see loops-do-not-fold in docs/cost_model_interpretations.md.
 
     Inputs without any CountedFloat are delegated wholesale, preserving int-exactness.
     """
@@ -781,7 +781,7 @@ def math_fsum(seq: Iterable[float]) -> float | CountedFloat:
 
     Counts the mathematical reduction, knowingly under-counting fsum's compensation machinery:
     the exact-summation partials grow and shrink with the data, so the real cost has no per-call
-    constant to price -- cost-model rule 3, input-dependent cost
+    constant to price — cost-model rule 3, input-dependent cost
     (docs/cost_model_rules.md). A prototype that wants compensation costed can write Kahan out in
     operators and have it counted exactly. The value is computed by the original, so fsum's
     exactness is untouched.
@@ -801,7 +801,7 @@ def math_sumprod(p: Iterable[float], q: Iterable[float], /) -> float | CountedFl
     """Patch math.sumprod: stdlib contract, counted as the extended-precision algorithm it runs.
 
     CPython's compensated (TripleLength) accumulation is gated on exact-float elements, so
-    counted inputs are unboxed to plain floats before delegating -- a CountedFloat anywhere in
+    counted inputs are unboxed to plain floats before delegating — a CountedFloat anywhere in
     the inputs would silently reroute the whole call to the generic object path, computing the
     *naive* sum of products. Counted as SUMPROD + (n-2) SUMPROD_XELEM for n-element inputs:
     the benchmarked 2-element base (close-out included) plus the measured per-extra-element
@@ -843,7 +843,7 @@ def math_copysign(x: float, y: float) -> float | CountedFloat:
 def math_fmax(x: float, y: float, /) -> float | CountedFloat:
     """Patch math.fmax: stdlib contract (NaN-quieting maximum), counted as one COMP.
 
-    A port emits the IEEE max instruction (ARM's `fmaxnm`) -- one instruction of the same
+    A port emits the IEEE max instruction (ARM's `fmaxnm`) — one instruction of the same
     compare-select class the COMP weight measures, so the weight is reused, as `math.fabs`
     reuses ABS. The builtin `max` shares that price while being a different value function:
     a comparison chain returning whichever operand survives, order-dependent under NaN,
@@ -868,7 +868,7 @@ def math_fmax(x: float, y: float, /) -> float | CountedFloat:
 def math_fmin(x: float, y: float, /) -> float | CountedFloat:
     """Patch math.fmin: stdlib contract (NaN-quieting minimum), counted as one COMP.
 
-    The mirror of math_fmax in every respect -- same canonical compare-and-select, same
+    The mirror of math_fmax in every respect — same canonical compare-and-select, same
     unpriced NaN guard, same absence of folds.
     """
     if isinstance(x, CountedFloat) or isinstance(y, CountedFloat):
@@ -886,7 +886,7 @@ def math_isnan(x: float) -> bool:
     """Patch math.isnan: counted as the one FP self-compare a port emits.
 
     The C classifier compiles to `ucomisd x, x` / `fcmp d, d` plus a flag read on both priced
-    architectures -- exactly the compare-and-select machinery the COMP weight measures, and the
+    architectures — exactly the compare-and-select machinery the COMP weight measures, and the
     machine work of the counted spelling `x != x`.
     """
     if isinstance(x, CountedFloat):
@@ -945,7 +945,7 @@ def math_isclose(a: float, b: float, **kwargs: float) -> bool:
 
     The stdlib contract is `abs(a-b) <= max(rel_tol * max(abs(a), abs(b)), abs_tol)`, which
     transcribes symbol by symbol (max -> COMP, the model's min/max price) to
-    SUB + 3 ABS + MUL + 3 COMP -- fixed per call by construction, charged whatever branch the
+    SUB + 3 ABS + MUL + 3 COMP — fixed per call by construction, charged whatever branch the
     implementation actually takes. Stated gaps under the cost model's formula rule: the
     `a == b` and infinity guards, the `||` short-circuit savings, and the implementation's
     weak-test respelling (CPython multiplies twice, `fabs(rel_tol*b)` and `fabs(rel_tol*a)`,
@@ -998,7 +998,7 @@ def math_issubnormal(x: float, /) -> bool:
 
     The mirror of isnormal on the other side of the same boundary: one magnitude and two
     bounds, the lower one excluding zero (which is neither normal nor subnormal). Its stated
-    gap is isnormal's -- fixed per call against a spelling that short-circuits on zeros and NaN.
+    gap is isnormal's — fixed per call against a spelling that short-circuits on zeros and NaN.
     """
     if isinstance(x, CountedFloat):
         result = original_math_issubnormal(x)
@@ -1017,7 +1017,7 @@ def math_signbit(x: float, /) -> bool:
     """Patch math.signbit: counted as one COMP, the price of reading one bool off one float.
 
     Alone among the classifiers this one has no FP decomposition to transcribe. `x < 0.0` is
-    not it -- `signbit(-0.0)` is True where the comparison is False -- and the only faithful
+    not it — `signbit(-0.0)` is True where the comparison is False — and the only faithful
     float spelling, `copysign(1.0, x) < 0.0`, needs its copysign solely to make the sign
     visible to a comparison. That copysign is machinery the spelling needs, not work the
     operation does, so it is not priced; what remains is the float-domain exit every classifier
@@ -1034,13 +1034,13 @@ def math_signbit(x: float, /) -> bool:
         return original_math_signbit(x)
 
 
-# -------------------------------------------------------------------------
-#  replacements for what cannot be counted
-# -------------------------------------------------------------------------
+# ==================================================================================================
+#  Replacements for what cannot be counted
+# ==================================================================================================
 # The math functions that meet CountedFloat values without counting them, mapped to what each such
-# call costs the count.  Kept in step with the coverage table in the math-patching docs: the
-# not-instrumented functions hand back plain floats, which stops counting downstream.  Their
-# replacements only report -- the results are the originals', untouched.
+# call costs the count. Kept in step with the coverage table in the math-patching docs: the
+# not-instrumented functions hand back plain floats, which stops counting downstream. Their
+# replacements only report — the results are the originals', untouched.
 _BREAKS_CONTAGION = "uncounted; result is a plain float"
 _UNCOUNTED_MATH: dict[str, str] = {
     "frexp": _BREAKS_CONTAGION,
@@ -1049,7 +1049,7 @@ _UNCOUNTED_MATH: dict[str, str] = {
     "nextafter": _BREAKS_CONTAGION,
     "ulp": _BREAKS_CONTAGION,
 }
-# Delegation targets of the replacements below.  Captured when they are installed — a replacement
+# Delegation targets of the replacements below. Captured when they are installed — a replacement
 # can only be executing at or after that capture — and, like the counting replacements' originals,
 # never cleared: a call already executing a replacement must still find the function to delegate
 # to, even if the last reporting thread finishes meanwhile.
@@ -1065,14 +1065,14 @@ def _make_uncounted_wrapper(name: str, consequence: str) -> Callable[..., object
 
     Returns:
         A replacement that reports the call while the calling thread is reporting, and otherwise
-        behaves exactly like the replaced function.  At ERROR the report is an exception,
+        behaves exactly like the replaced function. At ERROR the report is an exception,
         raised before the replaced function runs.
     """
 
     def replacement(*args: object, **kwargs: object) -> object:
         # the thread's reporting level is read first: it is OFF for every thread that is not
-        # reporting -- one that never counted, runs at level OFF, or is paused (paused operations are
-        # deliberately uncounted, so they are not reported either) -- so those threads skip the report
+        # reporting — one that never counted, runs at level OFF, or is paused (paused operations are
+        # deliberately uncounted, so they are not reported either) — so those threads skip the report
         # without walking the arguments.
         #
         # Keyword values are scanned too: math.isclose takes its tolerances by keyword, and a
@@ -1093,9 +1093,9 @@ _UNCOUNTED_PATCHES: dict[str, Callable[..., object]] = {
 }
 
 
-# -------------------------------------------------------------------------
-#  applying / removing the patches
-# -------------------------------------------------------------------------
+# ==================================================================================================
+#  Applying / removing the patches
+# ==================================================================================================
 _PATCHES: dict[str, object] = {
     "sqrt": math_sqrt,
     "cbrt": math_cbrt,
@@ -1140,8 +1140,8 @@ _PATCHES: dict[str, object] = {
     "isclose": math_isclose,
 }
 if hasattr(math, "fma"):
-    # Python 3.13+ only. Registering conditionally is what keeps every loop over _PATCHES --
-    # capture, apply, restore -- free of version checks of its own.
+    # Python 3.13+ only. Registering conditionally is what keeps every loop over _PATCHES —
+    # capture, apply, restore — free of version checks of its own.
     _PATCHES["fma"] = math_fma
 if hasattr(math, "sumprod"):
     # Python 3.12+ only; same conditional-registration reasoning as math.fma above.
@@ -1160,10 +1160,10 @@ if hasattr(math, "issubnormal"):
 if hasattr(math, "signbit"):
     _PATCHES["signbit"] = math_signbit
 
-# Why each remaining public `math` callable needs no replacement of either kind.  Between this,
+# Why each remaining public `math` callable needs no replacement of either kind. Between this,
 # _PATCHES and _UNCOUNTED_MATH the whole module surface is accounted for, and a test holds them to
-# that -- so a float function a future CPython adds to `math` fails there rather than becoming a
-# silently uncounted hole.  The reason per entry is a judgment about the function's domain that
+# that — so a float function a future CPython adds to `math` fails there rather than becoming a
+# silently uncounted hole. The reason per entry is a judgment about the function's domain that
 # nothing about the callable itself reveals, which is why they are listed rather than detected.
 _NOT_PATCHED_DUNDER = "counted already, through the CountedFloat dunder it dispatches to"
 _NOT_PATCHED_INTEGER_DOMAIN = "integer domain: never operates on floats"
@@ -1205,18 +1205,18 @@ def _capture_originals() -> None:
 
     Two views of the same snapshot, because they are read very differently. `_saved_originals` is a
     dict, walked once per unpatch. The `original_math_*` module globals are what the replacements
-    themselves call, on every delegated call -- a module-global read, which measures meaningfully
+    themselves call, on every delegated call — a module-global read, which measures meaningfully
     cheaper than a dict lookup, and is why those names exist at all.
 
     Rebinding them through `globals()` is what keeps that list of names from being written out a
     second and third time here: `globals()` *is* this module's namespace, so an update to it is seen
     by every already-defined replacement. Only the names in `_PATCHES` are re-captured, which is
-    also what makes the plain `getattr` safe -- a version-gated function absent from this
+    also what makes the plain `getattr` safe — a version-gated function absent from this
     interpreter is absent from `_PATCHES` too, and keeps the stand-in bound at import.
 
     The snapshot deliberately takes whatever is current rather than the stdlib original: another
-    package may have patched `math` after we were imported, and we delegate through -- and later
-    restore -- its patches rather than silently wiping them.
+    package may have patched `math` after we were imported, and we delegate through — and later
+    restore — its patches rather than silently wiping them.
     """
     _saved_originals.clear()
     captured: dict[str, object] = {}
@@ -1243,7 +1243,7 @@ def remove_math_patches() -> None:
     global _active_context_count
     with _patch_lock:
         if _active_context_count == 0:
-            # nothing is patched, so there is nothing to undo.  Restoring here would re-apply a
+            # nothing is patched, so there is nothing to undo. Restoring here would re-apply a
             # snapshot taken before the last context exited, silently overwriting whatever has
             # patched math since.
             return
@@ -1259,7 +1259,7 @@ def remove_math_patches() -> None:
 def apply_uncounted_math_patches() -> None:
     """Install the reporting replacements (refcounted; see module docstring).
 
-    Called when a thread starts reporting.  The replacements stay installed until the last such
+    Called when a thread starts reporting. The replacements stay installed until the last such
     thread stops, which is always inside the with-block of the context that made it report — so
     this patch set's lifetime is strictly nested inside the counting replacements'.
     """

@@ -1,13 +1,13 @@
 """Release driver for counted-float.
 
-Run via ``make release VERSION=X.Y.Z``.  Validates state, gathers the badge
+Run via `make release VERSION=X.Y.Z`. Validates state, gathers the badge
 metrics, finalizes the changelog, commits, tags, opens a new Unreleased
-section, commits, and pushes main + tag atomically.  The package version
+section, commits, and pushes main + tag atomically. The package version
 itself is derived from the git tag at build time (hatch-vcs), so no version
 bump is written.
 
 Every check that can fail runs before the first write, so an abort always
-leaves the tree as it was.  ``--dry-run`` stops at exactly that boundary.
+leaves the tree as it was. `--dry-run` stops at exactly that boundary.
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ CATEGORIES = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"]
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
 # ceiling on the mutation measurement, past which the run is treated as unable to produce a number.
 # A healthy full run finishes in about a third of this; the headroom is for a bad run, not for an
-# unknown machine -- the release always runs on the maintainer's.
+# unknown machine — the release always runs on the maintainer's.
 MUTATION_TIMEOUT_SEC = 1200
 # ceiling on the share of mutants with no attributed tests. Such mutants run nothing and score as
 # not-killed, so a large share silently deflates the score below anything the suite actually
@@ -79,10 +79,10 @@ def print_step(n: int, msg: str) -> None:
 def fail_with_message(msg: str, code: int = 1) -> NoReturn:
     """Print an error and exit.
 
-    ``NoReturn`` is the rarely-seen annotation for a function that never returns *at all* -- not one
-    that returns ``None``. This one always leaves through ``sys.exit``, and saying so is what makes
-    every guard clause below read correctly: ``if not m: fail_with_message(...)`` followed by
-    ``m.group(1)`` is only sound because control cannot come back here.
+    `NoReturn` is the rarely-seen annotation for a function that never returns *at all* — not one
+    that returns `None`. This one always leaves through `sys.exit`, and saying so is what makes
+    every guard clause below read correctly: `if not m: fail_with_message(...)` followed by
+    `m.group(1)` is only sound because control cannot come back here.
     """
     print(f"\nERROR: {msg}", file=sys.stderr)
     sys.exit(code)
@@ -161,7 +161,7 @@ def step_5_check_pypi_doesnt_have(version: str) -> None:
             fail_with_message(f"PyPI check returned HTTP {e.code}")
     except urllib.error.URLError as e:
         # a transport failure (DNS, connection reset, timeout) has no HTTP response to inspect, so the
-        # check can't run -- fail with a message rather than abort the release with a raw traceback
+        # check can't run — fail with a message rather than abort the release with a raw traceback
         fail_with_message(f"could not reach PyPI to check {version}: {e.reason}")
 
 
@@ -271,8 +271,8 @@ def _mutation_color(pct: int) -> str:
     """Map a mutation score to a shields.io badge color.
 
     The thresholds sit lower than the coverage ones on purpose: a mutation score answers a
-    stricter question -- would the suite *notice* this behavior change, not merely execute the
-    line -- so a given percentage here is worth more than the same coverage percentage.
+    stricter question — would the suite *notice* this behavior change, not merely execute the
+    line — so a given percentage here is worth more than the same coverage percentage.
     """
     if pct >= 80:
         return "brightgreen"
@@ -295,7 +295,7 @@ def _measure_mutation_score() -> int:
     Two questions are kept apart. Whether a *meaningful* number could be produced at all gates the
     release: a crashing suite, a missing or malformed stats file, an empty mutant set, a run past
     MUTATION_TIMEOUT_SEC, or a no-tests share past MUTATION_NO_TESTS_MAX_SHARE all mean the
-    measurement is broken, and swallowing that compounds silently across every later release --
+    measurement is broken, and swallowing that compounds silently across every later release —
     the badge would keep claiming a figure nobody measured.
     What the number *is* never gates: the score wobbles run to run from timeout nondeterminism, so
     a threshold would reject releases over measurement noise.
@@ -307,7 +307,7 @@ def _measure_mutation_score() -> int:
     MUTATION_STATS_FILE.unlink(missing_ok=True)
     for target in ("mutation", "mutation-stats"):
         # not run_command(): its diagnostics dump captured output, which for a full mutation run
-        # buries the actual message -- the hint to re-run by hand is more useful here
+        # buries the actual message — the hint to re-run by hand is more useful here
         try:
             outcome = subprocess.run(
                 ["make", target],
@@ -467,7 +467,7 @@ def stamp_splash(version: str) -> None:
     """Stamp the release version onto the committed splash webp (needs ImageMagick).
 
     Runs create_splash.sh (the version overlay) on the committed, version-independent
-    base image. Fails loudly if ``magick`` is absent, since a maintainer-driven release
+    base image. Fails loudly if `magick` is absent, since a maintainer-driven release
     must produce the real asset.
     """
     if shutil.which("magick") is None:

@@ -27,9 +27,9 @@ def _latest_changelog_release() -> tuple[str, str]:
 
 
 def test_citation_cites_the_latest_released_version():
-    # --- arrange / act -------------------------
+    # --- arrange / act ----------------
     version, released = _latest_changelog_release()
 
-    # --- assert --------------------------------
+    # --- assert -----------------------
     assert _citation_field("version") == version
     assert _citation_field("date-released") == released

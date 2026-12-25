@@ -35,38 +35,38 @@ def _result_without_cycles() -> MicroBenchmarkResult:
     return MicroBenchmarkResult(warmup_runs=[], benchmark_runs=runs)
 
 
-# =================================================================================================
+# ==================================================================================================
 #  the timing layer without a clock
-# =================================================================================================
+# ==================================================================================================
 def test_a_slice_carries_no_cycles_when_no_clock_was_supplied():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     benchmark = _TrivialBenchmark()
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = benchmark.run_slice(n_executions=10, round_index=0, cpu_freq_mhz=None)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert result.t_nsecs > 0
     assert result.t_cycles is None
     assert result.cycles_per_exec() is None
 
 
 def test_a_slice_carries_cycles_when_a_clock_was_supplied():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     benchmark = _TrivialBenchmark()
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = benchmark.run_slice(n_executions=10, round_index=0, cpu_freq_mhz=1000.0)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert result.t_cycles is not None
     assert result.cycles_per_exec() == result.t_cycles / 10
 
 
 def test_the_runner_reads_no_clock_unless_given_a_source():
-    # the property that keeps psutil out of the shared layer -- asserted by making the read fail
+    # the property that keeps psutil out of the shared layer — asserted by making the read fail
     # rather than by inspecting imports, since a reachable-but-unused import is not the problem
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     def explode(*args: object, **kwargs: object) -> float:
         raise AssertionError("the timing layer read a CPU frequency without being asked to")
 
@@ -81,17 +81,17 @@ def test_the_runner_reads_no_clock_unless_given_a_source():
             seed=1,
         )
 
-        # --- act -----------------------------------------
+        # --- act ----------------------
         results = runner.run()
     finally:
         cpu_freq_module._get_psutil_cpu_freq_attribute_mhz = original
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert results["a"].has_cycle_counts() is False
 
 
 def test_the_runner_stamps_the_clock_its_source_returns():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     runner = InterleavedBenchmarkRunner(
         benchmarks={"a": _TrivialBenchmark()},
         t_slice_target_ms=0.1,
@@ -101,24 +101,24 @@ def test_the_runner_stamps_the_clock_its_source_returns():
         cpu_freq_source=lambda: 2500.0,
     )
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     results = runner.run()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert results["a"].has_cycle_counts() is True
 
 
-# =================================================================================================
+# ==================================================================================================
 #  asking for cycles that were never measured
-# =================================================================================================
+# ==================================================================================================
 def test_cycle_quantiles_refuse_rather_than_invent_a_clock():
     # the old behavior silently substituted a nominal 1 GHz, so the reported "cycles" were
-    # nanoseconds under another name -- a caller that never supplied a clock should hear about it
-    # --- act / assert ------------------------------------
+    # nanoseconds under another name — a caller that never supplied a clock should hear about it
+    # --- act / assert -----------------
     with pytest.raises(ValueError, match="no cycle counts"):
         _result_without_cycles().get_cycles_per_exec_quantile(q=0.5)
 
 
 def test_has_cycle_counts_reports_what_was_measured():
-    # --- act / assert ------------------------------------
+    # --- act / assert -----------------
     assert _result_without_cycles().has_cycle_counts() is False

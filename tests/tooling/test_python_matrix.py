@@ -11,7 +11,7 @@ SCRIPT = REPO_ROOT / "scripts" / "check_python_matrix.py"
 
 
 def _load_module():
-    """Import the check by path -- scripts/ is maintainer tooling, not an importable package."""
+    """Import the check by path — scripts/ is maintainer tooling, not an importable package."""
     spec = importlib.util.spec_from_file_location("check_python_matrix", SCRIPT)
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module

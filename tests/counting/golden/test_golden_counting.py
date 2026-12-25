@@ -33,14 +33,14 @@ def test_golden_counting(row: CorpusRow, regime: str, reps: int) -> None:
     if regime == "outside" and not (row.plain_parity and row.unpatched_parity):
         pytest.skip("row's outcome legitimately differs between counted and plain")
 
-    # --- counted run ------------------
+    # --- counted run ----------------------------
     run = run_probe(row, CountedFloat, reps, regime)
     if row.raises is not None:
         for outcome in run.outcomes:
             assert outcome == ("raises", row.raises), f"{row.uid}: expected {row.raises.__name__}, got {outcome}"
     assert len(set(run.outcomes)) == 1, f"{row.uid}: outcome varies across repetitions"
 
-    # --- counts and result shape ------
+    # --- counts and result shape ----------------
     if regime in ("counting", "paused"):
         if regime == "counting":
             expected = {flop_type: count * reps for flop_type, count in row.counts.items()}
@@ -50,7 +50,7 @@ def test_golden_counting(row: CorpusRow, regime: str, reps: int) -> None:
         if row.raises is None:
             assert_result_shape(run.raw_last, row)
 
-    # --- the plain run ----------------
+    # --- the plain run --------------------------
     plain = run_probe(row, float, 1, regime)
     assert plain.counts == {}, f"{row.uid} [{regime}]: plain run counted {plain.counts}"
     if row.plain_parity:

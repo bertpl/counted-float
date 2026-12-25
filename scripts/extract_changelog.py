@@ -1,8 +1,8 @@
 """Extract a single version's section from CHANGELOG.md and print to stdout.
 
 Used by release_tag.yml to populate the GitHub Release notes from the
-just-released section in CHANGELOG.md.  The version is taken from the
-git tag of the current commit (e.g. v0.1.0 -> 0.1.0).  If no tag is
+just-released section in CHANGELOG.md. The version is taken from the
+git tag of the current commit (e.g. v0.1.0 -> 0.1.0). If no tag is
 present, exits non-zero with a clear error.
 """
 

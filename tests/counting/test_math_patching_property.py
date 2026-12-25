@@ -1,11 +1,11 @@
-"""Property-based test: a raised ``math.*`` call never leaves a phantom flop count.
+"""Property-based test: a raised `math.*` call never leaves a phantom flop count.
 
 Every patched math function counts on the *success* path only — if the underlying call raises
 (domain error, overflow, ...), the active counting context must be left unchanged. Six
-single-argument functions (``sqrt``, ``log``, ``log2``, ``log10``, ``exp``, ``exp2``) once
+single-argument functions (`sqrt`, `log`, `log2`, `log10`, `exp`, `exp2`) once
 counted *before* the underlying call and leaked a count on the exception path; this property
 blankets the whole patched set so that class of bug can't recur silently. The success-path,
-per-op counting is covered point-by-point in ``test_math_patching.py``.
+per-op counting is covered point-by-point in `test_math_patching.py`.
 """
 
 import math
@@ -43,7 +43,7 @@ _SEQUENCE_ARGS = {
 @settings(deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
 @given(x=st.floats(allow_nan=True, allow_infinity=True, width=64))
 def test_raising_math_call_leaves_count_unchanged(thread_counter, fname: str, x: float) -> None:
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     func = getattr(math, fname)  # the fixture keeps a context active, so this is the patched version
     if fname in _SEQUENCE_ARGS:
         args = _SEQUENCE_ARGS[fname](CountedFloat(x))
@@ -51,7 +51,7 @@ def test_raising_math_call_leaves_count_unchanged(thread_counter, fname: str, x:
         args = tuple(CountedFloat(x) for _ in range(_ARITY.get(fname, 1)))
     thread_counter.reset()
 
-    # --- act / assert ------------------------------------
+    # --- act / assert -----------------
     try:
         func(*args)
     except (ValueError, OverflowError):

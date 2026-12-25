@@ -1,7 +1,7 @@
 """How the built-in weight data breaks down by kind of source.
 
 A fact about the dataset rather than about any one piece of documentation, and two generators need it
--- the README's source-count bullet and the chart's provenance subtitle. It lives here so neither has
+— the README's source-count bullet and the chart's provenance subtitle. It lives here so neither has
 to import the other, and so the two can never disagree about how many of each there are.
 """
 
@@ -32,7 +32,7 @@ def classified_source_keys() -> tuple[list[str], list[str], list[str]]:
 
     Raises:
         ValueError: If a key matches none of the three, which means the dataset grew a kind of source
-            this classification does not know about -- deliberately loud, since the alternative is a
+            this classification does not know about — deliberately loud, since the alternative is a
             published count that quietly omits it.
     """
     benchmarks: list[str] = []
@@ -62,15 +62,15 @@ def source_counts() -> SourceCounts:
 
 
 # Named rather than derived. The keys do carry the project as a prefix, but turning
-# `analysis_uops_info_zen3` into "uops.info" needs a hardcoded mapping either way -- one buried in
-# parsing rather than written down -- and the set changes far too rarely to earn that.
+# `analysis_uops_info_zen3` into "uops.info" needs a hardcoded mapping either way — one buried in
+# parsing rather than written down — and the set changes far too rarely to earn that.
 THIRD_PARTY_PROJECTS = ["Agner Fog", "uops.info"]
 
 
 def source_summary() -> str:
     """The dataset's composition, phrased once for every place that states it.
 
-    Callers frame it -- the README as a bullet, the chart as a footnote -- but the counts, the
+    Callers frame it — the README as a bullet, the chart as a footnote — but the counts, the
     wording and the named projects all come from here, so no two surfaces can end up describing the
     same dataset differently. The projects are named because the chart travels further than the
     README does: on the docs page and on PyPI it is the only place that says where the third-party

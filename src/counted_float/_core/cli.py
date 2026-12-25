@@ -3,13 +3,14 @@ from pathlib import Path
 import click
 
 from counted_float import BuiltInData
-from counted_float._core.benchmarking import run_flops_benchmark
-from counted_float._core.evaluation import evaluate_counting_overhead
+
+from .benchmarking import run_flops_benchmark
+from .evaluation import evaluate_counting_overhead
 
 
-# -------------------------------------------------------------------------
+# ==================================================================================================
 #  Commands
-# -------------------------------------------------------------------------
+# ==================================================================================================
 @click.group()
 def cli() -> None:
     """Show the built-in flop weights, or run measurements on this machine.

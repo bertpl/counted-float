@@ -15,7 +15,7 @@ refuses to run anywhere else so a regen on another machine cannot silently swap 
 out from under the committed pages. The drift test skips on other platforms for the same reason.
 
 What "inner loop" means here: each probe is a doubly-nested loop; the listings show every
-*innermost* loop of the probe's compiled native function -- a backward branch to a label with no
+*innermost* loop of the probe's compiled native function — a backward branch to a label with no
 other label in between. LLVM may compile one source loop into several such loops (e.g. an
 8x-unrolled main loop plus a scalar remainder loop), which is exactly the kind of structural
 asymmetry these pages exist to surface, so all of them are listed. The diff shows the
@@ -60,7 +60,7 @@ def native_function_body(asm: str) -> list[str]:
     """The instruction lines of the first function in a numba ASM dump.
 
     numba emits the native nopython function first, followed by the cpython wrapper, the cfunc
-    wrapper and runtime helpers -- everything after the native function is call-glue that never
+    wrapper and runtime helpers — everything after the native function is call-glue that never
     runs inside the timed loop, so only the first function body is of interest.
     """
     lines = asm.splitlines()
@@ -76,7 +76,7 @@ def innermost_loops(body: list[str]) -> list[list[str]]:
     Two reductions turn the candidates into presentable regions:
 
     - a candidate that strictly contains another candidate is an outer loop and is dropped;
-    - candidates that overlap are merged into one region -- branchy probes compile to rotated
+    - candidates that overlap are merged into one region — branchy probes compile to rotated
       loops whose cycle closes through forward branches and fallthrough (e.g. the cbrt probe's
       sign/NaN handling), yielding several overlapping backward spans that are really one loop.
 
@@ -191,7 +191,7 @@ class MachineCodePage:
         kind: The overview page's grouping bucket the flop cost belongs to.
         base_probe: The subtracted probe (diff "before" side).
         extended_probe: The probe carrying the extra operation (diff "after" side).
-        rationale: Cost-model table note for grey-zone cases -- filled only where the pricing
+        rationale: Cost-model table note for grey-zone cases — filled only where the pricing
             choice needs defending beyond the kind's default rule.
         range_sensitive: True where the benchmark's input range is load-bearing for the
             weight's validity (a why-comment in the benchmark source marks these); the
@@ -222,7 +222,7 @@ RULE_BY_KIND: dict[str, str] = {KIND_HARDWARE: "1", KIND_LIBM: "2", KIND_ARITY: 
 # FlopsBenchmarkSuite.run()'s estimated_flop_latencies. COMP's true subtrahend is the average of
 # the ADD and SUB single-op probes; its page diffs against f_add and explains the average.
 PAGES: list[MachineCodePage] = [
-    # --- hardware instructions -------------------
+    # hardware instructions
     MachineCodePage("abs", kind=KIND_HARDWARE, base_probe="f_add", extended_probe="f_add_abs"),
     MachineCodePage("add", kind=KIND_HARDWARE, base_probe="f_add", extended_probe="f_add_add"),
     MachineCodePage(
@@ -255,7 +255,7 @@ PAGES: list[MachineCodePage] = [
     MachineCodePage("rnd", kind=KIND_HARDWARE, base_probe="f_add", extended_probe="f_add_round"),
     MachineCodePage("sqrt", kind=KIND_HARDWARE, base_probe="f_add", extended_probe="f_add_sqrt"),
     MachineCodePage("sub", kind=KIND_HARDWARE, base_probe="f_add", extended_probe="f_add_sub"),
-    # --- library calls ---------------------------
+    # library calls
     MachineCodePage("acos", kind=KIND_LIBM, base_probe="f_add_sin", extended_probe="f_add_sin_acos"),
     MachineCodePage("acosh", kind=KIND_LIBM, base_probe="f_add", extended_probe="f_add_acosh", range_sensitive=True),
     MachineCodePage("asin", kind=KIND_LIBM, base_probe="f_add_sin", extended_probe="f_add_sin_asin"),
@@ -341,7 +341,7 @@ PAGES: list[MachineCodePage] = [
     ),
     MachineCodePage("tan", kind=KIND_LIBM, base_probe="f_add", extended_probe="f_add_tan", range_sensitive=True),
     MachineCodePage("tanh", kind=KIND_LIBM, base_probe="f_add", extended_probe="f_add_tanh", range_sensitive=True),
-    # --- arity-scaled algorithms -----------------
+    # arity-scaled algorithms
     MachineCodePage(
         "dist",
         kind=KIND_ARITY,
@@ -399,7 +399,7 @@ def best_matching_loops(base_loops: list[list[str]], extended_loops: list[list[s
     """The pair of loops (one per probe) with the highest line-level similarity.
 
     When a probe compiles to several innermost loops (unrolled main + remainder), the remainder
-    is the one structurally comparable to the other probe's loop -- highest-similarity selection
+    is the one structurally comparable to the other probe's loop — highest-similarity selection
     finds it without hard-coding which probe unrolled.
     """
     _, base, extended = max(

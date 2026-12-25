@@ -1,10 +1,10 @@
 """Interop with numpy: scalar doubles count from either side; everything else refuses loudly.
 
 numpy counting is an explicit non-goal. CountedFloat refuses numpy's ufunc protocol
-(``__array_ufunc__ = None``), so numpy's operators return NotImplemented and Python falls back to
-CountedFloat's reflected methods: ``np.float64`` — a plain C double subclassing ``float`` — counts
+(`__array_ufunc__ = None`), so numpy's operators return NotImplemented and Python falls back to
+CountedFloat's reflected methods: `np.float64` — a plain C double subclassing `float` — counts
 correctly regardless of which side it sits on. ndarrays and numpy scalar dtypes that do not
-subclass ``float`` raise ``TypeError`` instead of silently producing uncounted results.
+subclass `float` raise `TypeError` instead of silently producing uncounted results.
 """
 
 import operator
@@ -24,22 +24,22 @@ _ARITHMETIC_OPS = [
 ]
 
 
-# =================================================================================================
+# ==================================================================================================
 #  np.float64 scalars: counted from either side
-# =================================================================================================
+# ==================================================================================================
 @pytest.mark.parametrize(("op", "flop_type_name"), _ARITHMETIC_OPS)
 def test_counted_float_on_the_left_of_a_numpy_scalar_counts_and_stays_counted(
     op: Callable[[object, object], object], flop_type_name: str
 ):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     counted = CountedFloat(6.0)
     numpy_scalar = np.float64(3.0)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext() as fcc:
         result = op(counted, numpy_scalar)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert isinstance(result, CountedFloat)
     assert getattr(fcc.flop_counts(), flop_type_name) == 1
     assert fcc.flop_counts().total_count() == 1
@@ -49,15 +49,15 @@ def test_counted_float_on_the_left_of_a_numpy_scalar_counts_and_stays_counted(
 def test_counted_float_on_the_right_of_a_numpy_scalar_counts_and_stays_counted(
     op: Callable[[object, object], object], flop_type_name: str
 ):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     counted = CountedFloat(6.0)
     numpy_scalar = np.float64(3.0)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext() as fcc:
         result = op(numpy_scalar, counted)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert isinstance(result, CountedFloat)
     assert getattr(fcc.flop_counts(), flop_type_name) == 1
     assert fcc.flop_counts().total_count() == 1
@@ -66,17 +66,17 @@ def test_counted_float_on_the_right_of_a_numpy_scalar_counts_and_stays_counted(
 def test_weighted_sum_with_numpy_weights_counts_every_flop():
     """The motivating defect: numpy weights on the left used to swallow every multiply while the
     running total recovered the CountedFloat type, so the loss was invisible."""
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     weights = [np.float64(0.5), np.float64(0.25)]
     values = [CountedFloat(1.0), CountedFloat(2.0)]
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext() as fcc:
         total = CountedFloat(0.0)
         for weight, value in zip(weights, values, strict=True):
             total = total + weight * value
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert isinstance(total, CountedFloat)
     assert fcc.flop_counts().MUL == 2
     assert fcc.flop_counts().ADD == 2
@@ -84,43 +84,43 @@ def test_weighted_sum_with_numpy_weights_counts_every_flop():
 
 @pytest.mark.parametrize("order", ["counted_left", "counted_right"])
 def test_counted_float_compared_against_a_numpy_scalar_counts(order: str):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     counted = CountedFloat(1.0)
     numpy_scalar = np.float64(2.0)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     with FlopCountingContext() as fcc:
         if order == "counted_left":
             result = counted < numpy_scalar
         else:
             result = numpy_scalar > counted
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert result is True
     assert fcc.flop_counts().COMP == 1
 
 
 def test_counted_float_on_the_left_of_a_numpy_scalar_keeps_the_value_right():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     counted = CountedFloat(6.0)
     numpy_scalar = np.float64(3.0)
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     quotient = counted / numpy_scalar
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert quotient == 2.0
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Everything else numpy: a loud boundary
-# =================================================================================================
+# ==================================================================================================
 @pytest.mark.parametrize(("op", "flop_type_name"), _ARITHMETIC_OPS)
 @pytest.mark.parametrize("counted_side", ["left", "right"])
 def test_mixing_with_a_numpy_array_raises(
     op: Callable[[object, object], object], flop_type_name: str, counted_side: str
 ):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     counted = CountedFloat(2.0)
     array = np.array([1.0, 2.0])
     if counted_side == "left":
@@ -128,7 +128,7 @@ def test_mixing_with_a_numpy_array_raises(
     else:
         left, right = array, counted
 
-    # --- act / assert ------------------------------------
+    # --- act / assert -----------------
     with pytest.raises(TypeError):
         op(left, right)
 
@@ -136,11 +136,11 @@ def test_mixing_with_a_numpy_array_raises(
 @pytest.mark.parametrize("scalar_type", [np.float32, np.int64], ids=["float32", "int64"])
 def test_mixing_with_a_non_double_numpy_scalar_raises(scalar_type: type):
     """Only np.float64 subclasses float; other numpy scalar dtypes hit the same loud boundary."""
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     counted = CountedFloat(2.0)
     scalar = scalar_type(3)
 
-    # --- act / assert ------------------------------------
+    # --- act / assert -----------------
     with pytest.raises(TypeError):
         counted * scalar
     with pytest.raises(TypeError):

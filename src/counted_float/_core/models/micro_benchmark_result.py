@@ -10,7 +10,7 @@ class SingleRunResult(JsonReprModel):
 
     n_executions: int
     t_nsecs: float  # total elapsed time in nanoseconds
-    # total elapsed time in cpu cycles, or None when the caller supplied no CPU frequency --
+    # total elapsed time in cpu cycles, or None when the caller supplied no CPU frequency —
     # timing is what this records, and cycles are a view only a caller that knows the clock can ask for
     t_cycles: float | None
 

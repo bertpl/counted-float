@@ -37,10 +37,10 @@ def _triplelength_sumprod(xs: list[float], ys: list[float]) -> float:
 )
 def test_dl_sum_is_an_exact_two_sum(a: float, b: float):
     """The high part is the rounded sum and (hi + lo) recovers a + b exactly (two-sum invariant)."""
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     hi, lo = _dl_sum(a, b)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert hi == a + b  # hi is fl(a + b), the rounded sum
     assert Fraction(hi) + Fraction(lo) == Fraction(a) + Fraction(b)  # exact: lo captures every dropped bit
 
@@ -56,10 +56,10 @@ def test_dl_sum_is_an_exact_two_sum(a: float, b: float):
 )
 def test_triplelength_port_matches_sumprod(xs: list[float], ys: list[float]):
     """The fold + close-out reproduce CPython's math.sumprod bit-for-bit."""
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = _triplelength_sumprod(xs, ys)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert result == math.sumprod(xs, ys)
 
 
@@ -73,8 +73,8 @@ def test_triplelength_port_matches_sumprod(xs: list[float], ys: list[float]):
 )
 def test_triplelength_port_matches_sumprod_under_cancellation(xs: list[float], ys: list[float]):
     """The low/tiny compensation terms are decisive here, so a sign/paren mutant would diverge."""
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     result = _triplelength_sumprod(xs, ys)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert result == math.sumprod(xs, ys)

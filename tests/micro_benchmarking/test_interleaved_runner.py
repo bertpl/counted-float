@@ -14,9 +14,9 @@ def _quiet_console():
         yield
 
 
-# =================================================================================================
+# ==================================================================================================
 #  Helpers
-# =================================================================================================
+# ==================================================================================================
 class FakeBenchmark(MicroBenchmark):
     """Records every call made to it, both locally and in an optional shared cross-benchmark log."""
 
@@ -53,28 +53,28 @@ class UntimeableBenchmark(FakeBenchmark):
         return SingleRunResult(n_executions=n_executions, t_nsecs=0.0, t_cycles=0.0)
 
 
-# =================================================================================================
+# ==================================================================================================
 #  SliceController
-# =================================================================================================
+# ==================================================================================================
 def test_controller_calibration_ramps_aggressively():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     controller = SliceController(t_slice_target_nsecs=1e6)  # 1 ms target
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     controller.record_slice(t_nsecs=10.0)  # 1 execution took 10 ns -> way under target
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     # rescale factor is clamped to x10 per slice, despite target/actual being 1e5
     assert controller.n_executions == 10
     assert not controller.is_calibrated
 
 
 def test_controller_calibrates_after_two_on_target_slices():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     controller = SliceController(t_slice_target_nsecs=1e6)
     controller.n_executions = 1000
 
-    # --- act & assert ------------------------------------
+    # --- act / assert -----------------
     controller.record_slice(t_nsecs=1.05e6)  # within 20% of target
     assert not controller.is_calibrated
     controller.record_slice(t_nsecs=0.95e6)  # second consecutive on-target slice
@@ -82,35 +82,35 @@ def test_controller_calibrates_after_two_on_target_slices():
 
 
 def test_controller_deadband_keeps_n_executions_stable_once_calibrated():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     controller = SliceController(t_slice_target_nsecs=1e6)
     controller.n_executions = 1000
     controller.record_slice(t_nsecs=1e6)
     controller.record_slice(t_nsecs=1e6)
     assert controller.is_calibrated
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     controller.record_slice(t_nsecs=1.3e6)  # inside deadband [0.7, 1.4] x target
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert controller.n_executions == 1000  # no adjustment
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     controller.record_slice(t_nsecs=5e6)  # far outside deadband
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert controller.n_executions == 500  # adjustment clamped to /2 (not /5)
 
 
 def test_controller_execution_count_floor_raises_effective_target():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     controller = SliceController(t_slice_target_nsecs=1e6)  # 1 ms common target
     controller.n_executions = 1
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     controller.record_slice(t_nsecs=1e6)  # a single execution already takes the full target
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     # effective target floors at N_MIN_EXECUTIONS whole executions
     assert controller.execution_floor_active
     assert controller.t_slice_target_nsecs == SliceController.N_MIN_EXECUTIONS * 1e6
@@ -120,23 +120,23 @@ def test_controller_treats_an_unmeasurably_fast_slice_as_far_below_target():
     """A slice measuring zero has no ratio to take, so it must ramp by the full allowed step.
 
     Reachable whenever a cheap probe at a low execution count finishes below the clock's
-    resolution -- the ramp's own starting regime on a coarse-resolution clock, not an exotic case.
+    resolution — the ramp's own starting regime on a coarse-resolution clock, not an exotic case.
     """
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     controller = SliceController(t_slice_target_nsecs=1e6)
     controller.n_executions = 4
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     controller.record_slice(t_nsecs=0.0)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert controller.n_executions == int(4 * SliceController.MAX_ADJUST_FACTOR_CALIBRATION)
     assert not controller.is_calibrated  # a zero slice is not on target
 
 
 def test_controller_survives_a_zero_slice_once_calibrated():
     """The calibrated deadband path divides by the same measurement, so it needs the same guard."""
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     controller = SliceController(t_slice_target_nsecs=1e6)
     controller.n_executions = 1000  # keeps the per-execution floor below the common target
     controller.record_slice(t_nsecs=1e6)
@@ -144,43 +144,43 @@ def test_controller_survives_a_zero_slice_once_calibrated():
     assert controller.is_calibrated
     n_before = controller.n_executions
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     controller.record_slice(t_nsecs=0.0)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert controller.n_executions == int(n_before * SliceController.MAX_ADJUST_FACTOR_CALIBRATED)
 
 
 def test_controller_never_exceeds_absolute_execution_cap():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     controller = SliceController(t_slice_target_nsecs=1e6)
     controller.n_executions = SliceController.MAX_N_EXECUTIONS
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     controller.record_slice(t_nsecs=1.0)  # absurdly fast -> wants to scale up
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert controller.n_executions == SliceController.MAX_N_EXECUTIONS
 
 
-# =================================================================================================
+# ==================================================================================================
 #  InterleavedBenchmarkRunner
-# =================================================================================================
+# ==================================================================================================
 @pytest.fixture
 def fake_benchmarks() -> dict[str, FakeBenchmark]:
     return {name: FakeBenchmark(name) for name in ["alpha", "beta", "gamma"]}
 
 
 def test_runner_returns_requested_number_of_recorded_slices(fake_benchmarks):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     runner = InterleavedBenchmarkRunner(
         fake_benchmarks, t_slice_target_ms=0.001, n_rounds_measure=7, n_rounds_warmup=2, seed=1
     )
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     results = runner.run()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert set(results.keys()) == set(fake_benchmarks.keys())
     for result in results.values():
         assert isinstance(result, MicroBenchmarkResult)
@@ -190,16 +190,16 @@ def test_runner_returns_requested_number_of_recorded_slices(fake_benchmarks):
 
 def test_runner_completes_when_every_slice_measures_zero():
     """A full run must survive a probe the clock cannot resolve, rather than dividing by its time."""
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     benchmarks = {name: UntimeableBenchmark(name) for name in ["alpha", "beta"]}
     runner = InterleavedBenchmarkRunner(
         benchmarks, t_slice_target_ms=0.001, n_rounds_measure=3, n_rounds_warmup=1, seed=3
     )
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     results = runner.run()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert set(results.keys()) == set(benchmarks.keys())
     for result in results.values():
         assert len(result.benchmark_runs) == 3
@@ -208,20 +208,20 @@ def test_runner_completes_when_every_slice_measures_zero():
 
 
 def test_runner_prepares_each_suite_exactly_once(fake_benchmarks):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     runner = InterleavedBenchmarkRunner(
         fake_benchmarks, t_slice_target_ms=0.001, n_rounds_measure=3, n_rounds_warmup=1, seed=1
     )
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     runner.run()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert all(b.prepare_suite_calls == 1 for b in fake_benchmarks.values())
 
 
 def test_runner_runs_every_benchmark_exactly_once_per_round(fake_benchmarks):
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     n_rounds_measure, n_rounds_warmup = 5, 2
     runner = InterleavedBenchmarkRunner(
         fake_benchmarks,
@@ -231,10 +231,10 @@ def test_runner_runs_every_benchmark_exactly_once_per_round(fake_benchmarks):
         seed=1,
     )
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     runner.run()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     # all benchmarks saw the same number of slices: 1 jit call + shared calibration rounds
     # + warmup rounds + measurement rounds
     slice_counts = {len(b.slice_log) for b in fake_benchmarks.values()}
@@ -247,7 +247,7 @@ def test_runner_runs_every_benchmark_exactly_once_per_round(fake_benchmarks):
 
 
 def test_runner_shuffles_order_between_rounds():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     # many probes so identical order across all rounds is vanishingly unlikely
     shared_log: list[tuple[str, int]] = []
     names = [f"k{i}" for i in range(10)]
@@ -261,10 +261,10 @@ def test_runner_shuffles_order_between_rounds():
         seed=123,
     )
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     runner.run()
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     # measurement-phase entries are the last n_rounds_measure * len(names) of the shared log
     measurement_entries = shared_log[-(n_rounds_measure * len(names)) :]
     round_orders = []
@@ -278,7 +278,7 @@ def test_runner_shuffles_order_between_rounds():
 
 
 def test_runner_schedule_is_reproducible_with_seed():
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     # the seed reproduces the *schedule* (shuffled per-round order) and input pools; the
     # adaptive n_executions still tracks real wall-clock time and is deliberately not pinned
     def run_and_log_schedule(seed: int) -> list[tuple[str, int]]:
@@ -289,10 +289,10 @@ def test_runner_schedule_is_reproducible_with_seed():
         ).run()
         return shared_log
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     first, second = run_and_log_schedule(seed=7), run_and_log_schedule(seed=7)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     # same warmup + measurement schedule (calibration length may differ: it adapts to timing)
     n_recorded = 5 * 3  # (1 warmup + 4 measure) rounds x 3 benchmarks
     assert first[-n_recorded:] == second[-n_recorded:]
@@ -301,16 +301,16 @@ def test_runner_schedule_is_reproducible_with_seed():
 def test_slice_controller_target_is_the_common_target_before_per_exec_timing():
     # before any per-execution timing is recorded, the N_MIN_EXECUTIONS floor cannot apply yet,
     # so the effective target is just the common target
-    # --- arrange / act -----------------------------------
+    # --- arrange / act ----------------
     controller = SliceController(t_slice_target_nsecs=1234.0)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert controller.t_slice_target_nsecs == 1234.0
 
 
-# =================================================================================================
+# ==================================================================================================
 #  SliceController - calibration decisions
-# =================================================================================================
+# ==================================================================================================
 _TARGET = 1_000.0
 _N_EXEC = 1_000
 
@@ -342,23 +342,23 @@ def _calibrated_controller() -> SliceController:
 )
 def test_calibration_tolerance_is_inclusive_at_its_boundary(t_nsecs: float, on_target: bool):
     """Two consecutive slices count as calibrated only while each is within the tolerance."""
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     controller = _fresh_controller()
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     controller.record_slice(t_nsecs)
     controller.record_slice(t_nsecs)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert controller.is_calibrated is on_target
 
 
 def test_calibration_needs_two_consecutive_on_target_slices():
     """One on-target slice is not enough, and an off-target slice resets the run."""
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     controller = _fresh_controller()
 
-    # --- act & assert ------------------------------------
+    # --- act / assert -----------------
     controller.record_slice(_TARGET)
     assert not controller.is_calibrated  # one is not enough
 
@@ -383,25 +383,25 @@ def test_calibration_needs_two_consecutive_on_target_slices():
 )
 def test_calibrated_controller_only_readjusts_outside_the_deadband(t_nsecs: float, expect_adjustment: bool):
     """Noise inside the deadband must not feed back into the next round's workload."""
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     controller = _calibrated_controller()
     n_before = controller.n_executions
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     controller.record_slice(t_nsecs)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert (controller.n_executions != n_before) is expect_adjustment
 
 
 def test_a_slice_too_short_to_time_ramps_by_the_maximum_step():
     """A zero-length slice has no ratio to take, so it asks for the largest allowed increase."""
-    # --- arrange -----------------------------------------
+    # --- arrange ----------------------
     controller = SliceController(_TARGET)
     controller.n_executions = 10
 
-    # --- act ---------------------------------------------
+    # --- act --------------------------
     controller.record_slice(0.0)
 
-    # --- assert ------------------------------------------
+    # --- assert -----------------------
     assert controller.n_executions == 10 * int(SliceController.MAX_ADJUST_FACTOR_CALIBRATION)

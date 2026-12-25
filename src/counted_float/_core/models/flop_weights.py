@@ -25,9 +25,9 @@ if TYPE_CHECKING:
 class FlopWeights(JsonReprModel):
     weights: dict[FlopType, float | int]  # note: math.nan will indicate "unknown" weights  (e.g. missing FPU specs)
 
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     #  Helpers
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     def round(self, mode: RoundingMode = "10%") -> FlopWeights:
         """Round all weights according to specified mode.
 
@@ -72,9 +72,9 @@ class FlopWeights(JsonReprModel):
             ),
         )
 
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     #  Validation
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     @field_validator("weights", mode="before")
     @classmethod
     def normalize_keys_and_missing_weights(cls, v: object) -> object:
@@ -82,7 +82,7 @@ class FlopWeights(JsonReprModel):
 
         An unrecognized key raises rather than silently becoming missing data. A missing weight
         is NaN in memory and serializes to `null` (valid JSON), so `null` is mapped back on the way
-        in -- both so weights with missing data survive a round-trip.
+        in — both so weights with missing data survive a round-trip.
         """
         return normalize_flop_type_keyed_dict(v, null_to_nan=True)
 
@@ -102,9 +102,9 @@ class FlopWeights(JsonReprModel):
         # stable names on disk; human labels only under a {"display": True} context
         return serialize_flop_type_keyed_dict(weights, info)
 
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     #  Custom visualization
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     def show(self) -> None:
         """Print the weights, cheapest first, with missing ones last."""
         print("{")
@@ -121,24 +121,24 @@ class FlopWeights(JsonReprModel):
                 print(f"    {flop_type.long_name()}".ljust(name_pad) + f": {weight:>4}")
         print("}")
 
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     #  Factory methods
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
     @classmethod
     def as_geo_mean(cls, all_flop_weights: Iterable[FlopWeights], fill_missing_data: bool = True) -> FlopWeights:
         """Computes geo-mean of a collection of FlopWeights instances."""
-        # --- prep ----------------------------------------
+        # --- prep -------------------------------
         all_flop_weights = list(all_flop_weights)
 
         # one row per flop type, one column per contributing set of weights
         flop_types = list(FlopType)
         w = [[float(fw.weights[flop_type]) for fw in all_flop_weights] for flop_type in flop_types]
 
-        # --- fill missing data ---------------------------
+        # --- fill missing data ------------------
         if fill_missing_data and (len(all_flop_weights) > 1) and any(fw.has_missing_data() for fw in all_flop_weights):
             w = impute_missing_data(w)
 
-        # --- compute geo_mean ----------------------------
+        # --- compute geo_mean -------------------
         return FlopWeights(
             weights={
                 # take geo_mean of row (will return nan if any value is nan)
@@ -173,14 +173,14 @@ class FlopWeights(JsonReprModel):
             )
         ref_cost = flop_costs[FlopType.ADD]
         # a zero reference raises on division, but a negative one silently inverts the sign of every
-        # other weight while normalizing itself to 1.0 -- so the result looks valid and is not
+        # other weight while normalizing itself to 1.0 — so the result looks valid and is not
         if not math.isfinite(ref_cost) or ref_cost <= 0:
             raise ValueError(
                 f"the {FlopType.ADD!r} cost in flop_costs must be finite and positive, got {ref_cost}: "
                 f"it is the reference operation every other cost is divided by."
             )
 
-        # a negative cost normalizes to a negative weight -- an operation that gives time back. The
+        # a negative cost normalizes to a negative weight — an operation that gives time back. The
         # built-in pipelines cannot produce one (benchmark latencies are floored, spec latencies are
         # clamped to >= 1 cycle), so this guards hand-built costs arriving through the public API.
         # NaN is left alone: it is this model's marker for an unknown cost, not a bad one.
