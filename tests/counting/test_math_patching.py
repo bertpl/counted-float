@@ -432,8 +432,6 @@ def test_patch_set_passes_on_a_runtime_error_that_a_signal_handler_raises_at_the
         ("copysign", (3.0, -2.0)),
         ("hypot", (1.0, 2.0, 2.0)),
         ("hypot", (-3.0,)),
-        # plain-float delegation paths for the special functions; their CountedFloat counting
-        # paths are exercised by the golden corpus.
         ("gamma", (2.0,)),
         ("lgamma", (2.0,)),
         ("erf", (0.5,)),
@@ -442,6 +440,7 @@ def test_patch_set_passes_on_a_runtime_error_that_a_signal_handler_raises_at_the
     ],
 )
 def test_patched_math_functions_match_stdlib_for_plain_floats(thread_counter, fname, args):
+    """A patched function returns the same value and type as the original for plain arguments, not a `CountedFloat`."""
     # --- arrange ----------------------
     patched = getattr(math, fname)  # fixture keeps a context active, so this is the replacement
     original = STDLIB_MATH_FUNCTIONS[fname]
@@ -458,10 +457,10 @@ def test_patched_math_functions_match_stdlib_for_plain_floats(thread_counter, fn
 
 
 # ==================================================================================================
-#  Patched math functions - delegation the corpus cannot observe
+#  Patched math functions - delegation that the corpus cannot observe
 # ==================================================================================================
 def test_prod_without_counted_values_forwards_a_non_default_start(thread_counter):
-    # the all-plain path delegates to the original; it must forward `start`, not drop it
+    """`math.prod` without counted values passes `start` on to the original function, and counts nothing."""
     # --- act / assert -----------------
     result = math.prod([2, 3, 4], start=10)
     assert result == 240  # 10 * 2 * 3 * 4, not the start-dropped 24
@@ -469,22 +468,24 @@ def test_prod_without_counted_values_forwards_a_non_default_start(thread_counter
 
 
 def test_math_isclose_negative_tolerance_counts_nothing(thread_counter):
+    """`math.isclose` with a negative tolerance raises the error of the original function, and counts nothing."""
     # --- act / assert -----------------
     with pytest.raises(ValueError, match="tolerances must be non-negative"):
         math.isclose(CountedFloat(2.0), 2.5, rel_tol=-1.0)
     assert thread_counter.total_count() == 0  # compute-first contract: a raised call counts nothing
 
 
-_FAKE = FakeCountedFloat(0.5)
-_FAKE_PAIR = [_FAKE, _FAKE]
-# The test below calls a function with 1 argument, _FAKE, unless this dict gives other arguments.
-_FAKE_ARGS = {
+_FAKE_COUNTED_FLOAT = FakeCountedFloat(0.5)
+_FAKE_COUNTED_FLOAT_PAIR = [_FAKE_COUNTED_FLOAT, _FAKE_COUNTED_FLOAT]
+# The test below calls a function with 1 argument, _FAKE_COUNTED_FLOAT, unless this dict gives other arguments.
+_FAKE_COUNTED_FLOAT_ARGS = {
     "acosh": (FakeCountedFloat(2.0),),
-    "fma": (_FAKE, _FAKE, _FAKE),
-    **dict.fromkeys(["fsum", "prod"], (_FAKE_PAIR,)),
-    **dict.fromkeys(["dist", "sumprod"], (_FAKE_PAIR, _FAKE_PAIR)),
+    "fma": (_FAKE_COUNTED_FLOAT, _FAKE_COUNTED_FLOAT, _FAKE_COUNTED_FLOAT),
+    **dict.fromkeys(["fsum", "prod"], (_FAKE_COUNTED_FLOAT_PAIR,)),
+    **dict.fromkeys(["dist", "sumprod"], (_FAKE_COUNTED_FLOAT_PAIR, _FAKE_COUNTED_FLOAT_PAIR)),
     **dict.fromkeys(
-        ["atan2", "copysign", "fmax", "fmin", "fmod", "hypot", "isclose", "pow", "remainder"], (_FAKE, _FAKE)
+        ["atan2", "copysign", "fmax", "fmin", "fmod", "hypot", "isclose", "pow", "remainder"],
+        (_FAKE_COUNTED_FLOAT, _FAKE_COUNTED_FLOAT),
     ),
 }
 
@@ -492,11 +493,11 @@ _FAKE_ARGS = {
 @pytest.mark.parametrize(
     ("fname", "args", "kwargs"),
     [
-        *[(fname, _FAKE_ARGS.get(fname, (_FAKE,)), {}) for fname in PATCHED_FUNCTION_NAMES],
+        *[(fname, _FAKE_COUNTED_FLOAT_ARGS.get(fname, (_FAKE_COUNTED_FLOAT,)), {}) for fname in PATCHED_FUNCTION_NAMES],
         # these cases pass an optional argument
-        ("isclose", (0.5, 0.75), {"rel_tol": _FAKE}),
-        ("log", (_FAKE, _FAKE), {}),
-        ("prod", ([0.5, 0.5],), {"start": _FAKE}),
+        ("isclose", (0.5, 0.75), {"rel_tol": _FAKE_COUNTED_FLOAT}),
+        ("log", (_FAKE_COUNTED_FLOAT, _FAKE_COUNTED_FLOAT), {}),
+        ("prod", ([0.5, 0.5],), {"start": _FAKE_COUNTED_FLOAT}),
     ],
 )
 def test_math_function_does_not_count_an_object_that_fakes_its_class(thread_counter, fname, args, kwargs):
@@ -565,7 +566,7 @@ def test_version_gated_stand_in_raises(fname: str) -> None:
 #  Patched math functions - version-gated registration
 # ==================================================================================================
 def test_math_fma_registered_only_where_available():
-    """math.fma is patched exactly on the interpreters that have it, and never elsewhere."""
+    """math.fma is patched exactly on the interpreters that have it."""
     # --- act / assert -----------------
     assert ("fma" in COUNTING_PATCHES.replacements) == hasattr(math, "fma")
 
@@ -575,6 +576,6 @@ _PY315_NAMES = ["fmax", "fmin", "isnormal", "issubnormal", "signbit"]
 
 @pytest.mark.parametrize("fname", _PY315_NAMES)
 def test_py315_math_functions_registered_only_where_available(fname):
-    """Each 3.15 callable is patched exactly on the interpreters that have it, and never elsewhere."""
+    """Each 3.15 callable is patched exactly on the interpreters that have it."""
     # --- act / assert -----------------
     assert (fname in COUNTING_PATCHES.replacements) == hasattr(math, fname)

@@ -77,6 +77,7 @@ def test_set_active_flop_weights_stores_a_copy():
 
 
 def test_flop_weights_default_is_computed_lazily_and_cached(monkeypatch):
+    """The default weights are computed at the first request, and not again at the second."""
     # --- arrange ----------------------
     monkeypatch.setattr(active_weights, "_active_weights", None)  # as if no weights were set or requested yet
     get_default_weights = Mock(wraps=active_weights.get_default_consensus_flop_weights)

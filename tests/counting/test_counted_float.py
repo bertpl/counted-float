@@ -1,7 +1,8 @@
 """These tests cover what the golden corpus and the property tests don't check about `CountedFloat`.
 
-- The golden corpus checks the counts, the result type and a few values of each operation.
-- The property tests in `test_numeric_contract_property.py` compare the values with those of a plain float.
+- The golden corpus, the table of operations in `golden/corpus/`, checks the counts, the result type and a
+  few values of each operation.
+- The property tests in `properties/test_numeric_contract_property.py` compare the values with those of a plain float.
 """
 
 import math
@@ -13,7 +14,7 @@ from counted_float._core.counting.counted_float import CountedFloat
 
 
 # ==================================================================================================
-#  Text
+#  Text from str() and repr()
 # ==================================================================================================
 @pytest.mark.parametrize("f", [-1.0, 0.0, math.pi, math.e])
 def test_counted_float_str_repr(f: float):
@@ -73,8 +74,10 @@ def test_counted_float_refuses_subclassing():
     ["__radd__", "__rsub__", "__rmul__", "__rtruediv__", "__rfloordiv__", "__rmod__", "__rdivmod__", "__rpow__"],
 )
 def test_reflected_op_returns_notimplemented_for_unsupported_operand(method: str) -> None:
-    # a reflected dunder must defer (return NotImplemented) when the underlying float op cannot
-    # handle the other operand, so Python can fall through to the operand's own handling / a TypeError
+    """A reflected method returns `NotImplemented` for an operand that the float operation can't handle.
+
+    Python then tries the method of the left operand, if it hasn't done so yet, or raises a `TypeError`.
+    """
     # --- act --------------------------
     result = getattr(CountedFloat(2.0), method)("not a number")
 

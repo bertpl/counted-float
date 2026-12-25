@@ -4,8 +4,9 @@ Every patched math function counts on the *success* path only — if the underly
 (domain error, overflow, ...), the active counting context must be left unchanged. Six
 single-argument functions (`sqrt`, `log`, `log2`, `log10`, `exp`, `exp2`) once
 counted *before* the underlying call and leaked a count on the exception path; this property
-blankets the whole patched set so that class of bug can't recur silently. The golden
-corpus checks the counts of the calls that succeed.
+blankets the whole patched set so that class of bug can't recur silently.
+
+The golden corpus checks the counts of the calls that succeed.
 """
 
 import math

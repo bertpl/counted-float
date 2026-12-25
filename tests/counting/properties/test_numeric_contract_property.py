@@ -4,8 +4,9 @@ For every supported operator and operand type, `CountedFloat(x) op y` must match
 value, result type (contagion), and error behavior. These blanket the numeric contract that the
 golden corpus probes point-by-point: a point-by-point suite only reaches the operand types and
 values someone thought to enumerate, so a hole in the protocol surface — a reflected operator, an
-operand type that silently demotes to plain float — survives until a caller finds it. The
-operators, the conversions to int and `round` are covered here; the golden corpus checks the
+operand type that silently demotes to plain float — survives until a caller finds it.
+
+The operators, the conversions to int and `round` are covered here; the golden corpus checks the
 patched `math.*` functions.
 """
 
@@ -58,10 +59,10 @@ def _values_match(plain: object, counted: object) -> bool:
 
 def _assert_parity(op: Callable, x: float, other: object) -> None:
     """`op(CountedFloat(x), other)` matches `op(x, other)` in value, type, and error."""
-    _assert_same_outcome(plain=_outcome(op, x, other), counted=_outcome(op, CountedFloat(x), other))
+    _assert_outcomes_match(plain=_outcome(op, x, other), counted=_outcome(op, CountedFloat(x), other))
 
 
-def _assert_same_outcome(plain: tuple[str, object], counted: tuple[str, object]) -> None:
+def _assert_outcomes_match(*, plain: tuple[str, object], counted: tuple[str, object]) -> None:
     """Assert that 2 results of `_outcome` hold the same value or the same type of error."""
     assert plain[0] == counted[0]  # both produced a value, or both raised
     if plain[0] == "err":
@@ -85,8 +86,9 @@ def test_arithmetic_matches_float(op: Callable, x: float, y: float) -> None:
 @settings(deadline=None)
 @given(x=_finite, y=_finite)
 def test_arithmetic_with_only_the_right_operand_counted_matches_float(op: Callable, x: float, y: float) -> None:
-    """A plain left operand leaves the calculation to the reflected operator, such as `__rsub__`."""
-    _assert_same_outcome(plain=_outcome(op, x, y), counted=_outcome(op, x, CountedFloat(y)))
+    """With a plain left operand, a reflected operator such as `__rsub__` gives the value or error of a plain float."""
+    # --- act / assert -----------------
+    _assert_outcomes_match(plain=_outcome(op, x, y), counted=_outcome(op, x, CountedFloat(y)))
 
 
 @pytest.mark.parametrize("op", _ARITHMETIC)
@@ -122,30 +124,25 @@ def test_divmod_matches_float(x: float, y: float) -> None:
 # ==================================================================================================
 #  Comparisons
 # ==================================================================================================
+@pytest.mark.parametrize("y_type", [float, CountedFloat])
 @pytest.mark.parametrize("op", _COMPARISONS)
 @settings(deadline=None)
 @given(x=_floats, y=_floats)
-def test_comparison_matches_float(op: Callable, x: float, y: float) -> None:
-    result = op(CountedFloat(x), y)
+@example(x=1.5, y=1.5)  # this example makes sure that every run compares 2 equal values
+def test_comparison_matches_float(op: Callable, y_type: type[float], x: float, y: float) -> None:
+    """Comparing a counted value with a plain or a counted one gives the same bool as comparing the plain floats."""
+    result = op(CountedFloat(x), y_type(y))
     assert result == op(x, y)
     assert isinstance(result, bool)
 
 
 @pytest.mark.parametrize("op", _COMPARISONS)
 @settings(deadline=None)
-@given(x=_floats, y=_floats)
-@example(x=1.5, y=1.5)
-def test_comparison_of_two_counted_values_matches_float(op: Callable, x: float, y: float) -> None:
-    """Comparing 2 counted values gives the same bool as comparing the plain floats."""
-    assert op(CountedFloat(x), CountedFloat(y)) is op(x, y)
-
-
-@pytest.mark.parametrize("op", _COMPARISONS)
-@settings(deadline=None)
 @given(x=_floats, n=st.integers(min_value=-1000, max_value=1000))
-@example(x=0.0, n=0)
+@example(x=0.0, n=0)  # this example makes sure that every run compares 2 equal values
 def test_comparison_with_int_operand_matches_float(op: Callable, x: float, n: int) -> None:
-    """Comparing a counted value with an int gives the same bool as comparing the plain float with it."""
+    """Comparing a counted value with an int gives the same bool as comparing the plain float with that int."""
+    # --- act / assert -----------------
     assert op(CountedFloat(x), n) is op(x, n)
 
 
@@ -166,10 +163,11 @@ def test_unary_operators_match_float(x: float) -> None:
 @pytest.mark.parametrize("convert", _CONVERSIONS_TO_INT)
 @settings(deadline=None)
 @given(x=_floats)
-@example(x=2.7)  # for 2.7 and -2.7 together, only int and trunc give the same pair of results
+@example(x=2.7)  # 2.7 and -2.7 together tell all conversions apart, except int and trunc, which always agree
 @example(x=-2.7)
 def test_conversion_to_int_matches_float(convert: Callable, x: float) -> None:
     """Each conversion gives the same int as for the plain float, or raises the same error for infinity and NaN."""
+    # --- act / assert -----------------
     kind, value = _outcome(convert, CountedFloat(x))
     assert (kind, value) == _outcome(convert, x)
     if kind == "ok":
@@ -180,6 +178,7 @@ def test_conversion_to_int_matches_float(convert: Callable, x: float) -> None:
 @given(x=_floats, n_digits=st.integers(min_value=-5, max_value=5))
 def test_round_to_digits_matches_float(x: float, n_digits: int) -> None:
     """Rounding to a number of digits gives the same value as for the plain float, as a `CountedFloat`."""
+    # --- act / assert -----------------
     result = round(CountedFloat(x), n_digits)
     assert _values_match(round(x, n_digits), result)
     assert isinstance(result, CountedFloat)
