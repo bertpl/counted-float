@@ -508,17 +508,17 @@ class CountedFloat(float):
         result = float.__mod__(self, other)
         if result is NotImplemented:
             return NotImplemented
-        try:
-            cnt: CountsTarget = _TLS.flop_counts
-        except AttributeError:  # first counted op on this thread
-            cnt: CountsTarget = _create_thread_state()
         if type(other) is CountedFloat:
+            try:
+                cnt: CountsTarget = _TLS.flop_counts
+            except AttributeError:  # first counted op on this thread
+                cnt: CountsTarget = _create_thread_state()
             cnt.DIV += 1
             cnt.MUL += 1
             cnt.RND += 1
             cnt.SUB += 1
         else:
-            count_mod_with_constant_divisor(cnt, other)
+            count_mod_with_constant_divisor(other)
         return float.__new__(CountedFloat, result)
 
     def __rmod__(self, other: float) -> CountedFloat:
@@ -547,17 +547,17 @@ class CountedFloat(float):
         result = float.__divmod__(self, other)
         if result is NotImplemented:
             return NotImplemented
-        try:
-            cnt: CountsTarget = _TLS.flop_counts
-        except AttributeError:  # first counted op on this thread
-            cnt: CountsTarget = _create_thread_state()
         if type(other) is CountedFloat:
+            try:
+                cnt: CountsTarget = _TLS.flop_counts
+            except AttributeError:  # first counted op on this thread
+                cnt: CountsTarget = _create_thread_state()
             cnt.DIV += 1
             cnt.MUL += 1
             cnt.RND += 1
             cnt.SUB += 1
         else:
-            count_mod_with_constant_divisor(cnt, other)
+            count_mod_with_constant_divisor(other)
         quotient, remainder = result
         return float.__new__(CountedFloat, quotient), float.__new__(CountedFloat, remainder)
 

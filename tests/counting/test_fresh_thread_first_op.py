@@ -123,6 +123,8 @@ _OPERATORS: list[tuple[str, Callable[[], object]]] = [
     # divisor 1.0 folds in count_div (no counter access), so __floordiv__'s own RND increment is
     # the first access on the thread — exercising its handler rather than count_div's
     ("floordiv_by_one", lambda: CF(7.0) // 1.0),
+    # the same holds for the RND increment of count_mod_with_constant_divisor
+    ("mod_by_one", lambda: CF(7.0) % 1.0),
     ("mul_minus_one", lambda: CF(2.5) * -1.0),
     ("round_ndigits_zero", lambda: round(CF(2.567), 0)),
     ("rsub_minus_zero", lambda: CF(2.0).__rsub__(-0.0)),

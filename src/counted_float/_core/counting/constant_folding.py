@@ -119,7 +119,7 @@ def count_mul_with_identity_multiplier(multiplier: float) -> None:
     cnt.MINUS += 1
 
 
-def count_mod_with_constant_divisor(cnt: CountsTarget, divisor: float) -> None:
+def count_mod_with_constant_divisor(divisor: float) -> None:
     """Register the flops that a compiled port would execute for `x % divisor` with a constant divisor.
 
     `divmod(x, divisor)` counts the same flops, because computing the remainder
@@ -132,16 +132,14 @@ def count_mod_with_constant_divisor(cnt: CountsTarget, divisor: float) -> None:
         or -1.0 folds the multiplication: 1.0 counts nothing, and -1.0 counts MINUS
         (rule 1 - identity-folds-are-sign-exact);
       - the floor and the subtraction don't involve the constant, so they always count RND and SUB.
-
-    Args:
-        cnt: The calling thread's `_TLS.flop_counts`, which the callers have already looked up. Don't pass
-            another object: `count_div_with_constant_divisor` and `count_mul_with_identity_multiplier`
-            always count on `_TLS.flop_counts`, so the other object would miss their flops.
-        divisor: The constant divisor.
     """
     # At Verbosity.INFO, each increment prints a line, so the order of the increments is visible to
     # users. `CountedFloat.__mod__` and `CountedFloat.__divmod__` use the same order for a counted divisor.
     count_div_with_constant_divisor(divisor)
+    try:
+        cnt: CountsTarget = _TLS.flop_counts
+    except AttributeError:  # first counted op on this thread
+        cnt: CountsTarget = _create_thread_state()
     if divisor == 1.0 or divisor == -1.0:
         count_mul_with_identity_multiplier(divisor)
     else:
