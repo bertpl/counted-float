@@ -174,6 +174,26 @@ def test_open_context_is_confined_to_owner_thread():
         assert "confined to the thread" in str(exc)
 
 
+def test_paused_context_is_confined_to_owner_thread() -> None:
+    """Another thread can't resume or close a paused context, although reading its counts is allowed then."""
+    # --- arrange ----------------------
+    with FlopCountingContext() as ctx:
+        _ = CountedFloat(1.0) + 1.0
+        ctx.pause()
+
+        # --- act ----------------------
+        exc_resume = _call_in_thread(ctx.resume)
+        exc_exit = _call_in_thread(lambda: ctx.__exit__(None, None, None))
+        ctx.resume()
+        _ = math.sqrt(CountedFloat(4.0))
+
+    # --- assert -----------------------
+    for exc in (exc_resume, exc_exit):
+        assert isinstance(exc, RuntimeError)
+        assert "confined to the thread" in str(exc)
+    assert ctx.flop_counts() == FlopCounts(ADD=1, SQRT=1)
+
+
 def test_closed_context_is_reusable_from_another_thread():
     # --- arrange ----------------------
     ctx = FlopCountingContext()

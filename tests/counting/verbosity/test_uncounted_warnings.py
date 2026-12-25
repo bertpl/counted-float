@@ -14,6 +14,12 @@ from .conftest import EXTRA_ARGUMENTS
 # ==================================================================================================
 #  What gets reported
 # ==================================================================================================
+def test_exactly_these_math_functions_are_reported() -> None:
+    """The other tests read these names from the behavior itself, so they can't notice that one is missing."""
+    # --- act / assert -----------------
+    assert UNCOUNTED_FUNCTION_NAMES == ["frexp", "ldexp", "modf", "nextafter", "ulp"]
+
+
 @pytest.mark.parametrize("function_name", UNCOUNTED_FUNCTION_NAMES)
 def test_every_uncounted_math_function_is_reported(logged_lines, function_name):
     # --- arrange ----------------------
