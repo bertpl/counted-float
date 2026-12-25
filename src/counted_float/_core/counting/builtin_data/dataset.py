@@ -80,16 +80,16 @@ class BuiltInData:
     def get_flop_weights_dict(cls, key_filter: str = "") -> dict[str, FlopWeights]:
         """Get the built-in flop weights data as a dict mapping key -> FlopWeights.
 
-        Keys be .-separated values indicating the path + filename of the source data file, e.g.:
-            'benchmarks.arm.apple_m4_pro'
-            'specs.x86.intel_core_i9_13900k'
+        Keys are .-separated values indicating the path + filename of the source data file, e.g.:
+            'arm.v8_x.benchmarks.apple_m1_github_actions'
+            'x86.intel.2023_redwood_cove_ultra_1.other.specs_intel'
             ...
 
         Args:
             key_filter: If non-empty, only include entries whose keys contain this substring.
 
         Returns:
-            A dictionary mapping benchmark names to their corresponding FlopsBenchmarkResults.
+            A dictionary mapping each source key to the FlopWeights of that source file.
         """
         return {
             key: _construct_flop_weights_from_json_str(json_str)
@@ -113,8 +113,12 @@ class BuiltInData:
     # -------------------------------------------------------------------------
     @classmethod
     def show(cls, key_filter: str = "") -> None:
-        """Show flow weights of all built-in data, optionally satisfying key_filter."""
-        fw_nested_dict = _flat_to_nested_dict(cls.get_flop_weights_dict(key_filter))
+        """Show the flop weights of all built-in data, or only of the entries whose keys contain key_filter.
+
+        Raises:
+            ValueError: If no built-in data matches the given key_filter.
+        """
+        fw_nested_dict = _flat_to_nested_dict(_get_nonempty_flop_weights_dict(key_filter))
         tree_view = FlopWeightsTreeView.from_nested_dict(name="ALL", nested_dict=fw_nested_dict)
         tree_view.show()
 
@@ -122,6 +126,14 @@ class BuiltInData:
 # =================================================================================================
 #  Utilities
 # =================================================================================================
+def _get_nonempty_flop_weights_dict(key_filter: str) -> dict[str, FlopWeights]:
+    """Return the flop weights whose source keys contain key_filter, or raise a ValueError if no key does."""
+    flat_flop_weights_dict = BuiltInData.get_flop_weights_dict(key_filter)
+    if not flat_flop_weights_dict:
+        raise ValueError(f"No built-in flop weights found for key_filter='{key_filter}'")
+    return flat_flop_weights_dict
+
+
 def _aggregate_flop_weights_from_sources(key_filter: str = "") -> FlopWeights:
     """Aggregate the matching source files into one FlopWeights, bypassing the precomputed cache.
 
@@ -129,10 +141,7 @@ def _aggregate_flop_weights_from_sources(key_filter: str = "") -> FlopWeights:
     generator that writes that cache and the test that checks it both come through here, so neither
     can be fooled by a stale file.
     """
-    flat_flop_weights_dict = BuiltInData.get_flop_weights_dict(key_filter)
-    if len(flat_flop_weights_dict) == 0:
-        raise ValueError(f"No built-in flop weights found for key_filter='{key_filter}'")
-    return _compute_nested_average_flop_weights(_flat_to_nested_dict(flat_flop_weights_dict))
+    return _compute_nested_average_flop_weights(_flat_to_nested_dict(_get_nonempty_flop_weights_dict(key_filter)))
 
 
 @cache
@@ -180,8 +189,8 @@ def _load_json_files_as_dict(resource_root: Traversable) -> dict[str, str]:
 
     Keys are .-separated values indicating the path + filename of the source data file.
 
-    Example keys: 'benchmarks.arm.apple_m4_pro'
-                  'specs.x86.intel_core_i9_13900k'
+    Example keys: 'arm.v8_x.benchmarks.apple_m1_github_actions'
+                  'x86.intel.2023_redwood_cove_ultra_1.other.specs_intel'
     """
     # crawl entire folder structure
     result = {}

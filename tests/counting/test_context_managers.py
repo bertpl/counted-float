@@ -359,6 +359,27 @@ def test_flop_counting_context_pause_resume_outside_with_block_raises(action: st
         getattr(fcc, action)()  # already exited
 
 
+@pytest.mark.parametrize("was_entered", [False, True])
+def test_flop_counting_context_exit_without_an_open_block_raises_and_changes_nothing(was_entered: bool):
+    # --- arrange ----------------------
+    fcc = FlopCountingContext()
+    if was_entered:
+        with fcc:
+            pass
+
+    # --- act --------------------------
+    with FlopCountingContext() as other_fcc:
+        with pytest.raises(RuntimeError, match=r"^cannot exit\(\) a FlopCountingContext outside its 'with' block$"):
+            fcc.__exit__(None, None, None)
+        math.sqrt(CountedFloat(2.0))
+    with fcc:
+        math.sqrt(CountedFloat(2.0))
+
+    # --- assert -----------------------
+    assert other_fcc.flop_counts().SQRT == 1  # the other open context still counts `math` functions
+    assert fcc.flop_counts().SQRT == 1  # a later block of `fcc` still counts them too
+
+
 def test_pause_flop_counting_exit_from_another_thread_names_the_confinement():
     # --- arrange -----------------------------------------
     errors: list[Exception] = []

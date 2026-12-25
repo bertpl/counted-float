@@ -132,11 +132,14 @@ class FlopCountingContext:
     #  Internal state transitions
     # -------------------------------------------------------------------------
     def __require_open(self, action: str) -> None:
-        """Reject a pause/resume attempted outside this context's with-block.
+        """Reject a pause, resume or exit attempted outside this context's with-block.
 
         Outside the block the math module is no longer patched, so registering counts there
         would silently blend instrumented operator semantics with un-instrumented `math.*`
         ones into a single count.
+
+        An exit outside the block could remove the `math` patches while other contexts are still
+        open, and those contexts would then no longer count `math.*` calls.
 
         Args:
             action: Name of the attempted operation, used in the error message.
@@ -221,6 +224,7 @@ class FlopCountingContext:
         exc_val: BaseException | None,
         exc_tb: TracebackType | None,
     ) -> None:
+        self.__require_open("exit")
         self.__require_owner_thread()
         self.__depth -= 1
         if self.__depth == 0:

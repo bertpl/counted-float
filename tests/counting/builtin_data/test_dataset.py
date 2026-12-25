@@ -54,13 +54,11 @@ def test_get_flop_weights_returns_independent_copies_per_call():
     assert BuiltInData.get_flop_weights(key_filter="").weights[FlopType.ADD] != -999.0  # ...and so is the cache
 
 
-def test_builtin_data_get_flop_weights_invalid_key():
-    # --- arrange -----------------------------------------
-    key_filter = "my_kitchen_sink"
-
+@pytest.mark.parametrize("method", [BuiltInData.get_flop_weights, BuiltInData.show])
+def test_a_key_filter_without_matches_raises(method):
     # --- act / assert ------------------------------------
-    with pytest.raises(ValueError, match="No built-in flop weights found"):
-        BuiltInData.get_flop_weights(key_filter=key_filter)
+    with pytest.raises(ValueError, match=r"^No built-in flop weights found for key_filter='my_kitchen_sink'$"):
+        method(key_filter="my_kitchen_sink")
 
 
 @pytest.mark.parametrize(

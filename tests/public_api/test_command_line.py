@@ -80,3 +80,12 @@ def test_show_data_prints_the_selected_weights_on_stdout(option: str) -> None:
     assert (result.returncode, result.stderr) == (0, "")
     assert "arm" in result.stdout
     assert "x86" not in result.stdout
+
+
+def test_show_data_reports_a_key_filter_without_matches_on_stderr() -> None:
+    # --- act --------------------------
+    result = _run_command("show-data", "--key-filter", "no-such-cpu")
+
+    # --- assert -----------------------
+    assert (result.returncode, result.stdout) == (1, "")
+    assert result.stderr == "Error: No built-in flop weights found for key_filter='no-such-cpu'\n"

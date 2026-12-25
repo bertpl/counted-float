@@ -99,7 +99,7 @@ class FlopCounts:
         """Return a weighted total count of all flops (counterpart of the unweighted total_count() method).
 
         Uses the provided weights in the computations.
-        When omitted, the currently configured weights (see Config class) will be used.
+        When omitted, the active weights will be used (see `counted_float.config.get_active_flop_weights`).
         """
         if weights is None:
             # get_active_flop_weights is imported lazily here, an accepted upward dependency

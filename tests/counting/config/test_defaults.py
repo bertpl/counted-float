@@ -44,6 +44,15 @@ def test_default_rounding_mode_is_ten_percent(getter):
 
 
 @pytest.mark.parametrize("getter", [get_builtin_flop_weights, get_default_consensus_flop_weights])
+def test_an_unknown_rounding_mode_raises(getter):
+    # --- act / assert -----------------
+    with pytest.raises(
+        ValueError, match=r"unknown rounding mode 'nearest': it must be one of 'nearest_int', '10%', None$"
+    ):
+        getter(rounding_mode="nearest")
+
+
+@pytest.mark.parametrize("getter", [get_builtin_flop_weights, get_default_consensus_flop_weights])
 def test_builtin_flop_weight_getters_return_defensive_copies(getter):
     # --- act ---------------------------------------------
     flop_weights = getter()
