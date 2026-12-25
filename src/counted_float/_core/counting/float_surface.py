@@ -1,26 +1,20 @@
-"""Classification of the float attribute surface that CountedFloat inherits unchanged.
+"""This module lists the members of `float` that `CountedFloat` doesn't override, each with the reason.
 
-The math-surface tables pin every public `math` callable to a classification, so a function a
-future CPython adds fails a test instead of becoming a silently uncounted hole. This module is
-the same pin for `float`'s own attribute surface: every member of `dir(float)` that CountedFloat
-does not override is listed here with the reason it needs no override, and the float-surface test
-holds `dir(float)` to the union of these tables and the class's own overrides — in both
-directions, so a member that appears, disappears, or changes provenance fails loudly.
+A test checks that every name in `dir(float)` is either overridden in `CountedFloat` or listed here, and that
+nothing else is listed. It therefore fails when a new Python version adds a member to `float`, which would
+otherwise go uncounted without notice. `math_surface` does the same for the functions of `math`.
 
-Two tables, split by where the member is defined. The provenance matters because the two halves
-drift for different reasons: the float-defined half moves with `float` itself, while the
-object-defined half moves with `object` (as `__getstate__` did when 3.11 added it) — churn there
-is legible as plumbing, not as a counting question. The test asserts each member's provenance,
-so a member migrating between halves (e.g. `float` growing its own `__str__`, which would change
-what `str(x)` prints) is a failure rather than a silent behavior change.
+The members are in 2 tables, by the class that defines them, because a change means something else for each:
 
-Members are registered conditionally where CPython does the same, so both directions of the
-surface comparison hold on every supported interpreter without version checks in the test.
+- A member that `float` defines may compute a value, so a change can affect the counting.
+- A member that `object` defines computes no float value, so a change doesn't affect the counting.
+
+The test also checks which class defines each member. For example, if `float` got a `__str__` of its own,
+`str(x)` would print something else for a `CountedFloat`.
 """
 
-# Float-defined inherited members: each computes on (or presents) the float's value, and each
-# needs no override for a stated reason. The reasons are the load-bearing part — they are what
-# a future maintainer cites when a new member looks similar to an existing one.
+# These members are defined by `float`. The reasons also help to decide about a new member that is similar to
+# one of them.
 _FLOAT_DEFINED_UNPATCHED: dict[str, str] = {
     "imag": (
         "plain +0.0 for every receiver, signs and nan payloads included: a compile-time constant "
@@ -61,24 +55,19 @@ _FLOAT_DEFINED_UNPATCHED: dict[str, str] = {
     ),
 }
 if hasattr(float, "__getformat__"):
-    # CPython's own docstring disclaims this introspection helper; registered conditionally so
-    # its eventual removal fails nothing.
+    # The docstring of this helper tells users not to use it, so CPython may remove it. It is therefore listed
+    # only where it exists.
     _FLOAT_DEFINED_UNPATCHED["__getformat__"] = (
         "structurally not a float operation: binds to the type and reads no value (its return "
         "string is endianness-dependent, so only existence is pinned)"
     )
 
-# Object-defined inherited members: plumbing that computes no float value. Pinned so that churn
-# in `object`'s surface — or a member migrating to float-defined — is a test failure with a
-# name attached rather than a silent hole.
+# These members are defined by `object`. None of them computes a float value.
 _OBJECT_PLUMBING = "object plumbing: computes no float value"
-# Members whose defining class varies among supported interpreters, so the provenance pin
-# tolerates either side for them. `float.__getattribute__` has its own entry in float.__dict__
-# through 3.12.4 and falls through to object's from 3.12.5 on (the slot-wrapper fix of CPython
-# gh-117482 stopped exposing redundant slots), so both sides occur among supported 3.12 installs.
-# The behavior is identical either way — the underlying C slot was always object's generic
-# lookup — and pinning one arrangement would encode a single micro release's layout as the
-# contract.
+
+# The test accepts either class as the one that defines these members. `float` defines a `__getattribute__` of
+# its own up to Python 3.12.4, and inherits that of `object` from 3.12.5 on (CPython gh-117482). Both behave
+# the same.
 _PROVENANCE_VARIES_BY_VERSION = frozenset({"__getattribute__"})
 _OBJECT_DEFINED_UNPATCHED: dict[str, str] = {
     "__class__": _OBJECT_PLUMBING,

@@ -1,68 +1,45 @@
-"""Thread-local flop-counting state.
+"""This module holds the flop counts of each thread, and lets a thread pause its counting.
 
-Each OS thread owns two FlopCounts objects, created lazily on the thread's first counter
-access:
+Each thread has its own state, which is created when the thread first needs it:
 
-  - `flop_counts_active`   : the thread's real counts (what counting contexts snapshot
-                                and diff)
-  - `flop_counts_inactive` : a sink that absorbs increments while counting is paused
+- `flop_counts_active` holds the thread's counts.
+- `flop_counts_inactive` receives the flops of the thread while its counting is paused. These counts are never
+  used.
+- `flop_counts` is an alias for the object that receives the thread's flops at this moment.
+- `verbosity` is the thread's verbosity level.
 
-`flop_counts` is an alias pointing at one of the two, and increments always go through
-the alias. Because the alias always points at a valid counts object, an increment is
-one unconditional statement — `_TLS.flop_counts.<FIELD> += 1` — whether counting is
-paused or not; pause() and resume() just repoint the alias.
+The alias points at 1 of 3 objects:
 
-A verbose thread points the alias at a third kind of target: a stand-in that logs each
-increment on its way into `flop_counts_active` (see the verbosity subpackage). It is
-selected by the same repointing, so verbose counting costs the counting sites nothing —
-at level OFF the alias points at the plain counts, exactly as it would without the
-feature. Only the level itself (`verbosity`) is kept per thread; the stand-in is built
-when a target is chosen, which happens only when one changes.
+- `flop_counts_active`, normally;
+- `flop_counts_inactive`, while the counting is paused;
+- a `FlopCountsWithLogging`, while the thread counts at `Verbosity.INFO`. That object logs each flop, and adds
+  it to `flop_counts_active`.
 
-Two invariants follow from the alias having three possible targets, and both are pinned by
-tests:
+Code that counts a flop only uses the alias, so it needs no test for a pause or a verbosity level.
 
-  - "is this thread counting?" is derived from the alias in two places only — `is_active()`
-    and its stateless counterpart `thread_reporting_level()`, which returns OFF when the answer
-    is no — and everything needing the answer calls one of them. The comparison is against
-    `flop_counts_inactive`; re-deriving it against `flop_counts_active` answers wrongly for a
-    thread whose increments are routed through a logging target;
-  - reading counts back goes to `flop_counts_active` directly, never through the alias,
-    whose target is only ever a counts-shaped object to write through.
+Code that looks at the state has 2 rules to follow, because the alias can point at the third object:
 
-Two kinds of code interact with this state:
+- To find out whether the thread is paused, compare the alias with `flop_counts_inactive`, never with
+  `flop_counts_active`. `is_active()` and `thread_reporting_level()` do this for all other code.
+- To read the counts, read `flop_counts_active`, not the alias.
 
-  - the **hot path**: the per-flop increments inside CountedFloat's operators and the
-    patched `math.*` replacements — executed on every counted flop, so every nanosecond
-    counts;
-  - the **cold path**: occasional control operations — pause/resume/reset and reading
-    counts — executed a handful of times per program, where clarity wins over speed.
-
-Cold-path code goes through the ThreadLocalFlopCounter facade below: each method calls
-`_ensure()` (get-or-create the thread's state) and then operates with plain statements.
-Hot-path code must NOT call facade methods — a Python method call costs about as much as
-the increment itself — and instead inlines the increment together with its own lazy-init
-handler:
+Counting has to be fast, because it happens at every counted operation. A method call would cost about as much
+as the counting itself, so the operators of `CountedFloat` and the replacements of `math` functions write out
+these statements:
 
     try:
         _TLS.flop_counts.ADD += 1
     except AttributeError:  # first counted op on this thread
         _create_thread_state().ADD += 1
 
-The `try` costs nothing when no exception is raised, and the handler fires at most once
-per thread: only the very first counter access on a thread finds `_TLS` empty. The
-handler performs the increment itself (on the object `_create_thread_state` returns),
-so the operation that triggered initialization is still counted.
+The `except` branch runs at most once per thread, when the thread has no state yet. It creates the state, and
+also counts the flop. Without an exception, the `try` costs nothing.
 
-Why `threading.local` and not `contextvars`: ContextVar lookups measured slightly
-faster, but their semantics don't fit. New threads start with an empty context, and
-asyncio runs callbacks and tasks in *copies* of a context, so state initialized lazily
-inside a task can fail to propagate outward — whether an enclosing FlopCountingContext
-sees a task's counts would then depend on task-creation order. Contexts also propagate
-*into* worker threads (`asyncio.to_thread`, executor submissions), which would share
-one mutable counts object across OS threads — the very data race this module exists to
-remove. `threading.local` has exactly one, unambiguous semantic: one independent state
-per OS thread.
+All other code runs rarely, and uses the methods of `THREAD_COUNTER`.
+
+The state is in a `threading.local`, because context variables (`contextvars`) are not separate per thread:
+`asyncio.to_thread` passes them on, so 2 threads could change the same counts. And `asyncio` runs each task
+with a copy of them, so counts that are created inside a task would be missing outside it.
 """
 
 from __future__ import annotations
@@ -73,25 +50,22 @@ from counted_float._core.models import FlopCounts
 
 from .verbosity import FlopCountsWithLogging, Verbosity
 
-# What the `flop_counts` alias may point at: the thread's plain counts (active or the paused
-# sink), or the logging stand-in a verbose thread writes through. Counting sites treat the
-# target as an opaque counts-shaped object, so which one is installed never reaches them.
+# The alias `_TLS.flop_counts` points at 1 of these types. Both have a field per flop type, so code that
+# counts a flop works with either.
 CountsTarget = FlopCounts | FlopCountsWithLogging
 
-# A bare threading.local() rather than a subclass: CPython resolves attribute access on
-# exact threading.local instances through a fast C-level code path, while instances of
-# subclasses fall back to a slower generic lookup. The difference is a few ns per
-# access — which the hot path pays on every counted flop.
+# This is a plain `threading.local()`, because CPython reads the attributes of a subclass more slowly, and
+# every counted flop reads one.
 _TLS = threading.local()
 
 
 def _create_thread_state() -> CountsTarget:
-    """Create the calling thread's counting state; returns the fresh `flop_counts` alias target.
+    """Create the state of the calling thread, and return the object that receives its flops.
 
-    Only called when the calling thread has no state yet: from the facade's `_ensure()`
-    and from hot-path `except AttributeError` handlers. Returning the alias target lets
-    such a handler initialize the state and still count the triggering operation in a
-    single statement. Threads start with counting unpaused and verbosity off.
+    Call this function only when the thread has no state yet. It returns that object so that the code that
+    counts a flop can create the state and count the flop in 1 statement.
+
+    A new thread is not paused, and its verbosity level is OFF.
     """
     _TLS.flop_counts_active = FlopCounts()
     _TLS.flop_counts_inactive = FlopCounts()
@@ -101,23 +75,18 @@ def _create_thread_state() -> CountsTarget:
 
 
 def thread_reporting_level() -> Verbosity:
-    """Return the level at which the calling thread reports uncountable operations right now.
+    """Return the level at which the calling thread reports operations that can't be counted.
 
-    The level is the thread's verbosity, except while the thread's counting is paused, when the
-    level is OFF: paused operations are deliberately uncounted, so reporting them as "could not be
-    counted" would be noise. The pause test mirrors `ThreadLocalFlopCounter.is_active()` —
-    against the inactive sink, the comparison that stays correct with a logging target installed.
+    This is the thread's verbosity level, or OFF while the thread is paused: operations during a pause are not
+    counted on purpose, so there is nothing to report.
 
-    Unlike the facade, this never initializes thread state: it is called from the replacements
-    that surface uncountable `math.*` calls, which any thread in the process may hit, and a
-    thread that never counted holds no state, should not acquire any just for being asked,
-    and reports at OFF.
+    A thread without a state gets OFF, and no state is created for it. The replacements of `math` functions
+    call this function on any thread, also on one that never counts.
     """
     level = getattr(_TLS, "verbosity", Verbosity.OFF)
-    # the pause test runs only for a level other than OFF, where `_TLS.flop_counts` and
-    # `_TLS.flop_counts_inactive` exist:
-    # `_TLS.verbosity` is only set by `_create_thread_state()` or after it ran, and that function
-    # also creates `_TLS.flop_counts` and `_TLS.flop_counts_inactive`
+    # A level other than OFF means that the thread has a state, so `_TLS.flop_counts` and
+    # `_TLS.flop_counts_inactive` exist: `_TLS.verbosity` is only set when the state is created, or after
+    # that.
     if level is Verbosity.OFF or _TLS.flop_counts is _TLS.flop_counts_inactive:
         return Verbosity.OFF
     else:
@@ -125,15 +94,13 @@ def thread_reporting_level() -> Verbosity:
 
 
 class ThreadLocalFlopCounter:
-    """Facade over the *calling thread's* counting state.
+    """A `ThreadLocalFlopCounter` reads and controls the counting of the thread that calls it.
 
-    Every method operates on the calling thread's state only. All methods here are
-    cold-path (see module docstring): they prioritize clarity, going through `_ensure()`
-    plus plain statements. Deliberately, there is no increment API here at all —
-    production counting sites inline their increments instead.
+    It holds no state itself, because each method works on `_TLS`. All threads can therefore share
+    `THREAD_COUNTER`.
 
-    The facade itself is stateless — all state lives on the thread-local `_TLS` — so
-    this single module-level instance is safe to share across threads.
+    It has no method that counts a flop, because a method call is too slow for that (see the module
+    docstring).
     """
 
     # --------------------------------------------------------------------------
@@ -141,7 +108,7 @@ class ThreadLocalFlopCounter:
     # --------------------------------------------------------------------------
     @staticmethod
     def _ensure() -> None:
-        """Get-or-create: initialize the calling thread's state if this is its first access."""
+        """Create the state of the calling thread if it has none yet."""
         try:
             _TLS.flop_counts  # noqa: B018 -- attribute probe: raises AttributeError on first access
         except AttributeError:
@@ -149,14 +116,10 @@ class ThreadLocalFlopCounter:
 
     @staticmethod
     def counts_target_for_verbosity() -> CountsTarget:
-        """Return the object this thread's increments should go to while it is counting.
+        """Return the object that receives the thread's flops while its counting is not paused.
 
-        At every level but INFO that is the thread's own FlopCounts. At INFO it is a
-        FlopCountsWithLogging wrapping those same counts, which logs each increment before
-        applying it.
-
-        A fresh wrapper is built per call, which is cheap: this runs when the target changes — a
-        context entry or exit, a pause, a resume, a reset — never per counted flop.
+        At `Verbosity.INFO`, this is a new `FlopCountsWithLogging` around the thread's counts. At every other
+        level, it is the counts themselves.
         """
         if _TLS.verbosity is not Verbosity.INFO:
             return _TLS.flop_counts_active
@@ -164,40 +127,38 @@ class ThreadLocalFlopCounter:
             return FlopCountsWithLogging(_TLS.flop_counts_active)
 
     def pause(self) -> None:
+        """Pause the counting on the calling thread, until `resume()` or `reset()` is called."""
         self._ensure()
         _TLS.flop_counts = _TLS.flop_counts_inactive
 
     def resume(self) -> None:
+        """Continue the counting on the calling thread after `pause()`."""
         self._ensure()
         _TLS.flop_counts = self.counts_target_for_verbosity()
 
     def reset(self) -> None:
+        """Set all counts of the calling thread to 0, and end a pause."""
         self._ensure()
         _TLS.flop_counts_active.reset()
-        _TLS.flop_counts = self.counts_target_for_verbosity()  # reset also resumes
+        _TLS.flop_counts = self.counts_target_for_verbosity()
 
     def is_active(self) -> bool:
-        """Return whether the calling thread is counting, i.e. not paused.
-
-        The single place that derives this from the alias. Anything else needing the answer
-        calls this rather than comparing targets again: the comparison is against the *inactive*
-        counts, and re-deriving it against the active ones would answer wrongly for a thread
-        whose increments are routed through a logging target.
-        """
+        """Return whether the calling thread is counting, which means that it is not paused."""
         self._ensure()
         return _TLS.flop_counts is not _TLS.flop_counts_inactive
 
     def flop_counts(self) -> FlopCounts:
+        """Return a copy of the calling thread's counts."""
         self._ensure()
-        return _TLS.flop_counts_active.copy()  # single-owner mutation, so the copy is never torn
+        return _TLS.flop_counts_active.copy()  # no other thread changes them, so the copy is consistent
 
     def total_count(self) -> int:
-        """Shorthand for self.flop_counts().total_count()."""
+        """Return the total number of flops that the calling thread has counted."""
         self._ensure()
         return _TLS.flop_counts_active.total_count()
 
     def __getattr__(self, item: str) -> int:
-        # provide shorthand access to the counts
+        """Return the calling thread's count of 1 flop type, as in `THREAD_COUNTER.ADD`."""
         if item in FlopCounts.field_names():
             self._ensure()
             return getattr(_TLS.flop_counts_active, item)
@@ -207,26 +168,24 @@ class ThreadLocalFlopCounter:
     #  Verbosity API
     # --------------------------------------------------------------------------
     def verbosity(self) -> Verbosity:
-        """Return the calling thread's current verbosity level."""
+        """Return the verbosity level of the calling thread."""
         self._ensure()
         return _TLS.verbosity
 
     def set_verbosity(self, level: Verbosity) -> Verbosity:
-        """Set the calling thread's verbosity level.
+        """Set the verbosity level of the calling thread, and return the previous one.
 
         Args:
-            level: Level to switch this thread to.
-
-        Returns:
-            The level that was replaced.
+            level: The new level of this thread. If the thread is paused, it takes effect at the end of the
+                pause.
         """
         self._ensure()
         previous: Verbosity = _TLS.verbosity
         _TLS.verbosity = level
         if self.is_active():
-            _TLS.flop_counts = self.counts_target_for_verbosity()  # paused threads pick it up on resume()
+            _TLS.flop_counts = self.counts_target_for_verbosity()  # resume() does this for a paused thread
         return previous
 
 
-# Cold paths access the calling thread's counter through this module-level instance.
+# All code that doesn't count a flop itself uses this instance.
 THREAD_COUNTER = ThreadLocalFlopCounter()

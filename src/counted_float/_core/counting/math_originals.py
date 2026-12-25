@@ -46,6 +46,7 @@ def _unavailable_stand_in(name: str, minimum_version: str) -> Callable[..., Neve
     """
 
     def stand_in(*args: object, **kwargs: object) -> Never:
+        """Raise the error that names the missing function."""
         raise NotImplementedError(f"math.{name} requires Python {minimum_version} or newer")
 
     return stand_in
