@@ -1,7 +1,7 @@
 """Run a single micro-benchmark contiguously.
 
 All runs of the benchmark follow each other directly, and the number of executions per run is
-adapted until a run takes a target time.
+adapted after each run, toward a target time per run.
 
 Use `InterleavedBenchmarkRunner` for results that will be subtracted from each other: when several
 benchmarks run contiguously, one after the other, a disturbance of the machine can slow down one and

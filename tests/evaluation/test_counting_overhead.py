@@ -12,7 +12,8 @@ from counted_float._core.evaluation import (
     practical_workload,
 )
 from counted_float._core.evaluation.practical_workload import _zero_function
-from counted_float._core.models import FlopType
+from counted_float._core.micro_benchmarking import ContiguousBenchmarkRunner
+from counted_float._core.models import FlopType, MicroBenchmarkResult, SingleRunResult
 
 # golden output for the show() test below; module-level so the wide table rows stay unindented
 _EXPECTED_SHOW_OUTPUT = """\
@@ -37,6 +38,34 @@ def test_evaluate_counting_overhead():
     # Rudimentary test to check the benchmark runs without errors
     result = evaluate_counting_overhead(t_target_sec=0.001)
     result.show()
+
+
+def test_evaluate_counting_overhead_compares_both_variants(monkeypatch):
+    """Each workload runs once per variant, and the report keeps the 2 timings apart."""
+    # --- arrange ----------------------
+    timed_benchmarks = []
+
+    def fake_run(runner: ContiguousBenchmarkRunner) -> MicroBenchmarkResult:
+        """Record the benchmark, and return a timing that is 3 times higher for the counted variant."""
+        in_counting_context = runner.benchmark._in_counting_context
+        timed_benchmarks.append((runner.benchmark.name, in_counting_context))
+        t_nsecs = 3000.0 if in_counting_context else 1000.0
+        run = SingleRunResult(n_executions=1, t_nsecs=t_nsecs, t_cycles=None)
+        return MicroBenchmarkResult(warmup_runs=[], benchmark_runs=[run])
+
+    monkeypatch.setattr(ContiguousBenchmarkRunner, "run", fake_run)
+
+    # --- act --------------------------
+    result = evaluate_counting_overhead(verbose=False)
+
+    # --- assert -----------------------
+    expected = []
+    for row in result.per_flop_type:
+        expected += [(f"{row.flop_type.name} [float]", False), (f"{row.flop_type.name} [CountedFloat]", True)]
+    assert timed_benchmarks == [*expected, ("float", False), ("CountedFloat", True)]
+    for row in result.per_flop_type:
+        assert row.counted_float_time_nsec == pytest.approx(3 * row.float_time_nsec)
+    assert (result.float_time_nsec, result.counted_float_time_nsec) == (1000.0, 3000.0)
 
 
 def test_counted_bisection_registers_the_expected_operation_mix():

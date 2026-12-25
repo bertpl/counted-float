@@ -271,3 +271,30 @@ def test_per_flop_type_loop_counts_only_in_the_counted_variant():
     # --- assert -----------------------
     assert _total_count(counts_after_float) == 0  # the float variant registers nothing
     assert 2 * len(pool_counted) == counts.ADD  # n_executions passes, one ADD per pool element
+
+
+@pytest.mark.parametrize(
+    ("in_counting_context", "expected_type"),
+    [
+        (False, float),
+        (True, CountedFloat),
+    ],
+)
+def test_per_flop_type_loop_opens_its_own_context(in_counting_context: bool, expected_type: type):
+    """Only the counted variant opens a context: without an open one, math.sqrt returns a plain float."""
+    # --- arrange ----------------------
+    result_types = []
+
+    def recording_loop(pool: list[CountedFloat]) -> None:
+        """Record the type that math.sqrt returns for the operand."""
+        result_types.append(type(math.sqrt(pool[0])))
+
+    loop = PerFlopTypeLoop(
+        name="probe", loop=recording_loop, pool=[CountedFloat(1.7)], in_counting_context=in_counting_context
+    )
+
+    # --- act --------------------------
+    loop._run_benchmark(2)
+
+    # --- assert -----------------------
+    assert result_types == [expected_type, expected_type]
