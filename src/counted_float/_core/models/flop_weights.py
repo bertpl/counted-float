@@ -40,9 +40,11 @@ class FlopWeights(JsonReprModel):
         """Return a copy with rounded weights; missing weights stay missing.
 
         Args:
-            mode: "10%" rounds to the nearest of a series of values with at most 2 significant digits, such as
-                1.2 for 1.234 and 120 for 123.4. "nearest_int" rounds to the nearest whole number, but at
-                least 1.
+            mode: How to round.
+
+                - "10%": to the nearest of a series of values with at most 2 significant digits, such as 1.2
+                  for 1.234 and 120 for 123.4
+                - "nearest_int": to the nearest whole number, but at least 1
 
         Raises:
             ValueError: If `mode` is any other value, None included.
@@ -80,8 +82,8 @@ class FlopWeights(JsonReprModel):
     def normalize_keys_and_missing_weights(cls, v: object) -> object:
         """Replace the names of flop types by flop types, and None by NaN.
 
-        This reads back what `serialize_weights` wrote: JSON has no NaN, so pydantic writes a missing weight
-        as null. An unknown name raises a ValueError.
+        This validator reads back what `serialize_weights` wrote: JSON has no NaN, so pydantic writes a
+        missing weight as null. An unknown name raises a ValueError.
         """
         return normalize_flop_type_keyed_dict(v, null_to_nan=True)
 
@@ -137,13 +139,16 @@ class FlopWeights(JsonReprModel):
 
         Args:
             all_flop_weights: The sets of weights, at least 1.
-            fill_missing_data: What happens to a weight that is missing in some of the sets. When True, it is
-                estimated first, from the other weights in its set and the weights of its flop type in the
-                other sets (see `impute_missing_data`). When False, the mean of its flop type is missing too.
-                A flop type without a weight in any set has no mean in either case.
+            fill_missing_data: What happens to a weight that is missing in some of the sets. A flop type
+                without a weight in any set has no mean in either case.
+
+                - True: the weight is estimated first, from the other weights in its set and the weights of
+                  its flop type in the other sets (see `impute_missing_data`).
+                - False: the mean of its flop type is missing too.
 
         Raises:
             ValueError: If there are no sets of weights, or if a weight is negative.
+            ZeroDivisionError: If a weight is 0 while missing weights are estimated.
         """
         # --- prep -------------------------------
         all_flop_weights = list(all_flop_weights)

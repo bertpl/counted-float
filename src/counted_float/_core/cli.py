@@ -73,7 +73,7 @@ def evaluate_overhead() -> None:
 
 
 # This is the old name of `evaluate-overhead`. It is hidden, because only scripts that already use it need it.
-# The name changed, because `benchmark` measures the machine and this command measures the library.
+# The new name leaves out `benchmark`, because that command measures the machine, and this one the library.
 @cli.command(name="benchmark-counted-float", hidden=True)
 @click.pass_context
 def benchmark_counted_float(ctx: click.Context) -> None:

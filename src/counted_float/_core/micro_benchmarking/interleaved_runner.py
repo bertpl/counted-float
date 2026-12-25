@@ -1,8 +1,8 @@
 """This module runs several micro-benchmarks in turn, in short slices.
 
 The results are meant to be subtracted from each other. When benchmarks run one after the other, a disturbance
-of the machine can slow down one of them and not the other. In turns, it slows down all of them about equally,
-so that it cancels in the difference.
+of the machine can slow down one of them and not the other. When they run in turn, the disturbance slows down
+all of them about equally, so that it cancels in the difference.
 """
 
 from __future__ import annotations
@@ -136,8 +136,8 @@ class InterleavedBenchmarkRunner[K]:
        separately.
     5. **Measurement:** the recorded rounds.
 
-    Each round runs the benchmarks in a new random order, so that a periodic disturbance doesn't always hit
-    the same ones.
+    Each round runs the benchmarks in a new random order, so that a periodic disturbance doesn't always
+    slow down the same benchmarks.
     """
 
     N_ROUNDS_CALIBRATION_MAX = 10

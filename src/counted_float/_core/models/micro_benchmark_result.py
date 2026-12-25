@@ -32,7 +32,7 @@ class SingleRunResult(JsonReprModel):
 class Quantiles(JsonReprModel):
     """A `Quantiles` object holds 4 quantiles of a set of measurements.
 
-    `q10` is None in results from before the benchmarks ran interleaved.
+    `q10` is None in results from older versions, which did not run the benchmarks in turn.
     """
 
     q10: float | None = None

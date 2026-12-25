@@ -1,4 +1,4 @@
-"""This module holds the function that runs the flops benchmark, and checks first that its extra is installed."""
+"""This module holds the function that runs the flops benchmark if the `benchmarking` extra is installed."""
 
 from counted_float._core.compatibility import Capability
 from counted_float._core.micro_benchmarking import console, output_quiet

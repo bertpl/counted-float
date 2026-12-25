@@ -1,4 +1,4 @@
-"""This package holds functions that know nothing about flops, for numbers, text and timing."""
+"""This package holds general functions for numbers, text and timing, which don't depend on flops."""
 
 from .formatting import format_latency, format_time_duration
 from .geo_mean import geo_mean

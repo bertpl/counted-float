@@ -14,24 +14,24 @@ class FlopsMicroBenchmark(MicroBenchmark):
     """A `FlopsMicroBenchmark` times 1 probe, which is a compiled loop over an array of input values.
 
     The probe reads the array `in_f`, and writes its results to `out_f`, so that the compiler can't remove the
-    work. 1 execution is 1 pass over the whole array.
+    work. One execution is 1 pass over the whole array.
 
-    `flops_probes` and the array size are chosen for these reasons:
+    The code of the probes, in the module `flops_probes`, and the array size are chosen for these reasons:
 
     - **Scalar instructions:** the probes use no vector instructions, because the cost model prices scalar
       operations.
     - **Dependent operations:** each iteration needs the result of the previous one. Otherwise, the CPU would
       execute several of them at the same time, and the loop would not measure the latency of an operation.
     - **Array size:** a large array makes the time outside the loop negligible. A small one fits in the L1
-      data cache, so that the speed of the memory doesn't matter. The 3 arrays of 1000 values take 24 KB
-      together.
+      data cache, so that the speed of the memory doesn't matter. With 1000 values each, the arrays `in_f`,
+      `out_f` and `out_i` take 24 KB together.
 
     The timings are not accurate in absolute terms, because the speed of real code also depends on branches
     and memory access. They are meant for the relative costs of the flop types.
     """
 
-    # Each benchmark creates this number of input arrays in advance, and its slices use them in turn.
-    # Different inputs are then possible without the time to create an array before each slice.
+    # Each benchmark creates this number of input arrays in advance, and its slices use them in turn. The
+    # inputs then differ between rounds, and no time is spent on creating an array before each slice.
     INPUT_POOL_SIZE = 4
 
     def __init__(self, name: str, size: int, array_init: ArrayGenerator, f: Callable[..., object]) -> None:
@@ -40,7 +40,7 @@ class FlopsMicroBenchmark(MicroBenchmark):
         Args:
             name: Name of the benchmark, for printing.
             size: Number of values in each array.
-            array_init: The generator of the input values.
+            array_init: The array generator that creates the input values.
             f: The probe. It is called with the number of executions, the array size, and the arrays `in_f`,
                 `out_f` and `out_i`.
         """

@@ -7,9 +7,9 @@ A capability is a part of this package that needs an extra, such as `pip install
 installed `counted-float`, so a package that is added to an extra needs no change here. A test checks that the
 members of `Capability` are the extras in the metadata.
 
-The check looks for installed packages, and doesn't import them. The metadata holds the name under which a
-package is installed, such as `py-cpuinfo`, and not the name to import, such as `cpuinfo`. A package that is
-installed but broken therefore counts as available. How a package was installed doesn't matter.
+The check looks for installed packages, and doesn't import them. An import would need the name to import, such
+as `cpuinfo`, but the metadata only holds the name to install, such as `py-cpuinfo`. A package that is
+installed but broken therefore counts as available.
 """
 
 import re

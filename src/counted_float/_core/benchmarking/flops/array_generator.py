@@ -14,8 +14,11 @@ import numpy as np
 class ArrayGenerator(ABC):
     """An array generator creates arrays of random values between 2 limits.
 
-    The values are balanced (see `_random_balanced_values`), because some probes add or multiply them all, one
-    after the other. With a suitable range, the sum or product of the values so far then stays bounded.
+    The values are balanced: high and low values compensate each other, so that their mean is the middle of
+    the range, or their geometric mean for a logarithmic range.
+
+    Some probes add or multiply all values, one after the other. With a suitable range, the sum or product of
+    the values so far then stays bounded.
     """
 
     # --------------------------------------------------------------------------
@@ -63,7 +66,7 @@ class ArrayGeneratorLinear(ArrayGenerator):
 
     def new_array(self, size: int, rng: random.Random | None = None) -> np.ndarray:
         """Return a new array; see `ArrayGenerator.new_array`."""
-        uniform_values = 0.5 * (1.0 + _random_balanced_values(size, rng))  # balanced values between 0 and 1
+        uniform_values = 0.5 * (1.0 + _random_balanced_values(size, rng))  # these balanced values lie between 0 and 1
         return self.min_value + uniform_values * (self.max_value - self.min_value)
 
 
@@ -83,7 +86,7 @@ class ArrayGeneratorLog(ArrayGenerator):
 
     def new_array(self, size: int, rng: random.Random | None = None) -> np.ndarray:
         """Return a new array; see `ArrayGenerator.new_array`."""
-        uniform_values = 0.5 * (1.0 + _random_balanced_values(size, rng))  # balanced values between 0 and 1
+        uniform_values = 0.5 * (1.0 + _random_balanced_values(size, rng))  # these balanced values lie between 0 and 1
         return self.min_value * (self.max_value / self.min_value) ** uniform_values
 
 

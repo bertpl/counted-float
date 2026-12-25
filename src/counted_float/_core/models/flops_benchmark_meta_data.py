@@ -14,9 +14,9 @@ from .base import JsonReprModel
 class BenchmarkSettings(JsonReprModel):
     """These are the settings of a run of the flops benchmark.
 
-    Only `array_size` is required, and unknown keys are ignored. Files from before the benchmarks ran
-    interleaved can therefore still be read: they lack some of these settings, and have others that no longer
-    exist.
+    Only `array_size` is required, and unknown keys are ignored. Files from older versions, which did not run
+    the probes in turn, can therefore still be read: they lack some of these settings, and have others that
+    this model doesn't define.
     """
 
     array_size: int

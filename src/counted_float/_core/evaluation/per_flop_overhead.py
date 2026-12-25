@@ -9,8 +9,8 @@ The difference is the overhead of counting. Both times include the time of the l
 The counted loops run inside a `FlopCountingContext`, because `math` functions only count while a context is
 open. Operators would count without one, but users run them in a context too.
 
-The input values avoid the constants that make an operation cheaper, such as a divisor of 2. The only
-exception is EXP10, because `10.0 ** x` is the only operation that counts it, and 10.0 is such a constant.
+The input values avoid the constants for which a cheaper flop type is counted, such as a divisor of 2. The only
+exception is the constant 10.0 in `10.0 ** x`, because no other operation counts as EXP10.
 """
 
 from __future__ import annotations
@@ -418,7 +418,7 @@ def _all_loop_specs() -> list[FlopTypeLoopSpec]:
     The list includes flop types that this Python version can't measure; `per_flop_type_specs` leaves them
     out.
     """
-    generic = (1.1, 2.9)  # these limits suit most functions
+    generic = (1.1, 2.9)  # most functions accept these values, and none of them is 0, 1 or 2
     open_unit = (-0.9, 0.9)  # asin, acos and atanh need values between -1 and 1
     return [
         FlopTypeLoopSpec(FlopType.ABS, "abs(x)", _loop_abs, _unary_pool(*generic)),
@@ -510,7 +510,7 @@ def per_flop_type_specs() -> list[FlopTypeLoopSpec]:
 class PerFlopTypeLoop(MicroBenchmark):
     """This benchmark times the loop of 1 flop type.
 
-    1 execution is 1 pass over the pool. The `FlopCountingContext` is opened inside the timed code, which
+    One execution is 1 pass over the pool. The `FlopCountingContext` is opened inside the timed code, which
     takes little time compared with a run.
     """
 

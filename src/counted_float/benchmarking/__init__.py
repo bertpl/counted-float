@@ -1,7 +1,8 @@
 """This package measures what each type of flop costs on this machine; that needs the `benchmarking` extra.
 
 `run_counted_float_benchmark` is a deprecated name of `evaluate_counting_overhead` in
-`counted_float.evaluation`. It moved, because it measures this library and not the machine.
+`counted_float.evaluation`. That function is not in this package, because it measures this library and not the
+machine.
 """
 
 import warnings
@@ -30,8 +31,8 @@ def __getattr__(name: str) -> object:
             DeprecationWarning,
             stacklevel=2,
         )
-        # The name is added to this module, so that Python doesn't call this function again and the warning
-        # comes only once. `from ... import` would look the name up twice.
+        # The name is added to this module, so that Python doesn't call this function again. Otherwise,
+        # `from ... import` would issue the warning twice, because it looks the name up twice.
         globals()[name] = evaluate_counting_overhead
         return evaluate_counting_overhead
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

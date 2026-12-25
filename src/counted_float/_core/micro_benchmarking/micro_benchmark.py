@@ -13,7 +13,7 @@ from counted_float._core.utils import Timer, convert_nsecs_to_cycles
 class MicroBenchmark(ABC):
     """A micro-benchmark defines what is timed; a runner defines how often and when.
 
-    A child class implements `_run_benchmark`, the code to time. It overrides a preparation hook only when it
+    A subclass implements `_run_benchmark`, the code to time. It overrides a preparation hook only when it
     has something to prepare; the time spent in the hooks is not part of a result.
 
     Each runner calls a different method of this class for 1 prepared, timed run:
@@ -86,6 +86,11 @@ class MicroBenchmark(ABC):
         The default calls `_prepare_benchmark`. A subclass that creates its arrays in `prepare_suite`
         overrides this with something faster, such as selecting 1 of these arrays, so that little time passes
         between the slices.
+
+        Args:
+            n_executions: Number of executions in the slice.
+            round_index: Number of the round, which restarts at 0 in each phase. A subclass can use it to vary
+                the input between rounds.
         """
         self._prepare_benchmark(n_executions)
 

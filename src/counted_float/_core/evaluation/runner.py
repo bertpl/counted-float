@@ -11,12 +11,12 @@ from .results import CountingOverheadResults, ExcludedFlopType, PerFlopTypeOverh
 def evaluate_counting_overhead(t_target_sec: float = 0.1, verbose: bool = True) -> CountingOverheadResults:
     """Measure how much slower code runs with `CountedFloat` values than with plain floats.
 
-    This measures the overhead of each flop type in a loop of its own, and then that of a practical workload,
-    a bisection.
+    The evaluation measures the overhead of each flop type in a loop of its own, and then that of a practical
+    workload, a bisection.
 
     Args:
-        t_target_sec: Target time per timed run, in seconds. The evaluation makes about 2000 runs, so it takes
-            about 3 minutes with the default.
+        t_target_sec: Target time per timed run, in seconds. Each flop type takes many runs, so the evaluation
+            takes a few minutes with the default.
         verbose: Whether to print the progress.
     """
     with output_quiet(not verbose):

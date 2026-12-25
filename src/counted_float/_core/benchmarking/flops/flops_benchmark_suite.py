@@ -73,8 +73,10 @@ class FlopsBenchmarkSuite:
         the machine cancels when a latency formula subtracts the timing of one probe from that of another.
 
         The timing of a probe is the 10% quantile (q10) of its slices. Other programs can only make a slice
-        slower, so a low quantile is close to the undisturbed time. The minimum is not used, because a single
-        CPU frequency that is read too low would make 1 slice look too fast in cycles.
+        slower, so a low quantile is close to the undisturbed time.
+
+        The minimum is not used, because the number of cycles is computed from the CPU frequency: a single
+        frequency that is read too low would make 1 slice look too fast.
 
         Progress is printed to the shared benchmark console, which `output_quiet` silences.
 

@@ -55,7 +55,8 @@ def flops_probe_specs() -> list[ProbeSpec]:
         ProbeSpec(FBT.ADD_SQRT, probes.f_add_sqrt, ArrayGenerator.lin_range(0.0, 1e16)),
         ProbeSpec(FBT.ADD_CBRT, probes.f_add_cbrt, ArrayGenerator.lin_range(-1e16, 1e16)),
         # Each exp probe computes a log first, and has the range of the log probe, so that the cost of the log
-        # cancels. The log probes took equally long for inputs of 2 to 1000 and of 1e10 to 1e100.
+        # cancels. The choice of the range is not critical: the log probes took equally long for inputs of 2
+        # to 1000 and of 1e10 to 1e100.
         ProbeSpec(FBT.ADD_LOG, probes.f_add_log, ArrayGenerator.lin_range(1e10, 1e100)),
         ProbeSpec(FBT.ADD_LOG_EXP, probes.f_add_log_exp, ArrayGenerator.lin_range(1e10, 1e100)),
         ProbeSpec(FBT.ADD_LOG2, probes.f_add_log2, ArrayGenerator.lin_range(1e10, 1e100)),
@@ -63,9 +64,10 @@ def flops_probe_specs() -> list[ProbeSpec]:
         ProbeSpec(FBT.ADD_LOG10, probes.f_add_log10, ArrayGenerator.lin_range(1e10, 1e100)),
         ProbeSpec(FBT.ADD_LOG10_EXP10, probes.f_add_log10_exp10, ArrayGenerator.lin_range(1e10, 1e100)),
         # sin/cos/tan: these inputs measure the general case, because the probes took equally long for ranges
-        # from +/-16 to +/-1e4. With +/-2, the latency would be too low, because small arguments don't have to
-        # be reduced to a base interval first. With +/-1e6, it would be too high, because that reduction is
-        # slower for huge arguments.
+        # from +/-16 to +/-1e4. Other ranges would give a wrong latency:
+        # - With +/-2, it would be too low, because small arguments don't have to be reduced to a base
+        #   interval first.
+        # - With +/-1e6, it would be too high, because that reduction is slower for huge arguments.
         #
         # The asin and acos probes compute a sin first, and have its range, so that the cost of the sin
         # cancels.
@@ -115,12 +117,13 @@ def flops_probe_specs() -> list[ProbeSpec]:
         ProbeSpec(FBT.ADD_GAMMABASE_GAMMA, probes.f_add_gammabase_gamma, ArrayGenerator.lin_range(-1e6, 1e6)),
         ProbeSpec(FBT.ADD_GAMMABASE_LGAMMA, probes.f_add_gammabase_lgamma, ArrayGenerator.lin_range(-1e6, 1e6)),
         # erf/erfc: for large arguments, beyond about 6 for erf and 27 for erfc, the functions return a
-        # constant without computing it. erf is also faster below about 0.5.
+        # constant without computing it. erf is also faster below about 0.5. The inputs therefore lie between
+        # these limits.
         ProbeSpec(FBT.ADD_ERF, probes.f_add_erf, ArrayGenerator.lin_range(0.5, 2.0)),
         ProbeSpec(FBT.ADD_ERFC, probes.f_add_erfc, ArrayGenerator.lin_range(0.5, 2.5)),
         # pow: each iteration raises the result of the previous one to the power of an input. The result stays
-        # bounded, because the geometric mean of the inputs is 1. The probes took equally long for inputs of
-        # 0.5 to 2 and of 0.1 to 10.
+        # bounded, because the geometric mean of the inputs is 1. The width of the range is not critical: the
+        # probes took equally long for inputs of 0.5 to 2 and of 0.1 to 10.
         ProbeSpec(FBT.POW, probes.f_pow, ArrayGenerator.log_range(0.1, 10.0)),
         ProbeSpec(FBT.POW_POW, probes.f_pow_pow, ArrayGenerator.log_range(0.1, 10.0)),
         ProbeSpec(FBT.SUB, probes.f_sub, ArrayGenerator.lin_range(-1e16, 1e16)),

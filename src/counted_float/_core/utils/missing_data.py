@@ -1,4 +1,9 @@
-"""This module estimates the missing values of a matrix from the other values."""
+"""This module estimates the missing values of a matrix from the other values.
+
+Each row and each column gets a factor, and the estimate of a value is the product of its 2 factors. The
+factors are fitted to the known values in steps. Each step multiplies the factors by corrections, until all
+corrections are almost 1.
+"""
 
 import math
 import sys
@@ -6,13 +11,13 @@ import warnings
 
 from .geo_mean import geo_mean
 
-# This is the largest number of steps in which `impute_missing_data` fits the factors. It only needs that many
-# when few values connect the rows and columns, and then issues a warning.
+# `impute_missing_data` stops after this number of steps, and then issues a warning. That only happens when
+# few rows and columns have known values in common.
 _MAX_ITER = 250
 
 
 def _reachable_tolerance(n_rows: int, n_cols: int) -> float:
-    """Return a tolerance that the fit can reach despite rounding errors.
+    """Return how close to 1 all corrections can get despite rounding errors.
 
     A correction is the geometric mean of at most 1 full row or column, so its rounding error grows with the
     size of the matrix. A constant tolerance would be too large for a small matrix, or out of reach for a
@@ -62,8 +67,8 @@ def impute_missing_data(data: list[list[float]]) -> list[list[float]]:
     possible to each known value. A missing value then becomes the product of its 2 factors.
 
     - A missing value stays missing if its row or its column has no known value.
-    - If the known values form groups that share no row and no column, the factors of 1 group say nothing
-      about those of another. An estimate in the row of 1 group and the column of another is then meaningless.
+    - If the known values form groups that share no row and no column, the factors of 1 group are unrelated to
+      those of another. An estimate in the row of 1 group and the column of another is then meaningless.
 
     Args:
         data: The matrix as a list of rows, with NaN for each missing value. All other values must be
@@ -88,8 +93,11 @@ def impute_missing_data(data: list[list[float]]) -> list[list[float]]:
 
     for _i in range(_MAX_ITER):
         # Each step fits the row factors to the current column factors, and then the column factors to the new
-        # row factors. Each of these fits is exact, so the result improves with every step. Computing both
-        # corrections from the same factors would correct a common scale twice, and make the steps overshoot.
+        # row factors. Each of these fits is exact, so the result improves with every step.
+        #
+        # The column corrections need the new row factors. Suppose that all estimates are too small by the
+        # same factor: computing both corrections from the old factors would apply that factor twice, and the
+        # estimates would become too large.
         c_row_correct = _axis_corrections(data, c_rows, c_cols)
         c_rows = [c * correction for c, correction in zip(c_rows, c_row_correct, strict=True)]
         c_col_correct = _axis_corrections(transposed, c_cols, c_rows)

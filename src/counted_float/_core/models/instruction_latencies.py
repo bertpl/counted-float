@@ -150,7 +150,8 @@ class InstructionLatencies_ARM(JsonReprModel):  # noqa: N801 -- established publ
 class InstructionLatencies(JsonReprModel):
     """An `InstructionLatencies` object holds the instruction latencies of 1 CPU, from 1 publisher.
 
-    The field `architecture` of the latencies tells which of the 2 models a file contains.
+    The field `architecture` of the latencies tells whether a file contains an `InstructionLatencies_SSE2` or
+    an `InstructionLatencies_ARM`.
     """
 
     notes: list[str] | None = [""]  # noqa: RUF012 -- pydantic deep-copies field defaults per instance

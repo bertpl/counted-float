@@ -16,8 +16,8 @@ class JsonReprModel(BaseModel):
 
     def __str__(self) -> str:
         """Return the model as indented JSON, with a readable label for each flop type."""
-        # `FlopWeights` and `FlopsBenchmarkResults` read this context, and then use the labels of the flop
-        # types as keys. Files hold the names of the flop types.
+        # `serialize_flop_type_keyed_dict` reads this context, and then uses the labels of the flop types as
+        # keys
         return self.model_dump_json(indent=4, context={"display": True})
 
     def show(self) -> None:

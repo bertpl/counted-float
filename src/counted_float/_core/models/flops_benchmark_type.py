@@ -34,16 +34,14 @@ class FlopsBenchmarkType(StrEnum):
     ADD_ATAN = "add_atan"
     ADD_ATAN2 = "add_atan2"
     ADD_HYPOT = "add_hypot"
-    # These 2 probes compute a `hypot` of 2 and of 8 coordinates that scales them to avoid overflow.
-    # HYPOT_XARG follows from their difference, and HYPOT from ADD_HYPOT, which calls the C library.
+    # These 2 probes compute the `hypot` of 2 and of 8 coordinates, and scale the coordinates to avoid
+    # overflow. ADD_HYPOT calls the C library.
     ADD_HYPOT_SCALED2 = "add_hypot_scaled2"
     ADD_HYPOT_SCALED8 = "add_hypot_scaled8"
-    # These 2 probes compute a distance in 2 and in 8 dimensions, with the same scaling. DIST follows from the
-    # first one, and DIST_XARG from their difference.
+    # These 2 probes compute a distance in 2 and in 8 dimensions, with the same scaling.
     ADD_DIST2 = "add_dist2"
     ADD_DIST8 = "add_dist8"
     # These 2 probes run CPython's extended-precision algorithm for `math.sumprod` on 2 and on 8 elements.
-    # SUMPROD follows from the first one, and SUMPROD_XELEM from their difference.
     ADD_SUMPROD2 = "add_sumprod2"
     ADD_SUMPROD8 = "add_sumprod8"
     ADD_LOG1P = "add_log1p"
@@ -57,8 +55,9 @@ class FlopsBenchmarkType(StrEnum):
     ADD_ACOSH_COSH = "add_acosh_cosh"
     ADD_HALFSIN = "add_halfsin"
     ADD_HALFSIN_ATANH = "add_halfsin_atanh"
-    # This probe computes 1.5 + 0.5*sin(x), a value between 1 and 2. The next 2 probes pass that value to
-    # gamma or lgamma, so that the results can't grow until they overflow.
+    # This probe computes 1.5 + 0.5*sin(x), a value between 1 and 2. ADD_GAMMABASE_GAMMA and
+    # ADD_GAMMABASE_LGAMMA pass that value to gamma or lgamma, so that the results can't grow until they
+    # overflow.
     ADD_GAMMABASE = "add_gammabase"
     ADD_GAMMABASE_GAMMA = "add_gammabase_gamma"
     ADD_GAMMABASE_LGAMMA = "add_gammabase_lgamma"

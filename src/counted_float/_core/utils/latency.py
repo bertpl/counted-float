@@ -1,7 +1,7 @@
 """This module converts nanoseconds to clock cycles."""
 
 # This value is used when the clock frequency of the machine can't be read. At 1000 MHz, 1 cycle takes 1 ns,
-# so the "cycles" are nanoseconds, and only the ratios between them are right. The callers warn about that.
+# so the "cycles" are nanoseconds, and only the ratios between them are right.
 FALLBACK_CPU_FREQ_MHZ = 1000
 
 

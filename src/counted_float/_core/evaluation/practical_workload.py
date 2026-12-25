@@ -1,10 +1,9 @@
 """This module defines the practical workload: a bisection that finds the root of `lgamma(x)` minus a constant.
 
-The overhead of counting differs per flop type. A bisection shows it for code with a mix of them: each
-iteration computes a midpoint, compares, and calls `math.lgamma` once.
+The overhead of counting differs per flop type. A bisection shows the overhead for code with a mix of flop
+types: each iteration computes a midpoint, compares, and calls `math.lgamma` once.
 
-`lgamma` increases for x >= 2, so there is exactly 1 root between the limits below. `gamma` increases too, but
-overflows for x above about 171.
+`lgamma` increases for x >= 2, so there is exactly 1 root between `_BRACKET_LO` and `_BRACKET_HI`.
 """
 
 import math
@@ -17,12 +16,11 @@ _BRACKET_LO = 2.0
 _BRACKET_HI = 100.0
 _LGAMMA_TARGET = 10.0
 
-# The printed report uses this text to describe the workload.
 PRACTICAL_WORKLOAD_LABEL = f"bisection of lgamma(x) - {_LGAMMA_TARGET} on [{_BRACKET_LO}, {_BRACKET_HI}]"
 
 
 def _zero_function(x: float) -> float:
-    """Return the function of which the bisection finds the root."""
+    """Return `lgamma(x)` minus the constant, which is 0 at the root."""
     return math.lgamma(x) - _LGAMMA_TARGET
 
 

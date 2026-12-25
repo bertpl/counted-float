@@ -7,17 +7,17 @@ import math
 #  CPU frequencies
 # ==================================================================================================
 def get_cpu_frequency_mhz_min() -> float | None:
-    """Return the lowest CPU frequency in MHz, or None if psutil doesn't know it."""
+    """Return the lowest CPU frequency in MHz, or None if psutil can't determine it."""
     return _get_psutil_cpu_freq_attribute_mhz("min")
 
 
 def get_cpu_frequency_mhz_max() -> float | None:
-    """Return the highest CPU frequency in MHz, or None if psutil doesn't know it."""
+    """Return the highest CPU frequency in MHz, or None if psutil can't determine it."""
     return _get_psutil_cpu_freq_attribute_mhz("max")
 
 
 def get_cpu_frequency_mhz_current() -> float | None:
-    """Return the current CPU frequency in MHz, or None if psutil doesn't know it."""
+    """Return the current CPU frequency in MHz, or None if psutil can't determine it."""
     return _get_psutil_cpu_freq_attribute_mhz("current")
 
 
