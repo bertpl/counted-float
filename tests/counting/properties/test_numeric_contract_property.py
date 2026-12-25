@@ -11,6 +11,7 @@ The operators, the conversions to int and `round` are covered here; the golden c
 patched `math.*` functions.
 """
 
+import itertools
 import math
 import operator
 from collections.abc import Callable
@@ -31,6 +32,8 @@ _finite = st.floats(allow_nan=False, allow_infinity=False, width=64)
 # operators whose result is a (contagious) float
 _ARITHMETIC = [operator.add, operator.sub, operator.mul, operator.truediv, operator.floordiv, operator.mod]
 _COMPARISONS = [operator.eq, operator.ne, operator.lt, operator.le, operator.gt, operator.ge]
+# random floats rarely hit these values, and code with a shortcut for one of them can lose the result type
+_SPECIAL_OPERANDS = [0.0, -0.0, 1.0, -1.0, 2.0]
 _CONVERSIONS_TO_INT = [int, math.floor, math.ceil, math.trunc, round]
 
 
@@ -90,6 +93,29 @@ def test_arithmetic_with_only_the_right_operand_counted_matches_float(op: Callab
     """With a plain left operand, a reflected operator such as `__rsub__` gives the value or error of a plain float."""
     # --- act / assert -----------------
     _assert_outcomes_match(plain=_outcome(op, x, y), counted=_outcome(op, x, CountedFloat(y)))
+
+
+@pytest.mark.parametrize(("is_x_counted", "is_y_counted"), [(True, False), (False, True), (True, True)])
+@pytest.mark.parametrize("op", [*_ARITHMETIC, divmod, operator.pow])
+def test_arithmetic_with_special_operands_matches_float_and_stays_counted(
+    op: Callable, is_x_counted: bool, is_y_counted: bool
+) -> None:
+    """Special operands and equal operands give the value or error of a plain float, and a `CountedFloat` as result."""
+    for x, y in itertools.product(_SPECIAL_OPERANDS, repeat=2):
+        # --- arrange ----------------------
+        left = CountedFloat(x) if is_x_counted else x
+        right = CountedFloat(y) if is_y_counted else y
+
+        # --- act --------------------------
+        kind, value = _outcome(op, left, right)
+
+        # --- assert -----------------------
+        _assert_outcomes_match(plain=_outcome(op, x, y), counted=(kind, value))
+        if kind == "ok":
+            # `x ** 0.0` and `1.0 ** y` don't depend on the counted operand, so they give a plain 1.0
+            is_constant = op is operator.pow and ((y == 0.0 and not is_y_counted) or (x == 1.0 and not is_x_counted))
+            results = value if isinstance(value, tuple) else (value,)
+            assert {type(result) for result in results} == {float if is_constant else CountedFloat}, (x, y)
 
 
 @pytest.mark.parametrize("op", _ARITHMETIC)
@@ -157,6 +183,19 @@ def test_unary_operators_match_float(x: float) -> None:
     for plain, counted in [(-x, -CountedFloat(x)), (+x, +CountedFloat(x)), (abs(x), abs(CountedFloat(x)))]:
         assert _values_match(plain, counted)
         assert isinstance(counted, CountedFloat)
+
+
+# ==================================================================================================
+#  Hash
+# ==================================================================================================
+@settings(deadline=None)
+@given(x=st.floats(allow_nan=False))  # the hash of a NaN depends on the object, not on its value
+@example(x=0.0)
+@example(x=-1.0)  # Python replaces a hash of -1 by -2, because -1 reports an error in its C code
+def test_hash_matches_float(x: float) -> None:
+    """A `CountedFloat` has the hash of the plain float, so both find the same entry of a dict."""
+    # --- act / assert -----------------
+    assert hash(CountedFloat(x)) == hash(x)
 
 
 # ==================================================================================================

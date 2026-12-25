@@ -21,6 +21,7 @@ CF = CountedFloat
 # fmt: off
 ROWS: list[CorpusRow] = [
     row("B1",  "math.sqrt(num(2.0))",                    {"SQRT": 1},     CF,    R_RULES, R_PORT),
+    row("B1",  "math.sqrt(num(0.0))",                    {"SQRT": 1},     CF,    R_RULES),
     row("B2",  "math.cbrt(num(2.0))",                    {"CBRT": 1},     CF,    R_RULES),
     row("B3",  "math.exp(num(0.5))",                     {"EXP": 1},      CF,    R_RULES),
     row("B3",  "math.exp(num(710.0))",                   {},              OverflowError, R_RECORDS),
@@ -31,6 +32,7 @@ ROWS: list[CorpusRow] = [
     row("B6",  "math.log1p(num(0.5))",                   {"LOG1P": 1},    CF,    R_RULES),
     row("B6",  "math.log1p(num(-2.0))",                  {},              ValueError, R_RECORDS),
     row("B7",  "math.log2(num(8.0))",                    {"LOG2": 1},     CF,    R_RULES),
+    row("B7",  "math.log2(num(1.0))",                    {"LOG2": 1},     CF,    R_RULES),
     row("B7",  "math.log2(num(-1.0))",                   {},              ValueError, R_RECORDS),
     row("B8",  "math.log10(num(100.0))",                 {"LOG10": 1},    CF,    R_RULES),
     row("B8",  "math.log10(num(-1.0))",                  {},              ValueError, R_RECORDS),
