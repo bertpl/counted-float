@@ -18,12 +18,15 @@ class FlopsMicroBenchmark(MicroBenchmark):
 
     The code of the probes, in the module `flops_probes`, and the array size are chosen for these reasons:
 
-    - **Scalar instructions:** the probes use no vector instructions, because the cost model prices scalar
-      operations.
+    - **Scalar instructions:** the loops are written so that the compiler can't process several elements at
+      once, because the cost model prices scalar operations.
     - **Dependent operations:** each iteration needs the result of the previous one. Otherwise, the CPU would
       execute several of them at the same time, and the loop would not measure the latency of an operation.
     - **Array size:** a large array makes the time outside the loop negligible. A small one fits in the L1
       data cache, so that the speed of the memory doesn't matter.
+
+    The probe BASELINE is an exception to the first 2: it only stores a constant, and no latency is computed
+    from it.
 
     The timings are not accurate in absolute terms, because the speed of real code also depends on branches
     and memory access. They are meant for the relative costs of the flop types.

@@ -42,7 +42,7 @@ class FlopWeights(JsonReprModel):
         Args:
             mode: How to round.
 
-                - "10%": to the nearest of a series of values with at most 2 significant digits, such as 1.2
+                - "10%": to the closest of a series of values with at most 2 significant digits, such as 1.2
                   for 1.234 and 120 for 123.4
                 - "nearest_int": to the nearest whole number, but at least 1
 

@@ -39,10 +39,10 @@ SIMPLE_MATH_REPLACEMENTS = {
 def _names_without_docstring(source: str) -> Iterator[str]:
     """Yield the qualified name of each function and class without a docstring.
 
-    The search leaves out 2 kinds of functions:
+    The search leaves out 2 kinds of definitions:
 
-    - Special methods, such as `__enter__`: Python defines what they do.
-    - Functions inside another function: only that function uses them.
+    - Special methods, such as `__enter__`: Python defines when they are called.
+    - Functions and classes inside a function: only that function uses them.
     """
 
     def names_without_docstring_in(node: ast.Module | ast.ClassDef, prefix: str) -> Iterator[str]:
@@ -53,7 +53,7 @@ def _names_without_docstring(source: str) -> Iterator[str]:
             child = pending_nodes.pop(0)
             if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
                 is_special_method = child.name.startswith("__") and child.name.endswith("__")
-                if not is_special_method and ast.get_docstring(child) is None:
+                if not is_special_method and not ast.get_docstring(child):
                     yield prefix + child.name
                 if isinstance(child, ast.ClassDef):
                     yield from names_without_docstring_in(child, prefix=f"{prefix}{child.name}.")
@@ -110,6 +110,7 @@ def test_an_exempt_module_needs_its_exemption(module):
         ('class A:\n    """An A."""\n    def __init__(self):\n        pass', []),
         ('def f():\n    """Do it."""\n    def g():\n        pass', []),
         ("def f():\n    # a comment is not a docstring\n    pass", ["f"]),
+        ('def f():\n    """ """', ["f"]),
     ],
 )
 def test_names_without_docstring_are_found(source, expected):

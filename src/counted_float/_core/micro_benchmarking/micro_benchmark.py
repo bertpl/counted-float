@@ -39,7 +39,7 @@ class MicroBenchmark(ABC):
     def run_once(self, n_executions: int) -> SingleRunResult:
         """Call `_prepare_benchmark`, then time 1 call of `_run_benchmark` with `n_executions` executions.
 
-        The result holds the elapsed time only, no cpu cycles.
+        The result holds the elapsed time only, no clock cycles.
         """
         self._prepare_benchmark(n_executions)
         with Timer() as t:
@@ -54,7 +54,7 @@ class MicroBenchmark(ABC):
         """Call `prepare_slice`, then time 1 call of `_run_benchmark` with `n_executions` executions.
 
         `round_index` counts the runner's rounds and restarts at 0 in each phase; `prepare_slice` can use
-        it to vary the input between rounds. When `cpu_freq_mhz` is None, the result holds no cpu cycles.
+        it to vary the input between rounds. When `cpu_freq_mhz` is None, the result holds no clock cycles.
         """
         self.prepare_slice(n_executions, round_index)
         with Timer() as t:

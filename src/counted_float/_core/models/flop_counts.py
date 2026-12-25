@@ -17,8 +17,10 @@ class FlopCounts:
     """A `FlopCounts` object holds the number of counted flops per flop type.
 
     Counting adds to these numbers at every counted operation, so each flop type has a field of its own:
-    adding to a field is faster than adding to an entry of a dict. For the same reason, this class is not a
-    pydantic model like `FlopWeights`.
+    adding to a field is faster than adding to an entry of a dict.
+
+    Unlike `FlopWeights`, this class is not a pydantic model, because the package doesn't read counts from
+    files or write them to files.
     """
 
     # --------------------------------------------------------------------------
@@ -170,8 +172,9 @@ class FlopCounts:
     def note(self, rationale: str) -> None:
         """Do nothing with the explanation of the next flop.
 
-        The code that counts a flop calls this method at every verbosity level. Only `FlopCountsWithLogging`,
-        which takes the place of this class at `Verbosity.INFO`, prints the explanation.
+        Code that counts a flop by a rule that is not obvious calls this method first, at every verbosity
+        level. Only `FlopCountsWithLogging`, which takes the place of this class at `Verbosity.INFO`, prints
+        the explanation.
 
         Args:
             rationale: Short explanation of the rule that decides which flop is counted. Pass a constant

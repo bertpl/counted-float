@@ -62,7 +62,8 @@ def round_number(value: float, mode: RoundingMode | None) -> float:
 
     - None: the number itself
     - "nearest_int": the nearest whole number
-    - "10%": the nearest of the values in `__ALLOWED_10PERC_ROUNDING_VALUES`, multiplied by a power of 10
+    - "10%": the closest of the values in `__ALLOWED_10PERC_ROUNDING_VALUES`, multiplied by a power of 10. The
+      closest value is the one whose ratio to the number is closest to 1.
 
     Raises:
         ValueError: If `mode` is neither None nor a supported rounding mode.
@@ -86,6 +87,10 @@ def round_number(value: float, mode: RoundingMode | None) -> float:
 
 
 def _round_to_log_nearest(value: float, candidate_values: list[float]) -> float:
-    """Return the candidate with the smallest relative difference from the value; all numbers must be positive."""
+    """Return the candidate whose logarithm is closest to that of the value.
+
+    This is the candidate whose ratio to the value is closest to 1, where a ratio of 2 is as far from 1 as a
+    ratio of 1/2. All numbers must be positive.
+    """
     log_value = math.log(value)
     return min(candidate_values, key=lambda cand: abs(math.log(cand) - log_value))

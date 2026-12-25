@@ -129,9 +129,8 @@ def estimate_flop_latencies(q10s: Mapping[FlopsBenchmarkType, float]) -> dict[Fl
 def floor_latencies(latencies: Mapping[FlopType, float]) -> dict[FlopType, float]:
     """Raise every latency below `MIN_LATENCY_ADD_FRACTION` times the ADD latency to that minimum.
 
-    All returned latencies are positive, so that flop weights can be computed from them: a geometric mean with a
-    negative weight would be a complex number. When the ADD latency itself is not positive, the minimum is a tiny
-    positive number.
+    All returned latencies are positive, because `FlopWeights.from_abs_flop_costs` raises an error for a
+    negative one. When the ADD latency itself is not positive, the minimum is a tiny positive number.
     """
     min_latency = MIN_LATENCY_ADD_FRACTION * max(latencies[FlopType.ADD], sys.float_info.min)
     return {flop_type: max(latency, min_latency) for flop_type, latency in latencies.items()}

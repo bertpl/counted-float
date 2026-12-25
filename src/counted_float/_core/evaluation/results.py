@@ -13,8 +13,8 @@ from counted_float._core.utils import format_time_duration
 class PerFlopTypeOverhead(JsonReprModel):
     """A `PerFlopTypeOverhead` compares the time of 1 operation with and without counting, for 1 flop type.
 
-    Both times are in nanoseconds per operation, and include the same small amount of time for the loop around
-    the operation.
+    Both times are in nanoseconds per operation. They include the time of the loop around the operation, which
+    is the same in both. For a fast operation on plain floats, that can be about half of the time.
 
     Attributes:
         flop_type: The flop type of the operation.

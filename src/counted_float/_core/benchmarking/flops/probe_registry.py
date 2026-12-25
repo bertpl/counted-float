@@ -122,7 +122,7 @@ def flops_probe_specs() -> list[ProbeSpec]:
         ProbeSpec(FBT.ADD_ERF, probes.f_add_erf, ArrayGenerator.lin_range(0.5, 2.0)),
         ProbeSpec(FBT.ADD_ERFC, probes.f_add_erfc, ArrayGenerator.lin_range(0.5, 2.5)),
         # pow: each iteration raises the result of the previous one to the power of an input. The result stays
-        # bounded, because the geometric mean of the inputs is 1.
+        # bounded, because the product of the inputs so far stays between 0.1 and 10.
         #
         # The width of the range is not critical: the probes took equally long for inputs of 0.5 to 2 and of
         # 0.1 to 10.

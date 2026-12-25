@@ -79,7 +79,7 @@ def impute_missing_data(data: list[list[float]]) -> list[list[float]]:
 
     Raises:
         ValueError: If a value is negative.
-        ZeroDivisionError: If a value is 0, because its row and column then get a factor of 0.
+        ZeroDivisionError: If a value is 0, because the factor of its row becomes 0, and the fit divides by it.
     """
     # --- rank-1 approx --------------------------
     # c_rows and c_cols are the factors of the rows and the columns. Their product approximates the matrix:

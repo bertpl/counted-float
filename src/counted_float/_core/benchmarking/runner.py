@@ -21,7 +21,7 @@ def run_flops_benchmark(
     `RuntimeWarning` says so.
 
     Args:
-        t_slice_target_ms: Time that each probe runs per round, in milliseconds.
+        t_slice_target_ms: Target time that each probe runs per round, in milliseconds.
         n_rounds_measure: Number of recorded rounds.
         n_rounds_warmup: Number of rounds that run before the recorded ones.
         seed: A seed makes the inputs and the order of the probes in each round reproducible.

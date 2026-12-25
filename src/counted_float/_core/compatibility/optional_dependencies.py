@@ -1,11 +1,12 @@
 """This module checks whether the packages of an extra are installed, before code uses them.
 
-A capability is a part of this package that needs an extra, such as `pip install "counted-float[cli]"`.
-`Capability` has a member per extra.
+A capability is a part of this package that needs an extra, such as `pip install "counted-float[cli]"`. Each
+member of `Capability` stands for 1 extra. The deprecated extra `numba` has no member, because it installs the
+same packages as `benchmarking`.
 
-`pyproject.toml` defines which packages an extra installs. This module reads the list from the metadata
-of the installed `counted-float`, so a package that is added to an extra needs no change here. A test checks
-that the members of `Capability` are the extras in the metadata.
+`pyproject.toml` defines which packages an extra installs. This module reads the list from the metadata of the
+installed `counted-float`, so a package that is added to an extra needs no change here. A test checks that
+each member of `Capability` is the name of an extra in the metadata.
 
 The check looks for installed packages, and doesn't import them. An import would need the name to import, such
 as `cpuinfo`, but the metadata only holds the name to install, such as `py-cpuinfo`. A package that is

@@ -55,7 +55,7 @@ class ArrayGenerator(ABC):
 class ArrayGeneratorLinear(ArrayGenerator):
     """This generator maps balanced values linearly to a range, so their mean is the middle of the range.
 
-    For a range around 0, such as -1 to 1, the sum of any number of values from the start stays within the
+    For a range from -a to a, such as -1 to 1, the sum of any number of values from the start stays within the
     range.
     """
 
@@ -73,10 +73,8 @@ class ArrayGeneratorLinear(ArrayGenerator):
 class ArrayGeneratorLog(ArrayGenerator):
     """This generator maps balanced values to a range on a logarithmic scale.
 
-    The geometric mean of the values is that of the 2 limits.
-
-    For a range around 1, such as 0.1 to 10, the product of any number of values from the start stays within
-    the range.
+    The geometric mean of the values is that of the 2 limits. For a range from 1/a to a, such as 0.1 to 10,
+    the product of any number of values from the start stays within the range.
     """
 
     def __init__(self, min_value: float, max_value: float) -> None:

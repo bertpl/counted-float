@@ -2,15 +2,16 @@
 
 Each flop type has a loop that applies 1 operation to all elements of a pool, which is a list of input values.
 The loop is timed on 2 pools: 1 of plain floats, and 1 in which an operand of each operation is a
-`CountedFloat`.
+`CountedFloat`. For I2F, the pools hold ints, and the constructor `float` or `CountedFloat`.
 
-The difference is the overhead of counting. Both times include the time of the loop itself.
+The overhead is the ratio of the 2 times. Both include the time of the loop itself, as in real Python code, so
+the ratio is lower than that of the operations alone.
 
 The counted loops run inside a `FlopCountingContext`, because `math` functions only count while a context is
 open. Operators would count without one, but users run them in a context too.
 
-The input values avoid the constants for which a cheaper flop type is counted, such as a divisor of 2. The only
-exception is the constant 10.0 in `10.0 ** x`, because no other operation counts as EXP10.
+The input values avoid the constants for which a cheaper flop type is counted, such as a divisor of 2. The
+only exception is EXP10, which is only counted for a constant base of 10, as in `10.0 ** x`.
 """
 
 from __future__ import annotations
@@ -437,7 +438,7 @@ def _all_loop_specs() -> list[FlopTypeLoopSpec]:
         FlopTypeLoopSpec(FlopType.CBRT, "math.cbrt(x)", _loop_cbrt, _unary_pool(*generic)),
         FlopTypeLoopSpec(FlopType.EXP, "math.exp(x)", _loop_exp, _unary_pool(*generic)),
         FlopTypeLoopSpec(FlopType.EXP2, "math.exp2(x)", _loop_exp2, _unary_pool(*generic)),
-        # `math` has no function for EXP10, so this loop uses the operator with a constant base
+        # `math` has no function of its own for EXP10, so this loop uses the operator with a constant base
         FlopTypeLoopSpec(FlopType.EXP10, "10.0 ** x", _loop_exp10, _unary_pool(*generic)),
         FlopTypeLoopSpec(FlopType.LOG, "math.log(x)", _loop_log, _unary_pool(*generic)),
         FlopTypeLoopSpec(FlopType.LOG2, "math.log2(x)", _loop_log2, _unary_pool(*generic)),

@@ -133,7 +133,8 @@ class InterleavedBenchmarkRunner[K]:
     2. **JIT:** each benchmark runs 1 execution, so that a function that numba compiles at its first call is compiled
        before the timing starts.
     3. **Calibration:** rounds that adapt `n_executions` of each benchmark to the target time per slice. They
-       are not recorded, and there are at most `N_ROUNDS_CALIBRATION_MAX` of them.
+       are not recorded, and there are at most `N_ROUNDS_CALIBRATION_MAX` of them. A benchmark that is not
+       calibrated by then continues to adapt in the next phases.
     4. **Warmup:** rounds that bring the CPU to a stable temperature and frequency. They are recorded
        separately.
     5. **Measurement:** the recorded rounds.
@@ -277,8 +278,8 @@ class InterleavedBenchmarkRunner[K]:
         rich normally repaints the display from a thread of its own, which could disturb a slice.
         `auto_refresh=False` prevents that, and `_advance` repaints the display between the slices.
         """
-        # The display is disabled when the console is quiet, because some versions of rich would still print
-        # an empty line.
+        # A quiet console prints nothing, so the display is disabled too. Disabling the display alone would
+        # not be enough, because older versions of rich print an empty line for a disabled display.
         return Progress(
             TextColumn("{task.description:<9}"),
             BarColumn(),
