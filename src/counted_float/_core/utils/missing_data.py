@@ -19,9 +19,9 @@ _MAX_ITER = 250
 def _reachable_tolerance(n_rows: int, n_cols: int) -> float:
     """Return how close to 1 all corrections can get despite rounding errors.
 
-    A correction is the geometric mean of at most 1 full row or column, so its rounding error grows with the
-    size of the matrix. A constant tolerance would be too large for a small matrix, or out of reach for a
-    large one.
+    A correction is the geometric mean over the known values of 1 row or column, so its rounding error grows
+    with the size of the matrix. A constant tolerance would be too large for a small matrix, or out of reach
+    for a large one.
     """
     return max(n_rows, n_cols) * sys.float_info.epsilon
 
@@ -93,7 +93,7 @@ def impute_missing_data(data: list[list[float]]) -> list[list[float]]:
 
     for _i in range(_MAX_ITER):
         # Each step fits the row factors to the current column factors, and then the column factors to the new
-        # row factors. Each of these fits is exact, so the result improves with every step.
+        # row factors. Both computations are exact, so the result improves with every step.
         #
         # The column corrections need the new row factors. Suppose that all estimates are too small by the
         # same factor: computing both corrections from the old factors would apply that factor twice, and the

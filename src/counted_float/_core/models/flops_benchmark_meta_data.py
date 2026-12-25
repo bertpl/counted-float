@@ -1,4 +1,4 @@
-"""This module defines what a benchmark result states about its settings and about the machine."""
+"""This module defines the settings and the system information of a benchmark result."""
 
 from __future__ import annotations
 

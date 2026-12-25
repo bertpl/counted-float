@@ -1,7 +1,7 @@
 """This module holds the console on which all benchmarks print their progress.
 
-They share 1 console, so `output_quiet` can silence all of them at once. Unlike the flop counts, the console
-is not separate per thread, because benchmarks run on 1 thread.
+They share 1 console, so `output_quiet` can silence all of them at once. The flop counts are separate per
+thread, but the console is not, because benchmarks run on 1 thread.
 
 Markup is off, because the texts contain square brackets, which rich would read as style tags.
 """

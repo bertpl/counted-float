@@ -1,4 +1,4 @@
-"""This module defines the timings that a benchmark runner returns."""
+"""This module defines the timings of a benchmark."""
 
 from __future__ import annotations
 

@@ -14,11 +14,11 @@ import numpy as np
 class ArrayGenerator(ABC):
     """An array generator creates arrays of random values between 2 limits.
 
-    The values are balanced: high and low values compensate each other, so that their mean is the middle of
-    the range, or their geometric mean for a logarithmic range.
+    The values are balanced: high and low values compensate each other. Their mean is therefore the middle of
+    the range. For a logarithmic range, their geometric mean is that of the 2 limits.
 
-    Some probes add or multiply all values, one after the other. With a suitable range, the sum or product of
-    the values so far then stays bounded.
+    Some probes, which are the timed loops of the benchmark, add or multiply all values, one after the other.
+    With a suitable range, the sum or product of the values so far then stays bounded.
     """
 
     # --------------------------------------------------------------------------

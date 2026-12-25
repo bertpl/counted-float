@@ -24,8 +24,8 @@ class FlopsBenchmarkSuite:
     """The suite times all benchmark probes and estimates the latency of each flop type from the timings."""
 
     # Some probes also read earlier values of the input array, up to 15 positions back. In a smaller array,
-    # such an index would lie outside the array. numba doesn't check that, so the probe would read other
-    # memory without an error.
+    # the index of such an earlier value would lie outside the array. numba doesn't check that, so the probe
+    # would read other memory without an error.
     MIN_ARRAY_SIZE = 16
 
     # --------------------------------------------------------------------------
@@ -43,7 +43,8 @@ class FlopsBenchmarkSuite:
         """Store the settings of the benchmark run.
 
         Args:
-            array_size: The number of input values per probe.
+            array_size: The number of input values per probe. The 3 arrays of a probe take 24 bytes per value
+                together, and should fit in the L1 data cache.
             t_slice_target_ms: The target duration of 1 slice, which is the time that a probe runs per round.
             n_rounds_measure: The number of recorded rounds.
             n_rounds_warmup: The number of rounds that run before the recorded ones.

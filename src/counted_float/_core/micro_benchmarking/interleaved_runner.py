@@ -1,8 +1,10 @@
 """This module runs several micro-benchmarks in turn, in short slices.
 
-The results are meant to be subtracted from each other. When benchmarks run one after the other, a disturbance
-of the machine can slow down one of them and not the other. When they run in turn, the disturbance slows down
-all of them about equally, so that it cancels in the difference.
+The results are meant to be subtracted from each other.
+
+When benchmarks run one after the other, a disturbance of the machine can slow down one of them and not the
+other. When they run in turn, the disturbance slows down all of them about equally, so that it cancels in the
+difference.
 """
 
 from __future__ import annotations
@@ -31,16 +33,16 @@ if TYPE_CHECKING:
 class SliceController:
     """A slice controller adapts the `n_executions` of 1 benchmark, so that each slice takes about the target time.
 
-    - **During calibration,** it adapts `n_executions` after every slice, by a factor of at most
-      `MAX_ADJUST_FACTOR_CALIBRATION`. The calibration ends when 2 slices in a row are within
+    - **During calibration,** at the start of a run, it adapts `n_executions` after every slice, by a factor
+      of at most `MAX_ADJUST_FACTOR_CALIBRATION`. The calibration ends when 2 slices in a row are within
       `CALIBRATION_TOLERANCE` of the target.
     - **After that,** it adapts `n_executions` only after a slice that took less than `DEADBAND_LOW` or more
       than `DEADBAND_HIGH` times the target, by a factor of at most `MAX_ADJUST_FACTOR_CALIBRATED`. Small
       variations therefore don't change the next slices.
 
     The target is never shorter than the time of `N_MIN_EXECUTIONS` executions, so for a slow benchmark it is
-    longer than the target that the constructor receives. With only a few executions per slice, 1 execution
-    more or less would change the time too much.
+    longer than the common target of all benchmarks. With only a few executions per slice, 1 execution more or
+    less would change the time too much.
     """
 
     MAX_ADJUST_FACTOR_CALIBRATION = 10.0
@@ -170,7 +172,12 @@ class InterleavedBenchmarkRunner[K]:
         self.cpu_freq_source = cpu_freq_source
 
     def run(self) -> dict[K, MicroBenchmarkResult]:
-        """Run all phases, and return the timings of each benchmark by its key."""
+        """Run all phases, and return the timings of each benchmark by its key.
+
+        Each round runs 1 slice of every benchmark. The calibration ends when every benchmark is calibrated,
+        or after `N_ROUNDS_CALIBRATION_MAX` rounds. The warmup and the measurement then run the numbers of
+        rounds that the constructor received, and only their timings are returned.
+        """
         # Each purpose has its own random generator. The number of calibration rounds depends on the timings,
         # so with 1 generator for everything, the order in the later rounds would not be reproducible.
         master_rng = random.Random(self.seed)  # noqa: S311 -- reproducible benchmark scheduling, not crypto
@@ -267,8 +274,8 @@ class InterleavedBenchmarkRunner[K]:
     def _make_progress() -> Progress:
         """Create the progress display, with a bar per phase.
 
-        rich normally repaints it from a thread of its own, which could disturb a slice. `auto_refresh=False`
-        prevents that, and `_advance` repaints it between the slices.
+        rich normally repaints the display from a thread of its own, which could disturb a slice.
+        `auto_refresh=False` prevents that, and `_advance` repaints the display between the slices.
         """
         # The display is disabled when the console is quiet, because some versions of rich would still print
         # an empty line.

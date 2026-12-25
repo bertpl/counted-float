@@ -45,8 +45,9 @@ def _names_without_docstring(source: str) -> Iterator[str]:
     - Functions inside another function: only that function uses them.
     """
 
-    def visit_definitions(node: ast.Module | ast.ClassDef, prefix: str) -> Iterator[str]:
-        # The definitions can sit inside an `if` statement, but not inside a function, so functions are not searched.
+    def names_without_docstring_in(node: ast.Module | ast.ClassDef, prefix: str) -> Iterator[str]:
+        # Definitions inside an `if` or `try` statement are searched too. Those inside a function are not, so this
+        # doesn't enter functions.
         pending_nodes = list(node.body)
         while pending_nodes:
             child = pending_nodes.pop(0)
@@ -55,11 +56,11 @@ def _names_without_docstring(source: str) -> Iterator[str]:
                 if not is_special_method and ast.get_docstring(child) is None:
                     yield prefix + child.name
                 if isinstance(child, ast.ClassDef):
-                    yield from visit_definitions(child, prefix=f"{prefix}{child.name}.")
+                    yield from names_without_docstring_in(child, prefix=f"{prefix}{child.name}.")
             else:
                 pending_nodes.extend(ast.iter_child_nodes(child))
 
-    yield from visit_definitions(ast.parse(source), prefix="")
+    yield from names_without_docstring_in(ast.parse(source), prefix="")
 
 
 # ==================================================================================================

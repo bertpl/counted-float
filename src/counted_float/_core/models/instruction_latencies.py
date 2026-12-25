@@ -26,7 +26,7 @@ class Latency(JsonReprModel):
     max_cycles: float | None = None
 
     def consensus(self) -> float:
-        """Return the latency that is used for the flop weights, or NaN if it is not known.
+        """Return the latency for the flop weights, or NaN if it is not known.
 
         This is the higher end of the range, because that agrees best with benchmark results. It is at least 1
         cycle.
@@ -76,7 +76,13 @@ class InstructionLatencies_SSE2(JsonReprModel):  # noqa: N801 -- established pub
     #  Main API
     # --------------------------------------------------------------------------
     def flop_weights(self) -> FlopWeights:
-        """Return the flop weights that follow from the latencies; flop types without an instruction have no weight."""
+        """Return the flop weights that follow from the latencies.
+
+        A flop type without an instruction, or with an unknown latency, has a missing weight.
+
+        Raises:
+            ValueError: If the latency of the instruction for ADD is not known.
+        """
         return FlopWeights.from_abs_flop_costs(
             {
                 FlopType.ABS: self.ANDPD.consensus(),
@@ -125,7 +131,13 @@ class InstructionLatencies_ARM(JsonReprModel):  # noqa: N801 -- established publ
     #  Main API
     # --------------------------------------------------------------------------
     def flop_weights(self) -> FlopWeights:
-        """Return the flop weights that follow from the latencies; flop types without an instruction have no weight."""
+        """Return the flop weights that follow from the latencies.
+
+        A flop type without an instruction, or with an unknown latency, has a missing weight.
+
+        Raises:
+            ValueError: If the latency of the instruction for ADD is not known.
+        """
         return FlopWeights.from_abs_flop_costs(
             {
                 FlopType.ABS: self.FABS.consensus(),
@@ -161,5 +173,11 @@ class InstructionLatencies(JsonReprModel):
     ]
 
     def flop_weights(self) -> FlopWeights:
-        """Return the flop weights that follow from the latencies; flop types without an instruction have no weight."""
+        """Return the flop weights that follow from the latencies.
+
+        A flop type without an instruction, or with an unknown latency, has a missing weight.
+
+        Raises:
+            ValueError: If the latency of the instruction for ADD is not known.
+        """
         return self.latencies.flop_weights()

@@ -28,7 +28,8 @@ class FlopsBenchmarkResults(JsonReprModel):
     Attributes:
         system: The machine on which the benchmark ran.
         benchmark_settings: The settings of the run.
-        n_cycles_per_op: The timing of each probe per array element, as quantiles over all recorded slices.
+        n_cycles_per_op: The timing of each probe per array element, as quantiles over all recorded runs of
+            the probe.
         estimated_flop_latencies: The latency of each flop type that the probes measure.
     """
 

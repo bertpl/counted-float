@@ -55,7 +55,7 @@ def show_data(key_filter: str) -> None:
     except ValueError as e:  # the key filter matches nothing: print a 1-line error, not a traceback
         raise click.ClickException(str(e)) from None
     # These weights are not exact costs, and a new user may not know that. The link leads to the page that
-    # explains it.
+    # explains the pricing rules and their caveats.
     click.echo(
         "Weights are model-relative estimates (relative to ADD); see the cost model for the "
         "pricing rules and their caveats: https://counted-float.readthedocs.io/en/latest/cost_model_rules/"

@@ -14,7 +14,7 @@ class PerFlopTypeOverhead(JsonReprModel):
     """A `PerFlopTypeOverhead` compares the time of 1 operation with and without counting, for 1 flop type.
 
     Both times are in nanoseconds per operation, and include the same small amount of time for the loop around
-    it.
+    the operation.
 
     Attributes:
         flop_type: The flop type of the operation.
@@ -69,7 +69,10 @@ class CountingOverheadResults(JsonReprModel):
         return self.counted_float_time_nsec / self.float_time_nsec
 
     def show(self) -> None:
-        """Print a table of the flop types, their mean overhead, and the overhead of the practical workload."""
+        """Print the overhead of each flop type, their mean overhead, and the overhead of the practical workload.
+
+        The flop types that were not measured are listed with the reason.
+        """
         # The names of the flop types have different lengths, so they are padded to keep the next columns
         # aligned.
         name_width = max(len(flop_type.long_name()) for flop_type in FlopType)

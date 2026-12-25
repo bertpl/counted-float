@@ -88,7 +88,7 @@ def flops_probe_specs() -> list[ProbeSpec]:
         ProbeSpec(FBT.ADD_DIST8, probes.f_add_dist8, ArrayGenerator.lin_range(-1e6, 1e6)),
         # sumprod: its algorithm takes the same steps for all values, so any range would do. With +/-1, the
         # result that each iteration passes to the next one can't overflow, because it grows by at most the
-        # number of elements.
+        # number of elements per iteration.
         ProbeSpec(FBT.ADD_SUMPROD2, probes.f_add_sumprod2, ArrayGenerator.lin_range(-1.0, 1.0)),
         ProbeSpec(FBT.ADD_SUMPROD8, probes.f_add_sumprod8, ArrayGenerator.lin_range(-1.0, 1.0)),
         ProbeSpec(FBT.ADD_LOG1P, probes.f_add_log1p, ArrayGenerator.lin_range(1e10, 1e100)),
@@ -122,8 +122,10 @@ def flops_probe_specs() -> list[ProbeSpec]:
         ProbeSpec(FBT.ADD_ERF, probes.f_add_erf, ArrayGenerator.lin_range(0.5, 2.0)),
         ProbeSpec(FBT.ADD_ERFC, probes.f_add_erfc, ArrayGenerator.lin_range(0.5, 2.5)),
         # pow: each iteration raises the result of the previous one to the power of an input. The result stays
-        # bounded, because the geometric mean of the inputs is 1. The width of the range is not critical: the
-        # probes took equally long for inputs of 0.5 to 2 and of 0.1 to 10.
+        # bounded, because the geometric mean of the inputs is 1.
+        #
+        # The width of the range is not critical: the probes took equally long for inputs of 0.5 to 2 and of
+        # 0.1 to 10.
         ProbeSpec(FBT.POW, probes.f_pow, ArrayGenerator.log_range(0.1, 10.0)),
         ProbeSpec(FBT.POW_POW, probes.f_pow_pow, ArrayGenerator.log_range(0.1, 10.0)),
         ProbeSpec(FBT.SUB, probes.f_sub, ArrayGenerator.lin_range(-1e16, 1e16)),

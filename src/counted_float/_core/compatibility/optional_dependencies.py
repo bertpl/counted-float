@@ -3,9 +3,9 @@
 A capability is a part of this package that needs an extra, such as `pip install "counted-float[cli]"`.
 `Capability` has a member per extra.
 
-`pyproject.toml` defines which packages an extra installs. This module reads that from the metadata of the
-installed `counted-float`, so a package that is added to an extra needs no change here. A test checks that the
-members of `Capability` are the extras in the metadata.
+`pyproject.toml` defines which packages an extra installs. This module reads the list from the metadata
+of the installed `counted-float`, so a package that is added to an extra needs no change here. A test checks
+that the members of `Capability` are the extras in the metadata.
 
 The check looks for installed packages, and doesn't import them. An import would need the name to import, such
 as `cpuinfo`, but the metadata only holds the name to install, such as `py-cpuinfo`. A package that is

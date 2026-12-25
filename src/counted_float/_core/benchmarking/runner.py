@@ -14,7 +14,11 @@ def run_flops_benchmark(
 ) -> FlopsBenchmarkResults:
     """Measure the cost of each flop type on this machine. This takes several minutes with the default settings.
 
-    The benchmark times small loops, the probes, in turn. See `FlopsBenchmarkSuite.run`.
+    The benchmark times small loops, the probes, in turn: each round runs every probe once, for a short time.
+    See `FlopsBenchmarkSuite.run`.
+
+    If the CPU frequency is not known, the results are in nanoseconds, not in clock cycles, and a
+    `RuntimeWarning` says so.
 
     Args:
         t_slice_target_ms: Time that each probe runs per round, in milliseconds.
@@ -25,6 +29,7 @@ def run_flops_benchmark(
 
     Raises:
         MissingCapabilityError: If the `benchmarking` extra is not installed.
+        RuntimeError: If the C math library, which some probes call directly, is not found.
     """
     # The import sits inside the function, so that importing this module works without the extra. If the extra
     # is missing, `required()` raises an error that says what to install.

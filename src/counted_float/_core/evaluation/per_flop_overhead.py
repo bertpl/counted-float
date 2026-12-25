@@ -483,8 +483,7 @@ def _runtime_unavailable() -> dict[FlopType, str]:
 def excluded_flop_types() -> dict[FlopType, str]:
     """Return the flop types that are not measured, each with the reason.
 
-    A flop type is only excluded when it can't be measured, never because its overhead is high. The printed
-    report lists these reasons.
+    A flop type is only excluded when it can't be measured, never because its overhead is high.
     """
     return {
         FlopType.HYPOT_XARG: "cost increment per hypot() argument beyond two; not a standalone operation",
@@ -510,8 +509,8 @@ def per_flop_type_specs() -> list[FlopTypeLoopSpec]:
 class PerFlopTypeLoop(MicroBenchmark):
     """This benchmark times the loop of 1 flop type.
 
-    One execution is 1 pass over the pool. The `FlopCountingContext` is opened inside the timed code, which
-    takes little time compared with a run.
+    One execution is 1 pass over the pool. The `FlopCountingContext` is opened inside the timed code. Opening
+    it takes little time compared with a run.
     """
 
     def __init__(self, name: str, loop: Callable[[_Pool], None], pool: _Pool, in_counting_context: bool) -> None:
@@ -521,8 +520,8 @@ class PerFlopTypeLoop(MicroBenchmark):
             name: Name of the benchmark, for printing.
             loop: The loop to time.
             pool: The input values, which the loop receives.
-            in_counting_context: Whether to run inside a `FlopCountingContext`, as a pool of `CountedFloat`
-                values needs.
+            in_counting_context: Whether to run inside a `FlopCountingContext`. A pool of `CountedFloat`
+                values needs this.
         """
         super().__init__(name=name, single_execution="pass")
         self._loop = loop

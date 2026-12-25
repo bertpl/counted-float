@@ -1,4 +1,4 @@
-"""This package measures what each type of flop costs on this machine; that needs the `benchmarking` extra.
+"""This package measures what each type of flop costs on this machine, for which it needs the `benchmarking` extra.
 
 `run_counted_float_benchmark` is a deprecated name of `evaluate_counting_overhead` in
 `counted_float.evaluation`. That function is not in this package, because it measures this library and not the

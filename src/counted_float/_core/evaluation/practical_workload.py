@@ -1,7 +1,8 @@
 """This module defines the practical workload: a bisection that finds the root of `lgamma(x)` minus a constant.
 
 The overhead of counting differs per flop type. A bisection shows the overhead for code with a mix of flop
-types: each iteration computes a midpoint, compares, and calls `math.lgamma` once.
+types: each iteration computes a midpoint, calls `math.lgamma` once, and does a few comparisons and
+subtractions.
 
 `lgamma` increases for x >= 2, so there is exactly 1 root between `_BRACKET_LO` and `_BRACKET_HI`.
 """
@@ -35,8 +36,8 @@ class BisectionWorkload(MicroBenchmark):
         """Create the workload.
 
         Args:
-            in_counting_context: Whether to run on `CountedFloat` values in a context, and not on plain
-                floats.
+            in_counting_context: Whether to run on `CountedFloat` values inside a `FlopCountingContext`, and
+                not on plain floats.
         """
         super().__init__(name="CountedFloat" if in_counting_context else "float")
         self._in_counting_context = in_counting_context

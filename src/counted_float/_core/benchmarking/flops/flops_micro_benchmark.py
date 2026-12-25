@@ -23,13 +23,13 @@ class FlopsMicroBenchmark(MicroBenchmark):
     - **Dependent operations:** each iteration needs the result of the previous one. Otherwise, the CPU would
       execute several of them at the same time, and the loop would not measure the latency of an operation.
     - **Array size:** a large array makes the time outside the loop negligible. A small one fits in the L1
-      data cache, so that the speed of the memory doesn't matter. With 1000 values each, the arrays `in_f`,
-      `out_f` and `out_i` take 24 KB together.
+      data cache, so that the speed of the memory doesn't matter.
 
     The timings are not accurate in absolute terms, because the speed of real code also depends on branches
     and memory access. They are meant for the relative costs of the flop types.
     """
 
+    # A run consists of rounds, and each round runs every benchmark once, for a short time called a slice.
     # Each benchmark creates this number of input arrays in advance, and its slices use them in turn. The
     # inputs then differ between rounds, and no time is spent on creating an array before each slice.
     INPUT_POOL_SIZE = 4

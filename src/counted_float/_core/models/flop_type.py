@@ -73,7 +73,7 @@ class FlopType(StrEnum):
 
     @property
     def label(self) -> str:
-        """Return the label that is used for printing, such as "x+y"."""
+        """Return the label for printing, such as "x+y"."""
         return _LABELS[self]
 
     def long_name(self) -> str:
@@ -99,7 +99,6 @@ class FlopType(StrEnum):
             raise ValueError(f"unrecognized flop-type key {key!r}: not a FlopType name") from None
 
 
-# `long_name` pads each name to this width.
 _NAME_PAD = max(len(member.name) for member in FlopType)
 
 
@@ -162,11 +161,10 @@ _LABELS: dict[FlopType, str] = {
 def normalize_flop_type_keyed_dict(v: object, *, null_to_nan: bool) -> object:
     """Replace the string keys of a dictionary from a file by flop types.
 
-    The models with a `dict[FlopType, ...]` field call this function before pydantic validates the field.
-
     Args:
-        v: The value of the field. Keys that are flop types already are kept. A value that is not a dict is
-            returned unchanged, so that pydantic raises its own error for it.
+        v: The value of a `dict[FlopType, ...]` field, before pydantic validates it. Keys that are flop types
+            already are kept. A value that is not a dict is returned unchanged, so that pydantic raises its
+            own error for it.
         null_to_nan: When True, None becomes NaN, which marks a missing value in the models for weights. JSON
             has no NaN, so files hold null.
 
@@ -191,8 +189,7 @@ def normalize_flop_type_keyed_dict(v: object, *, null_to_nan: bool) -> object:
 def serialize_flop_type_keyed_dict[V](d: Mapping[FlopType, V], info: FieldSerializationInfo) -> dict[str, V]:
     """Return the dictionary with a string per key: the name of the flop type, as used in files.
 
-    With the serialization context `{"display": True}`, the keys are the labels. `str()` and `show()` of a
-    model use that context.
+    With the serialization context `{"display": True}`, the keys are the labels.
     """
     display = bool((info.context or {}).get("display"))
     return {(flop_type.label if display else flop_type.name): value for flop_type, value in d.items()}

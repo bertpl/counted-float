@@ -80,7 +80,8 @@ LATENCY_FORMULAS: dict[FlopType, LatencyFormula] = {
     # coordinates.
     #
     # With 2 coordinates, this hypot takes about as long as the `hypot` of the C library, which HYPOT
-    # measures, so the 2 flop types can be added.
+    # measures. The cost of a hypot with more coordinates is therefore HYPOT, plus HYPOT_XARG for each
+    # coordinate after the second.
     FlopType.HYPOT_XARG: LatencyFormula(FBT.ADD_HYPOT_SCALED8, subtracted_probes=(FBT.ADD_HYPOT_SCALED2,), divisor=6),
     # DIST has a probe of its own, because dist also subtracts the coordinates of the 2 points
     FlopType.DIST: LatencyFormula(FBT.ADD_DIST2, subtracted_probes=(FBT.ADD,)),
@@ -100,7 +101,7 @@ LATENCY_FORMULAS: dict[FlopType, LatencyFormula] = {
     FlopType.COSH: LatencyFormula(FBT.ADD_ACOSH_COSH, subtracted_probes=(FBT.ADD_ACOSH,)),
     FlopType.ATANH: LatencyFormula(FBT.ADD_HALFSIN_ATANH, subtracted_probes=(FBT.ADD_HALFSIN,)),
     # The gamma and lgamma probes first compute 1.5 + 0.5*sin(x), which keeps the argument between 1 and 2.
-    # ADD_GAMMABASE computes only that, so the difference is the cost of the function.
+    # ADD_GAMMABASE computes only that argument, so the difference is the cost of the function.
     FlopType.GAMMA: LatencyFormula(FBT.ADD_GAMMABASE_GAMMA, subtracted_probes=(FBT.ADD_GAMMABASE,)),
     FlopType.LGAMMA: LatencyFormula(FBT.ADD_GAMMABASE_LGAMMA, subtracted_probes=(FBT.ADD_GAMMABASE,)),
     FlopType.ERF: LatencyFormula(FBT.ADD_ERF, subtracted_probes=(FBT.ADD,)),
