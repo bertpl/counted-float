@@ -8,7 +8,7 @@ from typing import Self
 class Timer:
     """A `Timer` measures how long its with-block takes.
 
-    A timer can be used again after its block has ended. It then gives the elapsed time of the latest block.
+    A timer can be used again after its block has ended, and then gives the elapsed time of the latest block.
     """
 
     # --------------------------------------------------------------------------
@@ -23,7 +23,8 @@ class Timer:
     #  Context manager
     # --------------------------------------------------------------------------
     def __enter__(self) -> Self:
-        """Start the timer, and forget the end of an earlier block."""
+        """Start the timer."""
+        # `t_elapsed_nsec` takes a block as still running only while `_end` is None
         self._end = None
         self._start = time.perf_counter_ns()
         return self

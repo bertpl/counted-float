@@ -72,30 +72,34 @@ def test_a_running_timer_tracks_the_clock(scripted_clock):
 
     # --- act --------------------------
     with timer:
-        while_running = [timer.t_elapsed_nsec(), timer.t_elapsed_nsec()]
+        elapsed_while_running_ns = [timer.t_elapsed_nsec(), timer.t_elapsed_nsec()]
 
     # --- assert -----------------------
-    assert while_running == [200_000_000, 700_000_000]
+    assert elapsed_while_running_ns == [200_000_000, 700_000_000]
 
 
 def test_a_second_block_is_measured_on_its_own(scripted_clock):
-    """In a second block, the elapsed time counts from the start of that block, while it runs and after it."""
+    """During a second block and after that block ends, the timer measures only the second block."""
     # --- arrange ----------------------
-    second_start_ns = _START_NS + 5_000_000_000
+    second_block_start_ns = _START_NS + 5_000_000_000
     scripted_clock += [_START_NS, _START_NS + 500_000_000]
-    scripted_clock += [second_start_ns, second_start_ns + 200_000_000, second_start_ns + 300_000_000]
+    scripted_clock += [
+        second_block_start_ns,
+        second_block_start_ns + 200_000_000,
+        second_block_start_ns + 300_000_000,
+    ]
     timer = Timer()
     with timer:
         pass
 
     # --- act --------------------------
     with timer:
-        while_running = timer.t_elapsed_nsec()
-    after_the_block = timer.t_elapsed_nsec()
+        elapsed_while_running_ns = timer.t_elapsed_nsec()
+    elapsed_after_block_ns = timer.t_elapsed_nsec()
 
     # --- assert -----------------------
-    assert while_running == 200_000_000
-    assert after_the_block == 300_000_000
+    assert elapsed_while_running_ns == 200_000_000
+    assert elapsed_after_block_ns == 300_000_000
 
 
 def test_reading_a_timer_that_never_started_raises():
