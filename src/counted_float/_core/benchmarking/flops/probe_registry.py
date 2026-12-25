@@ -65,8 +65,10 @@ def flops_probe_specs() -> list[ProbeSpec]:
         # sin/cos/tan: these inputs measure the general case, because the probes took equally long for ranges
         # from +/-16 to +/-1e4. With +/-2, the latency would be too low, because small arguments don't have to
         # be reduced to a base interval first. With +/-1e6, it would be too high, because that reduction is
-        # slower for huge arguments. The asin and acos probes compute a sin first, and have its range, so that
-        # the cost of the sin cancels.
+        # slower for huge arguments.
+        #
+        # The asin and acos probes compute a sin first, and have its range, so that the cost of the sin
+        # cancels.
         ProbeSpec(FBT.ADD_SIN, probes.f_add_sin, ArrayGenerator.lin_range(-100.0, 100.0)),
         ProbeSpec(FBT.ADD_COS, probes.f_add_cos, ArrayGenerator.lin_range(-100.0, 100.0)),
         ProbeSpec(FBT.ADD_TAN, probes.f_add_tan, ArrayGenerator.lin_range(-100.0, 100.0)),
@@ -97,8 +99,10 @@ def flops_probe_specs() -> list[ProbeSpec]:
         ProbeSpec(FBT.ADD_TANH, probes.f_add_tanh, ArrayGenerator.lin_range(-5.0, 5.0)),
         # asinh/acosh: these inputs measure the general case, because the probes took equally long for inputs
         # of 0.5 to 1e6. For huge arguments, such as 1e10 to 1e100, the functions use the faster formula
-        # log(2x). The sinh and cosh probes compute an asinh or acosh first, and have its range, so that its
-        # cost cancels. acosh needs an argument of at least 1, so its range is positive and starts higher.
+        # log(2x). acosh needs an argument of at least 1, so its range starts higher.
+        #
+        # The sinh and cosh probes compute an asinh or acosh first, and have its range, so that its cost
+        # cancels.
         ProbeSpec(FBT.ADD_ASINH, probes.f_add_asinh, ArrayGenerator.lin_range(0.5, 3.0)),
         ProbeSpec(FBT.ADD_ASINH_SINH, probes.f_add_asinh_sinh, ArrayGenerator.lin_range(0.5, 3.0)),
         ProbeSpec(FBT.ADD_ACOSH, probes.f_add_acosh, ArrayGenerator.lin_range(2.0, 10.0)),

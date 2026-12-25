@@ -1,8 +1,10 @@
 """This module times 1 operation of each flop type, with and without counting.
 
 Each flop type has a loop that applies 1 operation to all elements of a pool, which is a list of input values.
-The same loop runs twice: on a pool of plain floats, and on a pool in which 1 operand of each operation is a
-`CountedFloat`. The difference is the overhead of counting. Both times include the time of the loop itself.
+The loop is timed on 2 pools: 1 of plain floats, and 1 in which an operand of each operation is a
+`CountedFloat`.
+
+The difference is the overhead of counting. Both times include the time of the loop itself.
 
 The counted loops run inside a `FlopCountingContext`, because `math` functions only count while a context is
 open. Operators would count without one, but users run them in a context too.

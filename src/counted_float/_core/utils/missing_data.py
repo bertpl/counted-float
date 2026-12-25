@@ -25,9 +25,10 @@ def _axis_corrections(matrix: list[list[float]], own: list[float], other: list[f
     """Return for each row the number by which its factor has to be multiplied.
 
     The estimate of an entry is the factor of its row times the factor of its column. The correction of a row
-    is the geometric mean of the ratios between its known entries and their estimates. With this correction,
-    the row fits as well as possible, in terms of the squared differences of the logarithms, while the column
-    factors stay the same.
+    is the geometric mean of the ratios between its known entries and their estimates.
+
+    With this correction, the row fits as well as possible while the column factors stay the same: the sum of
+    the squared differences of the logarithms is as small as it can be.
 
     Pass the transposed matrix, and swap the 2 lists of factors, to get the corrections of the columns.
 
