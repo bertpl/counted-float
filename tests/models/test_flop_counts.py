@@ -3,8 +3,8 @@ import math
 import random
 
 from counted_float import FlopWeights
-from counted_float._core.counting.config import get_active_flop_weights
 from counted_float._core.models import FlopCounts, FlopType
+from counted_float._core.weights import get_active_flop_weights
 
 
 def test_flop_counts_field_names():

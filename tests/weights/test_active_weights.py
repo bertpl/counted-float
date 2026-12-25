@@ -4,9 +4,8 @@ import textwrap
 
 import pytest
 
-from counted_float._core.counting.config import get_active_flop_weights, set_active_flop_weights
-from counted_float._core.counting.config.state import Config
 from counted_float._core.models import FlopType, FlopWeights
+from counted_float._core.weights import active_weights, get_active_flop_weights, set_active_flop_weights
 
 
 @pytest.fixture(autouse=True)
@@ -17,26 +16,17 @@ def restore_active_flop_weights():
     set_active_flop_weights(previous_weights)
 
 
-@pytest.mark.parametrize(
-    ("getter", "setter"),
-    [
-        (get_active_flop_weights, set_active_flop_weights),
-        (Config.get_flop_weights, Config.set_flop_weights),
-        (get_active_flop_weights, Config.set_flop_weights),
-        (Config.get_flop_weights, set_active_flop_weights),
-    ],
-)
-def test_flop_weight_config(getter, setter):
+def test_get_active_flop_weights_returns_the_last_set_weights():
     # --- arrange ----------------------
     dummy_flop_weights_1 = FlopWeights(weights={flop_type: i for i, flop_type in enumerate(FlopType, start=1)})
     dummy_flop_weights_2 = FlopWeights(weights={flop_type: i for i, flop_type in enumerate(FlopType, start=2)})
 
     # --- act --------------------------
-    flop_weights_a = getter()
-    setter(dummy_flop_weights_1)
-    flop_weights_b = getter()
-    setter(dummy_flop_weights_2)
-    flop_weights_c = getter()
+    flop_weights_a = get_active_flop_weights()
+    set_active_flop_weights(dummy_flop_weights_1)
+    flop_weights_b = get_active_flop_weights()
+    set_active_flop_weights(dummy_flop_weights_2)
+    flop_weights_c = get_active_flop_weights()
 
     # --- assert -----------------------
     assert flop_weights_a != flop_weights_b
@@ -45,14 +35,13 @@ def test_flop_weight_config(getter, setter):
     assert flop_weights_c == dummy_flop_weights_2
 
 
-@pytest.mark.parametrize("getter", [get_active_flop_weights, Config.get_flop_weights])
-def test_flop_weight_getters_return_defensive_copies(getter):
+def test_get_active_flop_weights_returns_a_defensive_copy():
     # --- act --------------------------
-    flop_weights = getter()
+    flop_weights = get_active_flop_weights()
     flop_weights.weights[FlopType.ADD] = -12345.0  # mutate the returned object
 
     # --- assert -----------------------
-    assert getter().weights[FlopType.ADD] != -12345.0
+    assert get_active_flop_weights().weights[FlopType.ADD] != -12345.0
 
 
 def test_bare_import_does_not_parse_builtin_data():
@@ -88,7 +77,7 @@ def test_set_active_flop_weights_stores_a_copy():
 
 def test_flop_weights_default_is_computed_lazily_and_cached(monkeypatch):
     # --- arrange ----------------------
-    monkeypatch.setattr(Config, "_Config__weights", None)  # force the cold path
+    monkeypatch.setattr(active_weights, "_active_weights", None)  # as if no weights were set or requested yet
 
     # --- act --------------------------
     first = get_active_flop_weights()
