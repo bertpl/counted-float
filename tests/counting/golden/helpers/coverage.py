@@ -28,6 +28,44 @@ class CorpusCoverage:
     math_names: set[str] = field(default_factory=set)
     dunders: set[str] = field(default_factory=set)
 
+    # --------------------------------------------------------------------------
+    #  Main API
+    # --------------------------------------------------------------------------
+    @contextmanager
+    def recording(self) -> Iterator[None]:
+        """Wrap every counted operation in a recorder for the duration of the block.
+
+        Enter inside an active `FlopCountingContext`: the `math` names are wrapped over the
+        counting replacements the context installed, so unwrapping restores the patch rather
+        than the stdlib original.
+        """
+        original_math = {name: getattr(math, name) for name in PATCHED_FUNCTION_NAMES}
+        original_dunders = {name: getattr(CountedFloat, name) for name in reachable_dunders()}
+        try:
+            for name, original in original_math.items():
+                setattr(math, name, self._recorder(self.math_names, name, original))
+            for name, original in original_dunders.items():
+                setattr(CountedFloat, name, self._recorder(self.dunders, name, original))
+            yield
+        finally:
+            for name, original in original_math.items():
+                setattr(math, name, original)
+            for name, original in original_dunders.items():
+                setattr(CountedFloat, name, original)
+
+    # --------------------------------------------------------------------------
+    #  Helpers
+    # --------------------------------------------------------------------------
+    @staticmethod
+    def _recorder(reached_names: set[str], name: str, original: Callable[..., object]) -> Callable[..., object]:
+        """Return a stand-in for one operation that adds its name to `reached_names` and delegates."""
+
+        def recorder(*args: object, **kwargs: object) -> object:
+            reached_names.add(name)
+            return original(*args, **kwargs)
+
+        return recorder
+
 
 def record_corpus_coverage() -> CorpusCoverage:
     """Run every runnable corpus row once and return the operations the run reached.
@@ -36,7 +74,7 @@ def record_corpus_coverage() -> CorpusCoverage:
     operation the corresponding names are absent from both the covered set and the expected set.
     """
     coverage = CorpusCoverage()
-    with FlopCountingContext(), _recording(coverage):
+    with FlopCountingContext(), coverage.recording():
         for row in ROWS:
             if gate_reason(row.requires):
                 continue
@@ -51,46 +89,3 @@ def reachable_dunders() -> set[str]:
     """Return the `CountedFloat` dunders a corpus probe can reach."""
     own = {name for name, value in vars(CountedFloat).items() if name.startswith("__") and callable(value)}
     return own - _UNREACHABLE_DUNDERS
-
-
-@contextmanager
-def _recording(coverage: CorpusCoverage) -> Iterator[None]:
-    """Wrap every counted operation in a recorder for the duration of the block.
-
-    Enter inside an active `FlopCountingContext`: the `math` names are wrapped over the
-    counting replacements the context installed, so unwrapping restores the patch rather
-    than the stdlib original.
-    """
-    original_math = {name: getattr(math, name) for name in PATCHED_FUNCTION_NAMES}
-    original_dunders = {name: getattr(CountedFloat, name) for name in reachable_dunders()}
-    try:
-        for name, original in original_math.items():
-            setattr(math, name, _math_recorder(name, original, coverage))
-        for name, original in original_dunders.items():
-            setattr(CountedFloat, name, _dunder_recorder(name, original, coverage))
-        yield
-    finally:
-        for name, original in original_math.items():
-            setattr(math, name, original)
-        for name, original in original_dunders.items():
-            setattr(CountedFloat, name, original)
-
-
-def _math_recorder(name: str, original: Callable[..., object], coverage: CorpusCoverage) -> Callable[..., object]:
-    """Return a stand-in for one patched `math` name that records the call and delegates."""
-
-    def recorder(*args: object, **kwargs: object) -> object:
-        coverage.math_names.add(name)
-        return original(*args, **kwargs)
-
-    return recorder
-
-
-def _dunder_recorder(name: str, original: Callable[..., object], coverage: CorpusCoverage) -> Callable[..., object]:
-    """Return a stand-in for one `CountedFloat` dunder that records the call and delegates."""
-
-    def recorder(*args: object, **kwargs: object) -> object:
-        coverage.dunders.add(name)
-        return original(*args, **kwargs)
-
-    return recorder
