@@ -1,6 +1,8 @@
 # Where a new test belongs
 
-In each table below, use the first line that describes what your test checks. Before you write a new test, try to extend an existing one: add a parameter, or a row to the golden corpus. The golden corpus, in `counting/golden/corpus/`, is a table of operations with their expected flop counts and result types.
+In each table below, use the first line that describes what your test checks.
+
+Before you write a new test, try to extend an existing one: add a parameter, or a row to the golden corpus, the table in `counting/golden/corpus/` that lists operations with their expected flop counts and result types.
 
 ## Folders of `tests/`
 
@@ -19,19 +21,21 @@ In each table below, use the first line that describes what your test checks. Be
 |---|---|
 | The flops, result type or error of an operation for given operands | a row in `golden/corpus/` |
 | A rule that holds for any operand, such as "the value is that of a plain float" | `properties/`, written with the `hypothesis` library |
-| That every member of `float` and `math` is either handled by the package or listed as deliberately left out, and how other number types, such as `Fraction` and numpy scalars, behave | `surfaces/` |
-| The `try`/`except` code that each operation repeats to add to the counts of the current thread, and the original functions that the `math` replacements call | `hot_path/` |
+| That every member of `float` and `math` is either handled by the package or listed as deliberately left out | `surfaces/` |
+| How a `CountedFloat` behaves with other number types, such as `Fraction` and numpy scalars | `surfaces/` |
+| The `try`/`except` block that is written out in each counted operation and adds its flops to the counts of the current thread | `hot_path/` |
+| The original functions that the `math` replacements call | `hot_path/` |
 | What a verbosity level prints or raises | `verbosity/` |
-| Anything else about 1 module, or about contexts and threads | a file directly in `counting/` |
+| Anything else about 1 module, or about counting contexts and threads | a file directly in `counting/` |
 
-- **A corpus row is the default for a counting rule.** `test_golden_counting.py` runs each row once and repeatedly, in 3 states: while counting, while paused, and outside a context. It also runs the row with plain floats, and compares the results. For a few rows, the results differ on purpose, so the test leaves out the state outside a context, or also the comparison.
+- **A corpus row is the default for a counting rule.** `test_golden_counting.py` runs each row while counting, while paused and outside a counting context, and compares the results with those of plain floats. If they differ on purpose, set `plain_parity=False` in the row; if they differ only outside a counting context, set `unpatched_parity=False`.
 - **Don't change an existing row,** unless the counting rule itself changes.
-- **Use a property** when the values matter more than the counts, because a row checks only 1 value. Add an `@example` for each value that must always run.
+- **Write a property test** when the values matter more than the counts, because a row checks only 1 value. Add a `hypothesis` `@example` for each value that every run must test.
 
 ## Shared code
 
 - **Fixtures** for all counting tests are in `counting/conftest.py`.
-- **`counting/patched_math_names.py`** lists the `math` functions that a context replaces. Use it in every test over those functions, because a list of your own misses a function that is added later.
+- **`counting/patched_math_names.py`** lists the `math` functions that a counting context replaces. Use it in every test over those functions, because a list of your own misses a function that is added later.
 - **`needs` in `_capabilities.py`** skips a test when an optional extra is not installed.
 - **Import** from another test folder by its full path, such as `from tests.counting.conftest import FakeCountedFloat`.
 

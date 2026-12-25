@@ -2,9 +2,10 @@
 
 For every supported operator and operand type, `CountedFloat(x) op y` must match `x op y` in
 value, result type (contagion), and error behavior. These blanket the numeric contract that the
-golden corpus probes point-by-point: a point-by-point suite only reaches the operand types and
-values someone thought to enumerate, so a hole in the protocol surface — a reflected operator, an
-operand type that silently demotes to plain float — survives until a caller finds it.
+golden corpus, the table of operations in `tests/counting/golden/corpus/`, probes point-by-point: a
+point-by-point suite only reaches the operand types and values someone thought to enumerate, so a hole
+in the protocol surface — a reflected operator, an operand type that silently demotes to plain float —
+survives until a caller finds it.
 
 The operators, the conversions to int and `round` are covered here; the golden corpus checks the
 patched `math.*` functions.
@@ -131,6 +132,7 @@ def test_divmod_matches_float(x: float, y: float) -> None:
 @example(x=1.5, y=1.5)  # this example makes sure that every run compares 2 equal values
 def test_comparison_matches_float(op: Callable, y_type: type[float], x: float, y: float) -> None:
     """Comparing a counted value with a plain or a counted one gives the same bool as comparing the plain floats."""
+    # --- act / assert -----------------
     result = op(CountedFloat(x), y_type(y))
     assert result == op(x, y)
     assert isinstance(result, bool)

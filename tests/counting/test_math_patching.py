@@ -427,7 +427,7 @@ def test_patch_set_passes_on_a_runtime_error_that_a_signal_handler_raises_at_the
         ("radians", (90.0,)),
         ("dist", ((1.0, 2.0), (4.0, 6.0))),
         ("prod", ([2.0, 3.0, 4.0],)),
-        ("prod", ([2, 3, 4],)),  # int-exactness of the original is preserved
+        ("prod", ([2, 3, 4],)),  # the original returns an int for ints, so the patched function must too
         ("fsum", ([0.1] * 10,)),
         ("copysign", (3.0, -2.0)),
         ("hypot", (1.0, 2.0, 2.0)),
@@ -463,7 +463,7 @@ def test_prod_without_counted_values_forwards_a_non_default_start(thread_counter
     """`math.prod` without counted values passes `start` on to the original function, and counts nothing."""
     # --- act / assert -----------------
     result = math.prod([2, 3, 4], start=10)
-    assert result == 240  # 10 * 2 * 3 * 4, not the start-dropped 24
+    assert result == 240  # 10 * 2 * 3 * 4; without `start`, the result is 24
     assert thread_counter.total_count() == 0
 
 
@@ -472,12 +472,13 @@ def test_math_isclose_negative_tolerance_counts_nothing(thread_counter):
     # --- act / assert -----------------
     with pytest.raises(ValueError, match="tolerances must be non-negative"):
         math.isclose(CountedFloat(2.0), 2.5, rel_tol=-1.0)
-    assert thread_counter.total_count() == 0  # compute-first contract: a raised call counts nothing
+    assert thread_counter.total_count() == 0
 
 
 _FAKE_COUNTED_FLOAT = FakeCountedFloat(0.5)
 _FAKE_COUNTED_FLOAT_PAIR = [_FAKE_COUNTED_FLOAT, _FAKE_COUNTED_FLOAT]
-# The test below calls a function with 1 argument, _FAKE_COUNTED_FLOAT, unless this dict gives other arguments.
+# `test_math_function_does_not_count_an_object_that_fakes_its_class` calls a function with 1 argument,
+# _FAKE_COUNTED_FLOAT, unless this dict gives other arguments.
 _FAKE_COUNTED_FLOAT_ARGS = {
     "acosh": (FakeCountedFloat(2.0),),
     "fma": (_FAKE_COUNTED_FLOAT, _FAKE_COUNTED_FLOAT, _FAKE_COUNTED_FLOAT),
@@ -532,7 +533,7 @@ def test_math_function_does_not_count_an_object_that_fakes_its_class(thread_coun
     ],
 )
 def test_an_object_that_fakes_its_class_is_a_constant_beside_a_counted_float(thread_counter, call):
-    """Beside a `CountedFloat`, an object that fakes its class counts the same flops as a plain float."""
+    """In a call that also takes a `CountedFloat`, an object that fakes its class is counted as a plain float."""
     # --- arrange ----------------------
     call(float)
     expected = thread_counter.flop_counts()
@@ -563,10 +564,10 @@ def test_version_gated_stand_in_raises(fname: str) -> None:
 
 
 # ==================================================================================================
-#  Patched math functions - version-gated registration
+#  Patched math functions - functions that only some Python versions have
 # ==================================================================================================
 def test_math_fma_registered_only_where_available():
-    """math.fma is patched exactly on the interpreters that have it."""
+    """`math.fma` is patched if and only if the running Python version has it."""
     # --- act / assert -----------------
     assert ("fma" in COUNTING_PATCHES.replacements) == hasattr(math, "fma")
 
@@ -576,6 +577,6 @@ _PY315_NAMES = ["fmax", "fmin", "isnormal", "issubnormal", "signbit"]
 
 @pytest.mark.parametrize("fname", _PY315_NAMES)
 def test_py315_math_functions_registered_only_where_available(fname):
-    """Each 3.15 callable is patched exactly on the interpreters that have it."""
+    """Each `math` function added in Python 3.15 is patched if and only if the running Python version has it."""
     # --- act / assert -----------------
     assert (fname in COUNTING_PATCHES.replacements) == hasattr(math, fname)

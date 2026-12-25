@@ -1,12 +1,12 @@
 """Property-based test: a raised `math.*` call never leaves a phantom flop count.
 
 Every patched math function counts on the *success* path only — if the underlying call raises
-(domain error, overflow, ...), the active counting context must be left unchanged. Six
-single-argument functions (`sqrt`, `log`, `log2`, `log10`, `exp`, `exp2`) once
-counted *before* the underlying call and leaked a count on the exception path; this property
-blankets the whole patched set so that class of bug can't recur silently.
+(domain error, overflow, ...), the active counting context must be left unchanged. A function that
+counts *before* the underlying call would leak a count on the exception path, so this property covers
+the whole patched set.
 
-The golden corpus checks the counts of the calls that succeed.
+The golden corpus, the table of operations in `tests/counting/golden/corpus/`, checks the counts of the
+calls that succeed.
 """
 
 import math
