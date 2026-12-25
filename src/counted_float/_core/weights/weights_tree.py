@@ -1,3 +1,5 @@
+"""This module computes the geometric mean of the flop weights of many CPUs, level by level."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass

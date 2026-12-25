@@ -1,3 +1,9 @@
+"""This module gives access to the flop weights and benchmark results that ship with the package.
+
+`BuiltInData` returns the unrounded data. `get_default_consensus_flop_weights` and `get_builtin_flop_weights`
+return averages that are rounded by default.
+"""
+
 from functools import cache
 
 from counted_float._core.models import FlopsBenchmarkResults, FlopWeights
@@ -87,11 +93,15 @@ class BuiltInData:
 #  Flop weights
 # ==================================================================================================
 def get_default_consensus_flop_weights(rounding_mode: RoundingMode | None = "10%") -> FlopWeights:
-    """Get the default CONSENSUS flop weights.
+    """Get the default flop weights: the consensus, which is the geometric mean, of all built-in data.
 
-    The weights are the geo-mean of the unrounded empirical and theoretical weights. That geo-mean is then
-    rounded according to `rounding_mode` (see `FlopWeights.round`), unless `rounding_mode` is None.
-    The result is a fresh copy; mutating it does not affect later calls.
+    These are the weights of `get_builtin_flop_weights` without a key filter.
+
+    Args:
+        rounding_mode: How to round the weights (see `FlopWeights.round`), or None for unrounded weights.
+
+    Returns:
+        A fresh copy, so changing it has no effect on later calls.
 
     Raises:
         ValueError: If `rounding_mode` is neither None nor a supported mode.
@@ -103,22 +113,22 @@ def get_builtin_flop_weights(
     key_filter: str = "",
     rounding_mode: RoundingMode | None = "10%",
 ) -> FlopWeights:
-    """Get built-in flop weights estimated from built-in benchmark results and/or instruction latency analyses.
+    """Get the geometric mean of all built-in flop weights, or of a selection of them.
+
+    The weights come from benchmark results and from published instruction latencies.
+    `BuiltInData.get_flop_weights` describes how they are averaged.
 
     Args:
-        key_filter: If non-empty, only include entries whose keys contain this substring.
-            E.g. "benchmarks" to only include benchmark results, or "x86" to only include
-            x86-related flop weights.
-        rounding_mode: Which rounding to apply to the resulting weights (see `FlopWeights.round`), or
-            None to leave them unrounded.
+        key_filter: Selects the entries whose key contains this text, such as "benchmarks" for all benchmark
+            results, or "x86" for all x86 CPUs. An empty filter selects all entries.
+        rounding_mode: How to round the weights (see `FlopWeights.round`), or None for unrounded weights.
 
     Returns:
-        A FlopWeights instance computed as the (hierarchical) geo-mean of all matching built-in
-        data. Every call returns a fresh copy; mutating it does not corrupt the underlying cache.
+        A fresh copy, so changing it has no effect on later calls.
 
     Raises:
-        ValueError: If no built-in data matches the given key_filter, or if `rounding_mode` is neither None
-            nor a supported mode.
+        ValueError: If `key_filter` selects no entry, or if `rounding_mode` is neither None nor a supported
+            mode.
     """
     # the mode is checked here, because `FlopWeights.round` doesn't accept None, and its error message
     # wouldn't list None as a supported value

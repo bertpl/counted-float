@@ -1,3 +1,5 @@
+"""This module prints a tree of flop weights as a text table."""
+
 from __future__ import annotations
 
 import math
