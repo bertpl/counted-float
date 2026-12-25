@@ -15,9 +15,9 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from counted_float import CountedFloat
-from counted_float._core.counting import math_patching
 
-_PATCHED_NAMES = sorted(math_patching._PATCHES.keys())
+from .patched_math_names import PATCHED_FUNCTION_NAMES
+
 _ARITY = {
     "atan2": 2,
     "hypot": 2,
@@ -39,7 +39,7 @@ _SEQUENCE_ARGS = {
 }
 
 
-@pytest.mark.parametrize("fname", _PATCHED_NAMES)
+@pytest.mark.parametrize("fname", PATCHED_FUNCTION_NAMES)
 @settings(deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
 @given(x=st.floats(allow_nan=True, allow_infinity=True, width=64))
 def test_raising_math_call_leaves_count_unchanged(thread_counter, fname: str, x: float) -> None:

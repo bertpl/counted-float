@@ -14,8 +14,9 @@ from counted_float import (
     Verbosity,
 )
 from counted_float._core.counting import math_patching
+from tests.counting.patched_math_names import UNCOUNTED_FUNCTION_NAMES
 
-from .conftest import EXTRA_ARGUMENTS, UNCOUNTED_FUNCTION_NAMES
+from .conftest import EXTRA_ARGUMENTS
 
 
 # ==================================================================================================

@@ -13,14 +13,14 @@ from counted_float._core.models.flops_benchmark_meta_data import (
     SystemInfo,
 )
 
+pytest.importorskip("numpy", reason="importing counted_float._core.benchmarking.flops needs numpy")
+
+from counted_float._core.benchmarking.flops import cpu_freq
+
 # the models themselves parse the shipped data without either module; only stamping the *running*
 # machine onto a fresh benchmark reads them, which is what this module exercises
 cpuinfo = pytest.importorskip("cpuinfo", reason="describing the running machine reads py-cpuinfo")
 psutil = pytest.importorskip("psutil", reason="describing the running machine reads psutil")
-cpu_freq = pytest.importorskip(
-    "counted_float._core.benchmarking.flops.cpu_freq",
-    reason="the frequency helpers live with the flops suite, behind its extra",
-)
 
 
 # =================================================================================================
