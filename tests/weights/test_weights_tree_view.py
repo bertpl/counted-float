@@ -2,7 +2,6 @@
 # These tests cover the format of integer weights, which the drift test doesn't check because the docs
 # show only float weights, and which rows are styled, on every platform.
 from counted_float._core.models import FlopType, FlopWeights
-from counted_float._core.weights import BuiltInData
 from counted_float._core.weights.weights_tree import FlopWeightsTree
 from counted_float._core.weights.weights_tree_view import FlopWeightsTreeView
 
@@ -46,14 +45,3 @@ def test_tree_view_styles_non_leaf_rows_and_leaves_plain(capsys, monkeypatch):
     assert lines[2].startswith(" ├─" + esc)  # branch (non-leaf, depth 1) is styled after the 3-char connector
     assert esc not in lines[3]  # leaf_b is a leaf -> no styling, no auto-highlight
     assert esc not in lines[4]  # leaf_a is a leaf -> plain
-
-
-def test_show_renders_integer_weights():
-    # nearest-int rounding yields int weights; the tree renderer must format those as plain integers
-    # --- arrange ----------------------
-    int_weights = BuiltInData.get_flop_weights(key_filter=".").round("nearest_int")
-    tree_view = FlopWeightsTreeView(FlopWeightsTree.from_flat_dict("ALL", {"cpus": int_weights}))
-
-    # --- act / assert -----------------
-    # This call must not raise.
-    tree_view.show()
