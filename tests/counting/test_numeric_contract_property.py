@@ -4,9 +4,9 @@ For every supported operator and operand type, `CountedFloat(x) op y` must match
 value, result type (contagion), and error behavior. These blanket the numeric contract that the
 hand-written tests probe point-by-point: a point-by-point suite only reaches the operand types and
 values someone thought to enumerate, so a hole in the protocol surface — a reflected operator, an
-operand type that silently demotes to plain float — survives until a caller finds it. Only
-operators are covered here; the patched `math.*` functions have their own tests in
-`test_math_patching.py`.
+operand type that silently demotes to plain float — survives until a caller finds it. The
+operators, the conversions to int and `round` are covered here; the patched `math.*` functions
+have their own tests in `test_math_patching.py`.
 """
 
 import math
@@ -15,7 +15,7 @@ from collections.abc import Callable
 from fractions import Fraction
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from counted_float import CountedFloat
@@ -29,15 +29,16 @@ _finite = st.floats(allow_nan=False, allow_infinity=False, width=64)
 # operators whose result is a (contagious) float
 _ARITHMETIC = [operator.add, operator.sub, operator.mul, operator.truediv, operator.floordiv, operator.mod]
 _COMPARISONS = [operator.eq, operator.ne, operator.lt, operator.le, operator.gt, operator.ge]
+_CONVERSIONS_TO_INT = [int, math.floor, math.ceil, math.trunc, round]
 
 
 # ==================================================================================================
 #  Helpers
 # ==================================================================================================
-def _outcome(op: Callable, a: object, b: object) -> tuple[str, object]:
-    """Return `("ok", value)` or `("err", ExceptionType)` for `op(a, b)`."""
+def _outcome(op: Callable, *operands: object) -> tuple[str, object]:
+    """Return `("ok", value)` or `("err", ExceptionType)` for `op(*operands)`."""
     try:
-        return ("ok", op(a, b))
+        return ("ok", op(*operands))
     except Exception as e:  # noqa: BLE001 -- deliberately capturing to compare error parity with plain float
         return ("err", type(e))
 
@@ -57,8 +58,11 @@ def _values_match(plain: object, counted: object) -> bool:
 
 def _assert_parity(op: Callable, x: float, other: object) -> None:
     """`op(CountedFloat(x), other)` matches `op(x, other)` in value, type, and error."""
-    plain = _outcome(op, x, other)
-    counted = _outcome(op, CountedFloat(x), other)
+    _assert_same_outcome(plain=_outcome(op, x, other), counted=_outcome(op, CountedFloat(x), other))
+
+
+def _assert_same_outcome(plain: tuple[str, object], counted: tuple[str, object]) -> None:
+    """Assert that 2 results of `_outcome` hold the same value or the same type of error."""
     assert plain[0] == counted[0]  # both produced a value, or both raised
     if plain[0] == "err":
         assert plain[1] == counted[1]  # same exception type
@@ -75,6 +79,14 @@ def _assert_parity(op: Callable, x: float, other: object) -> None:
 def test_arithmetic_matches_float(op: Callable, x: float, y: float) -> None:
     _assert_parity(op, x, y)
     _assert_parity(op, x, CountedFloat(y))  # both operands counted
+
+
+@pytest.mark.parametrize("op", [*_ARITHMETIC, divmod, operator.pow])
+@settings(deadline=None)
+@given(x=_finite, y=_finite)
+def test_arithmetic_with_only_the_right_operand_counted_matches_float(op: Callable, x: float, y: float) -> None:
+    """A plain left operand leaves the calculation to the reflected operator, such as `__rsub__`."""
+    _assert_same_outcome(plain=_outcome(op, x, y), counted=_outcome(op, x, CountedFloat(y)))
 
 
 @pytest.mark.parametrize("op", _ARITHMETIC)
@@ -119,6 +131,24 @@ def test_comparison_matches_float(op: Callable, x: float, y: float) -> None:
     assert isinstance(result, bool)
 
 
+@pytest.mark.parametrize("op", _COMPARISONS)
+@settings(deadline=None)
+@given(x=_floats, y=_floats)
+@example(x=1.5, y=1.5)
+def test_comparison_of_two_counted_values_matches_float(op: Callable, x: float, y: float) -> None:
+    """Comparing 2 counted values gives the same bool as comparing the plain floats."""
+    assert op(CountedFloat(x), CountedFloat(y)) is op(x, y)
+
+
+@pytest.mark.parametrize("op", _COMPARISONS)
+@settings(deadline=None)
+@given(x=_floats, n=st.integers(min_value=-1000, max_value=1000))
+@example(x=0.0, n=0)
+def test_comparison_with_int_operand_matches_float(op: Callable, x: float, n: int) -> None:
+    """Comparing a counted value with an int gives the same bool as comparing the plain float with it."""
+    assert op(CountedFloat(x), n) is op(x, n)
+
+
 # ==================================================================================================
 #  Unary
 # ==================================================================================================
@@ -128,6 +158,31 @@ def test_unary_operators_match_float(x: float) -> None:
     for plain, counted in [(-x, -CountedFloat(x)), (+x, +CountedFloat(x)), (abs(x), abs(CountedFloat(x)))]:
         assert _values_match(plain, counted)
         assert isinstance(counted, CountedFloat)
+
+
+# ==================================================================================================
+#  Conversion to int and rounding
+# ==================================================================================================
+@pytest.mark.parametrize("convert", _CONVERSIONS_TO_INT)
+@settings(deadline=None)
+@given(x=_floats)
+@example(x=2.7)  # for 2.7 and -2.7 together, only int and trunc give the same pair of results
+@example(x=-2.7)
+def test_conversion_to_int_matches_float(convert: Callable, x: float) -> None:
+    """Each conversion gives the same int as for the plain float, or raises the same error for infinity and NaN."""
+    kind, value = _outcome(convert, CountedFloat(x))
+    assert (kind, value) == _outcome(convert, x)
+    if kind == "ok":
+        assert type(value) is int
+
+
+@settings(deadline=None)
+@given(x=_floats, n_digits=st.integers(min_value=-5, max_value=5))
+def test_round_to_digits_matches_float(x: float, n_digits: int) -> None:
+    """Rounding to a number of digits gives the same value as for the plain float, as a `CountedFloat`."""
+    result = round(CountedFloat(x), n_digits)
+    assert _values_match(round(x, n_digits), result)
+    assert isinstance(result, CountedFloat)
 
 
 # ==================================================================================================
