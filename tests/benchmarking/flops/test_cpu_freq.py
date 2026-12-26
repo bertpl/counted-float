@@ -80,7 +80,7 @@ def test_cpu_freq_missing_attribute_returns_none(monkeypatch):
 
 
 @pytest.mark.parametrize("error_type", [FileNotFoundError, PermissionError, NotImplementedError, RuntimeError])
-def test_cpu_freq_returns_none_when_psutil_raises(monkeypatch: pytest.MonkeyPatch, error_type: type[Exception]) -> None:
+def test_cpu_freq_psutil_error_returns_none(monkeypatch: pytest.MonkeyPatch, error_type: type[Exception]) -> None:
     """Each CPU frequency function returns None when psutil raises an error."""
     # --- arrange ----------------------
     monkeypatch.setattr(psutil, "cpu_freq", Mock(side_effect=error_type), raising=False)

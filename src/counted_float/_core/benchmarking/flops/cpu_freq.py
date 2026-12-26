@@ -1,6 +1,7 @@
 """This module reads the CPU frequency of this machine.
 
-The functions return None if psutil gives no frequency or if psutil raises an error while it reads the frequency.
+The functions return None if psutil gives no frequency, or if reading the frequency raises one of the errors that
+`_get_psutil_cpu_freq_attribute_mhz` catches.
 """
 
 import math
@@ -39,10 +40,10 @@ def _get_psutil_cpu_freq_attribute_mhz(att_name: str) -> float | None:
         value = getattr(psutil.cpu_freq(), att_name)
     except (AttributeError, OSError, RuntimeError):
         # - AttributeError: psutil has no `cpu_freq` on this platform, or its result lacks the attribute.
-        # - OSError: psutil can't read a file, or its system call fails, as with psutil 5.9.4 on a Mac with an Apple
-        #   chip.
-        # - RuntimeError: psutil finds no frequency. On Linux, psutil raises NotImplementedError, which is a subclass
-        #   of RuntimeError.
+        # - OSError: psutil can't read a file that holds the frequency, or a system call of psutil fails. The system
+        #   call fails with psutil 5.9.4 on a Mac with an Apple chip.
+        # - RuntimeError: psutil finds no frequency. On Linux, psutil raises NotImplementedError in that case, which
+        #   is a subclass of RuntimeError.
         value = 0.0
 
     if (value is None) or (value <= 0.0):
