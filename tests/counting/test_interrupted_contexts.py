@@ -1,4 +1,4 @@
-"""These tests interrupt a `FlopCountingContext` or `PauseFlopCounting` while it opens or closes.
+"""These tests raise an interrupt, or run a signal handler, while a counting context or a pause opens or closes.
 
 An interrupt such as Ctrl-C raises an exception at an arbitrary moment. Counts in later contexts must still be
 right.
@@ -7,7 +7,7 @@ right.
 - The **timer tests** raise from a real timer signal, at random moments. Python handles a signal only between
   some of the steps, so these tests interrupt only where a real Ctrl-C can.
 - The **handler test** raises nothing. It runs a signal handler that uses counting contexts itself, before every
-  single bytecode step.
+  single bytecode step of opening a context, counting in it, reading its counts and closing it.
 
 No Python code can protect every step. The functions `_is_unprotected` and `_is_releasing_the_lock` define the
 places where an interrupt may leave a block open or a lock held.
@@ -101,7 +101,7 @@ def _raise_interrupt() -> None:
     raise Interrupt
 
 
-def _run_with_signal_at_step(
+def _run_and_call_handler_at_step(
     step: int, function_to_run: Callable[[], None], signal_handler: Callable[[], None] = _raise_interrupt
 ) -> CallStack | None:
     """Run a function, and call a signal handler before the given bytecode step of this package.
@@ -280,7 +280,7 @@ def test_context_interrupted_at_any_step(
                             pass
 
             # --- act ------------------
-            call_stack = _run_with_signal_at_step(step, open_and_close)
+            call_stack = _run_and_call_handler_at_step(step, open_and_close)
             own_counts = ctx.flop_counts()
             functions_after = vars(math).copy()
             verbosity_after = THREAD_COUNTER.verbosity()
@@ -392,7 +392,7 @@ def _pause_and_resume(ctx: FlopCountingContext) -> None:
 
 
 @pytest.mark.parametrize("signal_handler", [_enter_and_leave, _open_and_close_another_context, _pause_and_resume])
-def test_context_is_used_by_a_signal_handler_at_any_step(
+def test_context_used_by_a_signal_handler_at_any_step(
     monkeypatch: pytest.MonkeyPatch, signal_handler: Callable[[FlopCountingContext], None]
 ) -> None:
     """Whatever step the signal handler runs at, the context counts right, and `math` is restored at the end."""
@@ -414,7 +414,9 @@ def test_context_is_used_by_a_signal_handler_at_any_step(
                     _ = x + 1.0
 
             # --- act ------------------
-            call_stack = _run_with_signal_at_step(step, open_count_and_close, functools.partial(signal_handler, ctx))
+            call_stack = _run_and_call_handler_at_step(
+                step, open_count_and_close, functools.partial(signal_handler, ctx)
+            )
 
             # --- assert ---------------
             where = f"step {step}: {call_stack}"
@@ -452,7 +454,7 @@ def test_pause_interrupted_at_any_step(monkeypatch: pytest.MonkeyPatch, verbosit
                     pass
 
             # --- act ------------------
-            call_stack = _run_with_signal_at_step(step, open_and_close)
+            call_stack = _run_and_call_handler_at_step(step, open_and_close)
             is_active_after = THREAD_COUNTER.is_active()
             if is_paused_before:
                 outer_pause.__exit__(None, None, None)

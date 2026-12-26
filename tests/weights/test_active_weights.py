@@ -84,8 +84,8 @@ def test_set_active_flop_weights_stores_a_copy():
 def test_flop_weights_default_is_computed_lazily_and_cached(monkeypatch):
     """The default weights are computed at the first request, and not again at the second."""
     # --- arrange ----------------------
-    monkeypatch.setattr(active_weights, "_active_weights", None)  # as if no weights were set yet
-    builtin_weights._get_builtin_flop_weights_cached.cache_clear()  # as if no weights were requested yet
+    monkeypatch.setattr(active_weights, "_active_weights", None)  # simulate that no weights were set yet
+    builtin_weights._get_builtin_flop_weights_cached.cache_clear()  # simulate that no weights were requested yet
     get_flop_weights = Mock(wraps=builtin_weights.BuiltInData.get_flop_weights)
     monkeypatch.setattr(builtin_weights.BuiltInData, "get_flop_weights", get_flop_weights)
 
@@ -99,19 +99,19 @@ def test_flop_weights_default_is_computed_lazily_and_cached(monkeypatch):
     get_flop_weights.assert_called_once_with(key_filter="")
 
 
-def test_the_first_request_keeps_weights_that_are_set_at_the_same_moment(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_get_active_flop_weights_keeps_weights_that_are_set_at_the_same_moment(monkeypatch: pytest.MonkeyPatch) -> None:
     """Weights that another thread sets while the default weights load are not replaced by the default ones."""
     # --- arrange ----------------------
     weights = FlopWeights(weights=dict.fromkeys(FlopType, 7.0))
     get_default_weights = active_weights.get_default_consensus_flop_weights
 
     def get_default_weights_while_others_are_set() -> FlopWeights:
-        """Load the default weights, and set other weights before returning them."""
+        """Load the default weights, set other weights, and then return the default weights."""
         default_weights = get_default_weights()
         set_active_flop_weights(weights)
         return default_weights
 
-    monkeypatch.setattr(active_weights, "_active_weights", None)  # as if no weights were set yet
+    monkeypatch.setattr(active_weights, "_active_weights", None)  # simulate that no weights were set yet
     monkeypatch.setattr(active_weights, "get_default_consensus_flop_weights", get_default_weights_while_others_are_set)
 
     # --- act --------------------------

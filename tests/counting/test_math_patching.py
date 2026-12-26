@@ -133,7 +133,7 @@ REPLACED_NAMES = ["sqrt", "erf", "exp"]
 class FakeMath(SimpleNamespace):
     """This stand-in for `math` can receive a signal when one of its functions is about to be replaced.
 
-    Without a `signal_handler`, the signal raises a KeyboardInterrupt.
+    The signal calls `signal_handler`, or raises a KeyboardInterrupt if there is none.
     """
 
     n_functions_until_signal: int | None = None

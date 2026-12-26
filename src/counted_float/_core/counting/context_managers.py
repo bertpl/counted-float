@@ -86,10 +86,12 @@ class FlopCountingContext:
         # - while active: the thread's counter minus the start snapshot. Activating computes that snapshot as
         #   the thread's counter minus the subtotal, so the difference includes the earlier count.
         # - otherwise: the subtotal
+        #
         # Pausing and resuming clear neither the snapshot nor the subtotal. Clearing one of them could give a wrong
         # count to another thread or a signal handler that reads or resumes this context at that moment.
-        # For the same reason, `_activate` and `_deactivate` store the new value before they change `_active`, which
-        # decides which value is in use.
+        #
+        # For the same reason, `_activate` stores the new snapshot, and `_deactivate` the new subtotal, before they
+        # change `_active`, which decides which of the 2 is in use.
         self._cnt_subtotal: FlopCounts = FlopCounts()
         self._cnt_start_snapshot: FlopCounts = FlopCounts()
 
@@ -338,7 +340,7 @@ class PauseFlopCounting:
         can handle it yet.
 
         Raises:
-            RuntimeError: If no block is open, or if another thread entered the open block.
+            RuntimeError: If no block is open, or if another thread was the last to enter this instance.
         """
         try:
             if self._owner_ident is None:

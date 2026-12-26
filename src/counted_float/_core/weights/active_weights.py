@@ -24,7 +24,7 @@ def get_active_flop_weights() -> FlopWeights:
     The returned object is a fresh deep copy, so changing it has no effect on the package. To change
     the active weights, pass the modified copy to set_active_flop_weights().
     """
-    weights = _active_weights  # read this once, because another thread can set it at any moment
+    weights = _active_weights  # read the variable once, because another thread can set it at any moment
     if weights is None:
         # Don't store the default weights in `_active_weights`: they could replace weights that another thread sets
         # at the same moment. `get_default_consensus_flop_weights` caches them, and returns a fresh copy.
