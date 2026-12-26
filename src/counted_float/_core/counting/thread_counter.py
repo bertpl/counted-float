@@ -66,17 +66,18 @@ _TLS = threading.local()
 def _create_thread_state() -> CountsTarget:
     """Create the state of the calling thread, and return the object that receives its flops.
 
-    Call this function only in an `except AttributeError` block. It returns that object so that the code that
-    counts a flop can create the state and count the flop in 1 statement.
+    Call this function only in an `except AttributeError` block. The function returns the object that receives the
+    flops, so that the code that counts a flop can create the state and count the flop in 1 statement.
 
     A new thread is not paused, and its verbosity level is OFF.
 
     Raises:
-        AttributeError: If the thread already has a state. The error that is being handled then has another
-            cause, such as a failing log line, so it is raised again. Creating a new state would lose the counts.
+        AttributeError: If the thread already has a state. In that case, the missing state did not cause the error
+            that is being handled, so that error is raised again. The cause can be a log line that failed to
+            print, for example. Creating a new state would lose the counts.
     """
     if hasattr(_TLS, "flop_counts"):
-        raise  # noqa: PLE0704 -- the callers handle an AttributeError, and this raises it again
+        raise  # noqa: PLE0704 -- a bare raise re-raises the AttributeError that the callers handle
     _TLS.flop_counts_active = FlopCounts()
     _TLS.flop_counts_inactive = FlopCounts()
     _TLS.verbosity = Verbosity.OFF

@@ -63,8 +63,9 @@ class FlopCountingContext:
         Args:
             verbosity: What the context reports while its with-block is open. The level applies to the whole
                 thread. A context that is opened inside the block therefore replaces this level with its own,
-                even with `Verbosity.OFF`, until that context closes. The value of a level, such as "error", works
-                like the level itself.
+                even with `Verbosity.OFF`, until that context closes.
+
+                A string such as "error" is accepted too, and selects the level that has this value.
 
         Raises:
             ValueError: If `verbosity` is neither a level nor the value of one.

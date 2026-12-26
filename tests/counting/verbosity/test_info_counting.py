@@ -2,6 +2,7 @@ import math
 import operator
 import sys
 import threading
+from types import SimpleNamespace
 
 import pytest
 
@@ -53,16 +54,9 @@ def test_a_call_that_counts_nothing_logs_nothing(logged_lines, fname: str) -> No
 
 def test_a_failing_log_line_raises_its_error_and_keeps_the_counts(monkeypatch: pytest.MonkeyPatch) -> None:
     """An AttributeError from printing reaches the user, and the counts of all open contexts stay right."""
-
     # --- arrange ----------------------
-    class StreamWithoutFlush:
-        """This stand-in for `sys.stderr` lacks the method that printing needs last."""
-
-        def write(self, text: str) -> int:
-            """Accept the text, and drop it."""
-            return len(text)
-
-    # rich prints the failed line again with the next one, so this test needs a writer of its own
+    # rich prints a failed line again together with the next line. All tests share 1 writer, so this test uses its
+    # own, which keeps the failed line out of the output of later tests.
     monkeypatch.setattr(VerbosityWriter, "_shared_writer_dict", {})
     x = CountedFloat(3.0)
 
@@ -70,7 +64,8 @@ def test_a_failing_log_line_raises_its_error_and_keeps_the_counts(monkeypatch: p
     with FlopCountingContext() as outer:
         _ = x * x
         with FlopCountingContext(verbosity=Verbosity.INFO) as inner, monkeypatch.context() as patch:
-            patch.setattr(sys, "stderr", StreamWithoutFlush())
+            # this stand-in has no `flush()`, which printing calls after `write()`
+            patch.setattr(sys, "stderr", SimpleNamespace(write=len))
             with pytest.raises(AttributeError, match="flush"):
                 _ = x + 1.0
 
