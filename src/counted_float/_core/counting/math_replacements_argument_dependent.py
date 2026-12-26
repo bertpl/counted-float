@@ -70,19 +70,23 @@ def math_log(  # noqa: C901 -- branches mirror the per-log-variant counting rule
         cnt: CountsTarget = _TLS.flop_counts
     except AttributeError:  # first counted op on this thread
         cnt: CountsTarget = _create_thread_state()
+    try:
+        base_as_float = float(base)
+    except OverflowError:
+        # The original function accepts an int that is too large for a float. Infinity can replace such a base
+        # here, because both count LOG + MUL.
+        base_as_float = float("inf")
     if type(base) is CountedFloat:
         cnt.note("runtime base -> log(x)/log(base)")
         if type(x) is CountedFloat:
             cnt.LOG += 1
         cnt.LOG += 1
         cnt.DIV += 1
-    # A constant base is never converted to a float, because float(base) raises an OverflowError for an int that
-    # is too large for a float, while the original function accepts such a base.
-    elif base == 2.0:
+    elif base_as_float == 2.0:
         if type(x) is CountedFloat:
             cnt.note("const base 2 -> log2")
             cnt.LOG2 += 1
-    elif base == 10.0:
+    elif base_as_float == 10.0:
         if type(x) is CountedFloat:
             cnt.note("const base 10 -> log10")
             cnt.LOG10 += 1
@@ -90,7 +94,7 @@ def math_log(  # noqa: C901 -- branches mirror the per-log-variant counting rule
         if type(x) is CountedFloat:
             # C is 1/log(base). Whether C is exactly 1.0 or -1.0 depends on the C library, so the value of
             # log(base) on this computer decides.
-            log_of_base = math_originals.log(base)
+            log_of_base = math_originals.log(base_as_float)
             if log_of_base == 1.0:
                 cnt.note("const base -> log(x); the 1/log(base) multiplier is 1.0 and folds away")
                 cnt.LOG += 1
