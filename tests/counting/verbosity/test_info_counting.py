@@ -55,8 +55,8 @@ def test_a_call_that_counts_nothing_logs_nothing(logged_lines, fname: str) -> No
 def test_a_failing_log_line_raises_its_error_and_keeps_the_counts(monkeypatch: pytest.MonkeyPatch) -> None:
     """An AttributeError from printing reaches the user, and the counts of all open contexts stay right."""
     # --- arrange ----------------------
-    # rich prints a failed line again together with the next line. All tests share 1 writer, so this test uses its
-    # own, which keeps the failed line out of the output of later tests.
+    # After a line fails to print, the `rich` library prints it again together with the next line. All tests share
+    # 1 writer, so this test uses its own, which keeps the failed line out of the output of later tests.
     monkeypatch.setattr(VerbosityWriter, "_shared_writer_dict", {})
     x = CountedFloat(3.0)
 

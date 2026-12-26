@@ -68,7 +68,7 @@ class FlopCountingContext:
                 A string such as "error" is accepted too, and selects the level that has this value.
 
         Raises:
-            ValueError: If `verbosity` is neither a level nor the value of one.
+            ValueError: If `verbosity` is neither a level nor the value of a level.
         """
         # `_verbosity` is the level of this context. `_replaced_verbosity` is the thread's level from before
         # the block, which closing the block restores.
