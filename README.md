@@ -1,4 +1,4 @@
-<!-- badges below refreshed at release v2.9.1 -->
+<!-- badges below refreshed at release v2.9.2 -->
 [![CI](https://img.shields.io/github/actions/workflow/status/bertpl/counted-float/push_to_main.yml?branch=main&label=CI)](https://github.com/bertpl/counted-float/actions/workflows/push_to_main.yml)
 [![Coverage](https://img.shields.io/badge/coverage-100.00%25-brightgreen)](https://github.com/bertpl/counted-float/actions/workflows/push_to_main.yml)
 [![Tests](https://img.shields.io/badge/tests-6227-blue)](https://github.com/bertpl/counted-float/actions/workflows/push_to_main.yml)
