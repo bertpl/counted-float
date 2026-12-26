@@ -183,6 +183,9 @@ class FlopCountingContext:
         # then opens a nested block. Otherwise, the handler would open the outermost block, and closing that block
         # would undo these steps.
         self._depth = 1
+        # `_close` makes this call too. It changes nothing here, but if too few stack frames are left for it, it
+        # raises the RecursionError before `math` is patched.
+        THREAD_COUNTER.set_verbosity(self._replaced_verbosity)
         COUNTING_PATCHES.add_context(self)
         if self._starts_reporting():
             # these replacements report the `math` calls that can't be counted, so they are needed
@@ -241,7 +244,13 @@ class FlopCountingContext:
                 self._open()
             except BaseException:
                 # Python doesn't call __exit__ when __enter__ raises, for example at Ctrl-C
-                self._close()
+                try:
+                    self._close()
+                finally:
+                    # Reset these fields even if `_close` fails, for example at a second Ctrl-C. Otherwise, the next
+                    # block of this instance would count as a nested one, and count nothing.
+                    self._depth = 0
+                    self._owner_ident = None
                 raise
         else:
             self._require_owner_thread()  # another thread can't enter an open instance
@@ -324,7 +333,13 @@ class PauseFlopCounting:
             threading.get_ident()
         except BaseException:
             # Python doesn't call __exit__ when __enter__ raises, for example at Ctrl-C
-            self._close()
+            try:
+                self._close()
+            finally:
+                # Reset these fields even if `_close` fails, for example at a second Ctrl-C. Otherwise, this
+                # instance could never be entered again.
+                self._was_active = False
+                self._owner_ident = None
             raise
         return self
 

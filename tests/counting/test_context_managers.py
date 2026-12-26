@@ -1,4 +1,5 @@
 import math
+import sys
 import threading
 from collections.abc import Callable
 from types import SimpleNamespace
@@ -503,6 +504,24 @@ def test_flop_counting_context_interrupted_while_opening(
     assert fcc.flop_counts() == FlopCounts(ADD=1, SQRT=1)
 
 
+def test_flop_counting_context_interrupted_again_while_the_opening_is_undone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """After 2 interrupts, the instance is not left open: its next block counts, and closes completely."""
+    # --- arrange ----------------------
+    fcc = FlopCountingContext()
+
+    # --- act --------------------------
+    _schedule_after_next_call(monkeypatch, MathPatchSet, "add_context", _raise_keyboard_interrupt)
+    _schedule_after_next_call(monkeypatch, MathPatchSet, "remove_context", _raise_keyboard_interrupt)
+    with pytest.raises(KeyboardInterrupt), fcc:
+        pytest.fail("the with-block must not start")
+    with fcc:
+        _ = CountedFloat(4.0) + 1.0
+
+    # --- assert -----------------------
+    assert not fcc.is_active()
+    assert fcc.flop_counts() == FlopCounts(ADD=1)
+
+
 @pytest.mark.parametrize(
     ("owner", "method_name"),
     [
@@ -567,6 +586,28 @@ def test_pause_flop_counting_interrupted_while_opening(
     assert is_paused_inside
 
 
+def test_pause_flop_counting_interrupted_again_while_the_opening_is_undone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """After 2 interrupts, the instance is not left open, so it can be entered again."""
+    # --- arrange ----------------------
+    pause = PauseFlopCounting()
+
+    def interrupt_twice() -> None:
+        """Raise an interrupt now, and another one when the undoing of the opening has resumed the counting."""
+        _schedule_after_next_call(monkeypatch, ThreadLocalFlopCounter, "resume", _raise_keyboard_interrupt)
+        raise KeyboardInterrupt
+
+    # --- act --------------------------
+    _schedule_after_next_call(monkeypatch, ThreadLocalFlopCounter, "pause", interrupt_twice)
+    with pytest.raises(KeyboardInterrupt), pause:
+        pytest.fail("the with-block must not start")
+    with pause:
+        is_paused_inside = not THREAD_COUNTER.is_active()
+
+    # --- assert -----------------------
+    assert is_paused_inside
+    assert THREAD_COUNTER.is_active()
+
+
 def test_pause_flop_counting_interrupted_while_closing(monkeypatch: pytest.MonkeyPatch) -> None:
     """The interrupt is raised again after counting is resumed, and the instance can be used again."""
     # --- arrange ----------------------
@@ -607,31 +648,47 @@ def test_pause_flop_counting_does_not_stay_paused_after_a_recursion_error(verbos
     assert fcc.flop_counts() == FlopCounts(ADD=1)
 
 
+@pytest.mark.parametrize("outer_verbosity", list(Verbosity))
 @pytest.mark.parametrize("verbosity", list(Verbosity))
-def test_flop_counting_context_closes_after_a_recursion_error(verbosity: Verbosity) -> None:
-    """A context that is opened just below the recursion limit can also be closed, which restores `math`."""
-    # --- arrange ----------------------
-    math_functions = vars(math).copy()
+def test_flop_counting_context_closes_after_a_recursion_error(verbosity: Verbosity, outer_verbosity: Verbosity) -> None:
+    """At any distance from the recursion limit, a failed block restores `math`, and its instance counts again."""
 
-    def open_close_and_recurse() -> None:
-        """Open and close a context at every stack depth up to the recursion limit."""
-        with FlopCountingContext(verbosity):
-            pass
-        open_close_and_recurse()
+    # --- arrange ----------------------
+    def open_and_close_at_depth(fcc: FlopCountingContext, depth: int) -> None:
+        """Open and close the context, after adding the given number of stack frames."""
+        if depth > 0:
+            open_and_close_at_depth(fcc, depth - 1)
+        else:
+            with fcc:
+                pass
+
+    math_functions = vars(math).copy()
+    n_errors = 0
+    failures = []
 
     # --- act --------------------------
-    with pytest.raises(RecursionError):
-        open_close_and_recurse()
-    math_functions_after = vars(math).copy()
-    verbosity_after = THREAD_COUNTER.set_verbosity(Verbosity.OFF)
-    # if this test fails, later tests must still find the original functions in `math`
-    for patch_set in (COUNTING_PATCHES, REPORTING_PATCHES):
-        for context in list(patch_set._contexts.values()):
-            patch_set.remove_context(context)
+    for depth in range(sys.getrecursionlimit()):
+        fcc = FlopCountingContext(verbosity)
+        with FlopCountingContext(outer_verbosity):
+            try:
+                open_and_close_at_depth(fcc, depth)
+            except RecursionError:
+                n_errors += 1
+            else:
+                continue
+        is_restored = vars(math) == math_functions
+        with fcc:
+            _ = math.sqrt(CountedFloat(4.0))
+        if not is_restored or fcc.flop_counts() != FlopCounts(SQRT=1):
+            failures.append(depth)
+            # later tests must still find the original functions in `math`
+            for patch_set in (COUNTING_PATCHES, REPORTING_PATCHES):
+                for context in list(patch_set._contexts.values()):
+                    patch_set.remove_context(context)
 
     # --- assert -----------------------
-    assert math_functions_after == math_functions
-    assert verbosity_after is Verbosity.OFF
+    assert n_errors > 10
+    assert failures == []
 
 
 # ==================================================================================================
