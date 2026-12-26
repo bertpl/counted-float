@@ -28,6 +28,25 @@ def test_flop_counting_context_construction():
     FlopCountingContext()
 
 
+@pytest.mark.parametrize("level", list(Verbosity))
+def test_flop_counting_context_accepts_the_value_of_a_verbosity_level(level: Verbosity) -> None:
+    """A plain string such as "error" sets the same level as the enum member."""
+    # --- act --------------------------
+    with FlopCountingContext(str(level.value)):
+        verbosity = THREAD_COUNTER.verbosity()
+
+    # --- assert -----------------------
+    assert verbosity is level
+
+
+@pytest.mark.parametrize("verbosity", ["loud", "ERROR", "", None])
+def test_flop_counting_context_refuses_an_unknown_verbosity(verbosity: str | None) -> None:
+    """A value that names no level raises an error when the context is created."""
+    # --- act / assert -----------------
+    with pytest.raises(ValueError, match="is not a valid Verbosity"):
+        FlopCountingContext(verbosity)
+
+
 def test_flop_counting_context_is_active():
     # --- arrange ----------------------
     fcc = FlopCountingContext()

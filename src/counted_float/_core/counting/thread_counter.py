@@ -32,8 +32,12 @@ these statements:
     except AttributeError:  # first counted op on this thread
         _create_thread_state().ADD += 1
 
-The `except` branch runs at most once per thread, when the thread has no state yet. It creates the state, and
-also counts the flop. Without an exception, the `try` costs nothing.
+The `except` branch creates the state when the thread has none yet, and also counts the flop. Without an
+exception, the `try` costs nothing.
+
+At `Verbosity.INFO`, the statement in the `try` also prints a line. If printing raises an AttributeError, for example
+because `sys.stderr` was replaced by an object without `flush()`, the `except` branch catches that error too, and
+`_create_thread_state` raises it again.
 
 All other code runs rarely, and uses `thread_reporting_level()` or the methods of `THREAD_COUNTER`.
 
@@ -62,11 +66,17 @@ _TLS = threading.local()
 def _create_thread_state() -> CountsTarget:
     """Create the state of the calling thread, and return the object that receives its flops.
 
-    Call this function only when the thread has no state yet. It returns that object so that the code that
+    Call this function only in an `except AttributeError` block. It returns that object so that the code that
     counts a flop can create the state and count the flop in 1 statement.
 
     A new thread is not paused, and its verbosity level is OFF.
+
+    Raises:
+        AttributeError: If the thread already has a state. The error that is being handled then has another
+            cause, such as a failing log line, so it is raised again. Creating a new state would lose the counts.
     """
+    if hasattr(_TLS, "flop_counts"):
+        raise  # noqa: PLE0704 -- the callers handle an AttributeError, and this raises it again
     _TLS.flop_counts_active = FlopCounts()
     _TLS.flop_counts_inactive = FlopCounts()
     _TLS.verbosity = Verbosity.OFF

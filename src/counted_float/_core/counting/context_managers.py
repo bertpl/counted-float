@@ -63,11 +63,17 @@ class FlopCountingContext:
         Args:
             verbosity: What the context reports while its with-block is open. The level applies to the whole
                 thread. A context that is opened inside the block therefore replaces this level with its own,
-                even with `Verbosity.OFF`, until that context closes.
+                even with `Verbosity.OFF`, until that context closes. The value of a level, such as "error", works
+                like the level itself.
+
+        Raises:
+            ValueError: If `verbosity` is neither a level nor the value of one.
         """
         # `_verbosity` is the level of this context. `_replaced_verbosity` is the thread's level from before
         # the block, which closing the block restores.
-        self._verbosity: Verbosity = verbosity
+        #
+        # Convert a string to its level, because the levels are compared by identity.
+        self._verbosity: Verbosity = Verbosity(verbosity)
         self._replaced_verbosity: Verbosity = Verbosity.OFF
 
         # This flag tells whether the thread's flops count for this context now. They do from the start of the
