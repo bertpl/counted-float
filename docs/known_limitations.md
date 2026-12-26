@@ -17,6 +17,14 @@ semantics is adopted. Concretely:
   silently returns an *uncounted* result whose type may later recover to
   `CountedFloat`, hiding that flops went missing — the loud boundary is the
   honest one.
+- some operations with these numpy operands don't raise, and return an uncounted
+  result:
+    - `==` and `!=`;
+    - `matrix * x` and `matrix *= x`, for an `np.matrix` and a `CountedFloat` x;
+    - ordering comparisons, such as `masked < x`, and in-place operators, such as
+      `masked += x`, for a numpy masked array on the left.
+  In the last 2 cases, numpy computes the result without giving `CountedFloat`
+  the chance to refuse the operation.
 
 Keep counted algorithms in scalar `float`/`CountedFloat` code; hand values to
 numpy only after converting to plain `float` (e.g. `float(x)`), outside the

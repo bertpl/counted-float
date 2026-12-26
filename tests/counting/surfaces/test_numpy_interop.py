@@ -138,6 +138,42 @@ def test_mixing_with_a_numpy_array_raises(
         op(left, right)
 
 
+@pytest.mark.parametrize(
+    "op",
+    [
+        *(operator.add, operator.sub, operator.mul, operator.truediv, operator.floordiv, operator.mod, operator.pow),
+        *(operator.lt, operator.le, operator.gt, operator.ge, divmod),
+    ],
+)
+@pytest.mark.parametrize(
+    "numpy_operand",
+    [
+        np.array([1.0, 2.0]),
+        np.array(3.0),
+        # Without a refusal by `CountedFloat`, these types compute an uncounted result on some numpy versions.
+        np.matrix([[1.0, 2.0], [3.0, 4.0]]),
+        np.ma.array([1.0, 2.0]),
+        np.float16(3.0),
+        np.float32(3.0),
+        np.longdouble(3.0),
+        np.complex64(3.0),
+        np.complex128(3.0),
+        np.int64(3),
+    ],
+    ids=lambda operand: f"{type(operand).__name__}-{np.ndim(operand)}d",
+)
+def test_counted_float_on_the_left_refuses_a_numpy_operand(
+    op: Callable[[object, object], object], numpy_operand: object
+) -> None:
+    """An operator raises the TypeError of `CountedFloat` for a numpy operand on the right, and counts nothing."""
+    # --- act --------------------------
+    with FlopCountingContext() as fcc, pytest.raises(TypeError, match="CountedFloat does not support an operand of"):
+        op(CountedFloat(2.0), numpy_operand)
+
+    # --- assert -----------------------
+    assert fcc.flop_counts().total_count() == 0
+
+
 @pytest.mark.parametrize("scalar_type", [np.float32, np.int64], ids=["float32", "int64"])
 def test_mixing_with_a_non_double_numpy_scalar_raises(scalar_type: type):
     """Only np.float64 subclasses float; other numpy scalar dtypes hit the same loud boundary."""
