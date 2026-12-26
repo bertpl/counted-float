@@ -73,8 +73,8 @@ def math_log(  # noqa: C901 -- branches mirror the per-log-variant counting rule
     try:
         base_as_float = float(base)
     except OverflowError:
-        # The original function accepts an int that is too large for a float. Infinity can replace such a base
-        # here, because both count LOG + MUL.
+        # The original function accepts an int base that is too large for a float. Infinity can replace that
+        # base here, because the branches below count LOG + MUL for either base.
         base_as_float = float("inf")
     if type(base) is CountedFloat:
         cnt.note("runtime base -> log(x)/log(base)")
