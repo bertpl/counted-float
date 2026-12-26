@@ -30,8 +30,8 @@ if TYPE_CHECKING:
 # ISA series carry all of the color. Checked for colorblind separation: the worst adjacent pair sits
 # around ΔE 25 under both protanopia and tritanopia, far above the ΔE 8 target.
 #
-# The red and blue are matched to each other in both chroma (0.126 / 0.133) and lightness
-# (0.718 / 0.706), so neither reads as the louder series.
+# The red and blue are matched to each other in both chroma and lightness, so neither series stands
+# out more than the other.
 #
 # The red cannot go deeper than this, which is a hard limit rather than a preference: protanopia
 # darkens red toward mid-grey, so a deeper red collapses onto the grey aggregate it sits next to.
