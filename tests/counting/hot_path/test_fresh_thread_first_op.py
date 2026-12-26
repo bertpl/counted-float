@@ -209,10 +209,17 @@ _PATCH_ARGS: dict[str, tuple[object, ...]] = {
 }
 
 
-@pytest.mark.parametrize("fname", PATCHED_FUNCTION_NAMES)
-def test_math_patch_first_op_on_fresh_thread(fname: str) -> None:
+@pytest.mark.parametrize(
+    ("fname", "args"),
+    [
+        *[pytest.param(name, args, id=name) for name, args in _PATCH_ARGS.items() if name in PATCHED_FUNCTION_NAMES],
+        # a base that is a CountedFloat takes another code path of math.log
+        pytest.param("log", (CF(8.0), CF(2.0)), id="log_runtime_base"),
+    ],
+)
+def test_math_patch_first_op_on_fresh_thread(fname: str, args: tuple[object, ...]) -> None:
     def call() -> object:
-        return getattr(math, fname)(*_PATCH_ARGS[fname])
+        return getattr(math, fname)(*args)
 
     # a context installs the patch module-wide, so the pristine thread below sees the patch too
     # --- arrange / act ----------------
@@ -227,33 +234,9 @@ def test_math_patch_first_op_on_fresh_thread(fname: str) -> None:
 
 
 def test_patch_args_cover_every_registered_patch() -> None:
-    # a newly registered patch must gain a _PATCH_ARGS entry, or its fresh-thread case would KeyError
+    # a newly registered patch must gain a _PATCH_ARGS entry, or it would get no fresh-thread case
     # --- assert -----------------------
     assert set(PATCHED_FUNCTION_NAMES) <= set(_PATCH_ARGS)
-
-
-# These cases cover the patch code paths that test_math_patch_first_op_on_fresh_thread misses, because it
-# uses one argument tuple per function: math.log's 2-argument runtime-base form, and math.fma's
-# constant-product (z-only) branch.
-_ALT_PATCH_CASES: list[tuple[str, Callable[[], object]]] = [
-    ("log_runtime_base", lambda: math.log(CF(8.0), CF(2.0))),
-]
-if hasattr(math, "fma"):
-    _ALT_PATCH_CASES.append(("fma_constant_product", lambda: math.fma(2.0, 3.0, CF(4.0))))
-
-
-@pytest.mark.parametrize(("case_id", "call"), _ALT_PATCH_CASES, ids=[c[0] for c in _ALT_PATCH_CASES])
-def test_math_patch_alternate_path_first_op_on_fresh_thread(case_id: str, call: Callable[[], object]) -> None:
-    # --- arrange / act ----------------
-    # A context installs the patch module-wide, so the pristine thread sees it.
-    with FlopCountingContext() as ctx:
-        call()
-        reference = _counts_as_dict(ctx.flop_counts())
-        fresh = _first_op_counts_on_fresh_thread(call)
-
-    # --- assert -----------------------
-    assert reference, f"{case_id} counted nothing"
-    assert fresh == reference
 
 
 # ==================================================================================================

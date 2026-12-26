@@ -40,7 +40,7 @@ if TYPE_CHECKING:
 # ==================================================================================================
 #  Replacements
 # ==================================================================================================
-def math_sqrt(x: float) -> float | CountedFloat:
+def math_sqrt(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.sqrt(x)  # x < 0 raises an error
         try:
@@ -52,7 +52,7 @@ def math_sqrt(x: float) -> float | CountedFloat:
         return math_originals.sqrt(x)
 
 
-def math_cbrt(x: float) -> float | CountedFloat:
+def math_cbrt(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.cbrt(x)
         try:
@@ -64,7 +64,7 @@ def math_cbrt(x: float) -> float | CountedFloat:
         return math_originals.cbrt(x)
 
 
-def math_log2(x: float) -> float | CountedFloat:
+def math_log2(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.log2(x)  # x <= 0 raises an error
         try:
@@ -76,7 +76,7 @@ def math_log2(x: float) -> float | CountedFloat:
         return math_originals.log2(x)
 
 
-def math_log10(x: float) -> float | CountedFloat:
+def math_log10(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.log10(x)  # x <= 0 raises an error
         try:
@@ -88,7 +88,7 @@ def math_log10(x: float) -> float | CountedFloat:
         return math_originals.log10(x)
 
 
-def math_exp(x: float) -> float | CountedFloat:
+def math_exp(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.exp(x)  # an overflow raises an error
         try:
@@ -100,7 +100,7 @@ def math_exp(x: float) -> float | CountedFloat:
         return math_originals.exp(x)
 
 
-def math_exp2(x: float) -> float | CountedFloat:
+def math_exp2(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.exp2(x)  # an overflow raises an error
         try:
@@ -112,7 +112,7 @@ def math_exp2(x: float) -> float | CountedFloat:
         return math_originals.exp2(x)
 
 
-def math_sin(x: float) -> float | CountedFloat:
+def math_sin(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.sin(x)  # an infinite x raises an error
         try:
@@ -124,7 +124,7 @@ def math_sin(x: float) -> float | CountedFloat:
         return math_originals.sin(x)
 
 
-def math_cos(x: float) -> float | CountedFloat:
+def math_cos(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.cos(x)  # an infinite x raises an error
         try:
@@ -136,7 +136,7 @@ def math_cos(x: float) -> float | CountedFloat:
         return math_originals.cos(x)
 
 
-def math_tan(x: float) -> float | CountedFloat:
+def math_tan(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.tan(x)  # an infinite x raises an error
         try:
@@ -148,7 +148,7 @@ def math_tan(x: float) -> float | CountedFloat:
         return math_originals.tan(x)
 
 
-def math_asin(x: float) -> float | CountedFloat:
+def math_asin(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.asin(x)  # |x| > 1 raises an error
         try:
@@ -160,7 +160,7 @@ def math_asin(x: float) -> float | CountedFloat:
         return math_originals.asin(x)
 
 
-def math_acos(x: float) -> float | CountedFloat:
+def math_acos(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.acos(x)  # |x| > 1 raises an error
         try:
@@ -172,7 +172,7 @@ def math_acos(x: float) -> float | CountedFloat:
         return math_originals.acos(x)
 
 
-def math_atan(x: float) -> float | CountedFloat:
+def math_atan(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.atan(x)
         try:
@@ -184,7 +184,7 @@ def math_atan(x: float) -> float | CountedFloat:
         return math_originals.atan(x)
 
 
-def math_atan2(y: float, x: float) -> float | CountedFloat:
+def math_atan2(y: float, x: float, /) -> float | CountedFloat:
     if type(y) is CountedFloat or type(x) is CountedFloat:
         result = math_originals.atan2(y, x)
         try:
@@ -196,7 +196,7 @@ def math_atan2(y: float, x: float) -> float | CountedFloat:
         return math_originals.atan2(y, x)
 
 
-def math_expm1(x: float) -> float | CountedFloat:
+def math_expm1(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.expm1(x)  # an overflow raises an error
         try:
@@ -208,7 +208,7 @@ def math_expm1(x: float) -> float | CountedFloat:
         return math_originals.expm1(x)
 
 
-def math_log1p(x: float) -> float | CountedFloat:
+def math_log1p(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.log1p(x)  # x <= -1 raises an error
         try:
@@ -220,7 +220,7 @@ def math_log1p(x: float) -> float | CountedFloat:
         return math_originals.log1p(x)
 
 
-def math_fmod(x: float, y: float) -> float | CountedFloat:
+def math_fmod(x: float, y: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat or type(y) is CountedFloat:
         result = math_originals.fmod(x, y)  # y == 0 or an infinite x raises an error
         try:
@@ -232,7 +232,7 @@ def math_fmod(x: float, y: float) -> float | CountedFloat:
         return math_originals.fmod(x, y)
 
 
-def math_remainder(x: float, y: float) -> float | CountedFloat:
+def math_remainder(x: float, y: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat or type(y) is CountedFloat:
         result = math_originals.remainder(x, y)  # y == 0 or an infinite x raises an error
         try:
@@ -244,7 +244,7 @@ def math_remainder(x: float, y: float) -> float | CountedFloat:
         return math_originals.remainder(x, y)
 
 
-def math_fabs(x: float) -> float | CountedFloat:
+def math_fabs(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.fabs(x)
         try:
@@ -256,7 +256,7 @@ def math_fabs(x: float) -> float | CountedFloat:
         return math_originals.fabs(x)
 
 
-def math_sinh(x: float) -> float | CountedFloat:
+def math_sinh(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.sinh(x)  # an overflow raises an error
         try:
@@ -268,7 +268,7 @@ def math_sinh(x: float) -> float | CountedFloat:
         return math_originals.sinh(x)
 
 
-def math_cosh(x: float) -> float | CountedFloat:
+def math_cosh(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.cosh(x)  # an overflow raises an error
         try:
@@ -280,7 +280,7 @@ def math_cosh(x: float) -> float | CountedFloat:
         return math_originals.cosh(x)
 
 
-def math_tanh(x: float) -> float | CountedFloat:
+def math_tanh(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.tanh(x)
         try:
@@ -292,7 +292,7 @@ def math_tanh(x: float) -> float | CountedFloat:
         return math_originals.tanh(x)
 
 
-def math_asinh(x: float) -> float | CountedFloat:
+def math_asinh(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.asinh(x)
         try:
@@ -304,7 +304,7 @@ def math_asinh(x: float) -> float | CountedFloat:
         return math_originals.asinh(x)
 
 
-def math_acosh(x: float) -> float | CountedFloat:
+def math_acosh(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.acosh(x)  # x < 1 raises an error
         try:
@@ -316,7 +316,7 @@ def math_acosh(x: float) -> float | CountedFloat:
         return math_originals.acosh(x)
 
 
-def math_atanh(x: float) -> float | CountedFloat:
+def math_atanh(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.atanh(x)  # |x| >= 1 raises an error
         try:
@@ -328,7 +328,7 @@ def math_atanh(x: float) -> float | CountedFloat:
         return math_originals.atanh(x)
 
 
-def math_gamma(x: float) -> float | CountedFloat:
+def math_gamma(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.gamma(x)  # 0, -1, -2, ... and an overflow raise an error
         try:
@@ -340,7 +340,7 @@ def math_gamma(x: float) -> float | CountedFloat:
         return math_originals.gamma(x)
 
 
-def math_lgamma(x: float) -> float | CountedFloat:
+def math_lgamma(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.lgamma(x)  # 0, -1, -2, ... and an overflow raise an error
         try:
@@ -352,7 +352,7 @@ def math_lgamma(x: float) -> float | CountedFloat:
         return math_originals.lgamma(x)
 
 
-def math_erf(x: float) -> float | CountedFloat:
+def math_erf(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.erf(x)
         try:
@@ -364,7 +364,7 @@ def math_erf(x: float) -> float | CountedFloat:
         return math_originals.erf(x)
 
 
-def math_erfc(x: float) -> float | CountedFloat:
+def math_erfc(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.erfc(x)
         try:
@@ -376,7 +376,7 @@ def math_erfc(x: float) -> float | CountedFloat:
         return math_originals.erfc(x)
 
 
-def math_degrees(x: float) -> float | CountedFloat:
+def math_degrees(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.degrees(x)
         try:
@@ -388,7 +388,7 @@ def math_degrees(x: float) -> float | CountedFloat:
         return math_originals.degrees(x)
 
 
-def math_radians(x: float) -> float | CountedFloat:
+def math_radians(x: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat:
         result = math_originals.radians(x)
         try:
@@ -400,7 +400,7 @@ def math_radians(x: float) -> float | CountedFloat:
         return math_originals.radians(x)
 
 
-def math_copysign(x: float, y: float) -> float | CountedFloat:
+def math_copysign(x: float, y: float, /) -> float | CountedFloat:
     if type(x) is CountedFloat or type(y) is CountedFloat:
         result = math_originals.copysign(x, y)
         try:
@@ -410,6 +410,24 @@ def math_copysign(x: float, y: float) -> float | CountedFloat:
         return float.__new__(CountedFloat, result)
     else:
         return math_originals.copysign(x, y)
+
+
+def math_fma(x: float, y: float, z: float, /) -> float | CountedFloat:
+    """Return `math.fma(x, y, z)`, counted as FMA.
+
+    No constant makes the call cheaper, because the author of the code asked for 1 fused operation
+    (rule 1 - fma-stays-as-written). This function is the only way to count FMA: `x*y + z` always counts MUL +
+    ADD, even though a compiler may fuse the 2 operations.
+    """
+    if type(x) is CountedFloat or type(y) is CountedFloat or type(z) is CountedFloat:
+        result = math_originals.fma(x, y, z)  # fma(inf, 0.0, 1.0) raises an error, for example
+        try:
+            _TLS.flop_counts.FMA += 1
+        except AttributeError:  # first counted op on this thread
+            _create_thread_state().FMA += 1
+        return float.__new__(CountedFloat, result)
+    else:
+        return math_originals.fma(x, y, z)
 
 
 def math_fmax(x: float, y: float, /) -> float | CountedFloat:
@@ -446,7 +464,7 @@ def math_fmin(x: float, y: float, /) -> float | CountedFloat:
         return math_originals.fmin(x, y)
 
 
-def math_isnan(x: float) -> bool:
+def math_isnan(x: float, /) -> bool:
     """Return `math.isnan(x)`, counted as COMP.
 
     The compiled port computes `x != x`, which is true only for NaN
@@ -463,7 +481,7 @@ def math_isnan(x: float) -> bool:
         return math_originals.isnan(x)
 
 
-def math_isinf(x: float) -> bool:
+def math_isinf(x: float, /) -> bool:
     """Return `math.isinf(x)`, counted as ABS + COMP.
 
     These are the operations of the formula `fabs(x) == inf`. Some compilers test the bits of x as an integer
@@ -483,7 +501,7 @@ def math_isinf(x: float) -> bool:
         return math_originals.isinf(x)
 
 
-def math_isfinite(x: float) -> bool:
+def math_isfinite(x: float, /) -> bool:
     """Return `math.isfinite(x)`, counted as ABS + COMP for the formula `fabs(x) < inf`; see `math_isinf`."""
     if type(x) is CountedFloat:
         result = math_originals.isfinite(x)
@@ -620,6 +638,8 @@ FIXED_COUNT_REPLACEMENTS: dict[str, Callable[..., object]] = {
     "isfinite": math_isfinite,
     "isclose": math_isclose,
 }
+if hasattr(math, "fma"):
+    FIXED_COUNT_REPLACEMENTS["fma"] = math_fma
 if hasattr(math, "fmax"):
     FIXED_COUNT_REPLACEMENTS["fmax"] = math_fmax
 if hasattr(math, "fmin"):
