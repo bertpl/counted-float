@@ -420,7 +420,7 @@ def math_fma(x: float, y: float, z: float, /) -> float | CountedFloat:
     ADD, even though a compiler may fuse the 2 operations.
     """
     if type(x) is CountedFloat or type(y) is CountedFloat or type(z) is CountedFloat:
-        result = math_originals.fma(x, y, z)  # fma(inf, 0.0, z) raises an error, for example
+        result = math_originals.fma(x, y, z)  # fma(inf, 0.0, 1.0) raises an error, for example
         try:
             _TLS.flop_counts.FMA += 1
         except AttributeError:  # first counted op on this thread
