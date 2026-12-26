@@ -161,8 +161,8 @@ def test_benchmark_refuses_a_missing_output_folder_before_the_run(
 ) -> None:
     """`benchmark --output` with a folder that doesn't exist ends with a usage error, and measures nothing."""
     # --- arrange ----------------------
-    run_benchmark = Mock()
-    monkeypatch.setattr(cli, "run_flops_benchmark", run_benchmark)
+    fake_run_flops_benchmark = Mock()
+    monkeypatch.setattr(cli, "run_flops_benchmark", fake_run_flops_benchmark)
 
     # --- act --------------------------
     result = CliRunner().invoke(benchmark, ["--output", str(tmp_path / "missing" / "results.json")])
@@ -171,7 +171,7 @@ def test_benchmark_refuses_a_missing_output_folder_before_the_run(
     assert result.exit_code == 2
     assert "Invalid value for '--output'" in result.output
     assert "does not exist" in " ".join(result.output.split())
-    run_benchmark.assert_not_called()
+    fake_run_flops_benchmark.assert_not_called()
 
 
 def test_benchmark_without_output_writes_nothing_and_stays_silent(monkeypatch):

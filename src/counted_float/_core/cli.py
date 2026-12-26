@@ -33,7 +33,7 @@ def benchmark(output: Path | None) -> None:
 
     The run takes several minutes.
     """
-    # check this before the run, because the results would be lost if they can't be written afterward
+    # check the output folder before the run, because the results would be lost if they can't be written afterward
     if output is not None and not output.parent.is_dir():
         raise click.BadParameter(f"The folder '{output.parent}' does not exist.", param_hint="'--output'")
     result = run_flops_benchmark()

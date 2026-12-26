@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -80,14 +81,9 @@ def test_cpu_freq_missing_attribute_returns_none(monkeypatch):
 
 @pytest.mark.parametrize("error_type", [FileNotFoundError, PermissionError, NotImplementedError, RuntimeError])
 def test_cpu_freq_returns_none_when_psutil_raises(monkeypatch: pytest.MonkeyPatch, error_type: type[Exception]) -> None:
-    """An error of psutil means that the frequency is not known; it must not stop the benchmark."""
-
+    """Each CPU frequency function returns None when psutil raises an error."""
     # --- arrange ----------------------
-    def raise_error() -> None:
-        """Stand in for `psutil.cpu_freq` on a machine where it can't read the frequency."""
-        raise error_type("can't find current frequency file")
-
-    monkeypatch.setattr(psutil, "cpu_freq", raise_error, raising=False)
+    monkeypatch.setattr(psutil, "cpu_freq", Mock(side_effect=error_type), raising=False)
 
     # --- act / assert -----------------
     assert get_cpu_frequency_mhz_min() is None
