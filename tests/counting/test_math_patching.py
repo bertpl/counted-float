@@ -555,19 +555,22 @@ def test_replacement_accepts_the_same_keywords_as_the_original(fname: str) -> No
     """A replacement rejects a call with keywords exactly when the original function rejects it."""
     # --- arrange ----------------------
     signature = inspect.signature(COUNTING_PATCHES.replacements[fname])
-    names = [name for name, parameter in signature.parameters.items() if parameter.kind is not parameter.VAR_KEYWORD]
-    keywords = dict.fromkeys(names, 0.5)
+    parameter_names = [
+        name for name, parameter in signature.parameters.items() if parameter.kind is not parameter.VAR_KEYWORD
+    ]
+    kwargs = dict.fromkeys(parameter_names, 0.5)
 
     def raises_type_error(call: Callable[..., object]) -> bool:
-        """Return whether `call` raises a TypeError for these keywords."""
+        """Return whether `call` raises a TypeError for these keyword arguments."""
         try:
-            call(**keywords)
+            call(**kwargs)
         except TypeError:
             return True
         else:
             return False
 
     # --- act / assert -----------------
+    # The original is called, because some functions of `math`, such as `math.log`, have no signature to inspect.
     # The replacement's signature is checked without calling the replacement, because a call could also raise a
     # TypeError for the values of the arguments.
     assert raises_type_error(signature.bind) == raises_type_error(STDLIB_MATH_FUNCTIONS[fname])

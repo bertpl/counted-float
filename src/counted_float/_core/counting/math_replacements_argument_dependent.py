@@ -192,8 +192,8 @@ def math_prod(iterable: Iterable[float], /, *, start: float = 1) -> float | comp
     An element of 1.0 counts too, unlike a constant 1.0 in `x * 1.0`, because a loop multiplies by every
     element, whatever its value (rule 1 - loops-do-not-fold).
 
-    If an element or `start` is complex, the result is complex too. A complex result is outside the cost
-    model, so it counts nothing.
+    If an element or `start` is an instance of `complex`, the result is complex too. A complex result is
+    outside the cost model, so it counts nothing.
     """
     values = list(iterable)
     if type(start) is not CountedFloat and not any(type(v) is CountedFloat for v in values):
@@ -206,7 +206,7 @@ def math_prod(iterable: Iterable[float], /, *, start: float = 1) -> float | comp
         plain_start = float(start)
     else:
         plain_start = start
-    # an element that is not a number raises an error
+    # a string element raises an error, for example
     result = math_originals.prod(plain_values, start=plain_start)
     if isinstance(result, complex):
         return result
@@ -254,8 +254,8 @@ def math_sumprod(p: Iterable[float], q: Iterable[float], /) -> float | complex |
 
     An iterator can only be read once, so p and q are copied into lists.
 
-    If an element is complex, the result is complex too. A complex result is outside the cost model, so it
-    counts nothing.
+    If an element is an instance of `complex`, the result is complex too. A complex result is outside the cost
+    model, so it counts nothing.
     """
     p_values = list(p)
     q_values = list(q)
@@ -264,7 +264,7 @@ def math_sumprod(p: Iterable[float], q: Iterable[float], /) -> float | complex |
         return math_originals.sumprod(p_values, q_values)
     p_plain = [float(v) if type(v) is CountedFloat else v for v in p_values]
     q_plain = [float(v) if type(v) is CountedFloat else v for v in q_values]
-    # unequal lengths raise an error, and so does an element that is not a number
+    # unequal lengths raise an error, and so does a string element, for example
     result = math_originals.sumprod(p_plain, q_plain)
     if isinstance(result, complex):
         return result

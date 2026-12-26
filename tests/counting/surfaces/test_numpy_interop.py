@@ -1,10 +1,12 @@
-"""Interop with numpy: scalar doubles count from either side; operators refuse everything else loudly.
+"""Interop with numpy: operators count with `np.float64` on either side, and raise a TypeError for other numpy operands.
 
 numpy counting is an explicit non-goal. CountedFloat refuses numpy's ufunc protocol
 (`__array_ufunc__ = None`), so numpy's operators return NotImplemented and Python falls back to
 CountedFloat's reflected methods: `np.float64` — a plain C double subclassing `float` — counts
-correctly regardless of which side it sits on. In an operator, ndarrays and numpy scalar dtypes that
-do not subclass `float` raise `TypeError` instead of silently producing uncounted results.
+correctly regardless of which side it sits on.
+
+In an operator, ndarrays and numpy scalar dtypes that do not subclass `float` raise `TypeError`,
+because an uncounted result would go unnoticed.
 `math.prod` and `math.sumprod` do accept an `np.complex128` element, and return the complex result
 uncounted.
 """
@@ -161,7 +163,7 @@ def test_mixing_with_a_non_double_numpy_scalar_raises(scalar_type: type):
     ],
 )
 def test_product_functions_return_a_numpy_complex_result_uncounted(call: Callable[[float, object], object]) -> None:
-    """A numpy complex result of `math.prod` or `math.sumprod` is the same as for a plain float, and counts nothing."""
+    """`math.prod` and `math.sumprod` return the same numpy complex result as for a plain float, and count nothing."""
     # --- arrange ----------------------
     numpy_complex = np.complex128(1.0 + 2.0j)
     expected = call(3.0, numpy_complex)

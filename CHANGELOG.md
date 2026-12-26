@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fix `get_active_flop_weights` replacing weights that another thread sets at the same moment
 - Fix `math` functions accepting keyword arguments inside a `FlopCountingContext` that they refuse outside it
 - Fix `math.fma` not counting as FMA when both multiplicands are constants
-- Fix the `TypeError` of `math.prod` and `math.sumprod` for complex elements inside a `FlopCountingContext`
+- Fix the `TypeError` of `math.prod` and `math.sumprod` inside a `FlopCountingContext` when their arguments mix `CountedFloat` and complex numbers
 
 ### Security
 

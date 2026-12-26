@@ -243,8 +243,8 @@ decomposes for bases other than 2/10 — see `FlopType.LOG` below.
   when *any* operand is a `CountedFloat`, as one fused multiply-add: a single
   instruction with a single rounding
 - **No constant makes the call cheaper:** a written `fma` stays fused, even when
-  both `x` and `y` are constants, and even where a bit-exact cheaper respelling
-  exists (see
+  both `x` and `y` are constants, and even where a cheaper expression computes
+  exactly the same value (see
   [the counting model](counting_flops.md#the-counting-model-what-gets-counted-and-why))
 - **Not counted:** `math.fma` on plain floats only; `a*b + c` written with
   operators, which counts MUL + ADD because the interpreter cannot observe the
