@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fix `math` functions accepting keyword arguments inside a `FlopCountingContext` that they refuse outside it; such a call now raises `TypeError`
 - Fix `math.fma` not counting as FMA when both multiplicands are constants
 - Fix the `TypeError` of `math.prod` and `math.sumprod` inside a `FlopCountingContext` when their arguments mix `CountedFloat` and complex numbers
+- Fix the `OverflowError` of `math.log` inside a `FlopCountingContext` when its base is an int that is too large for a float
 - Fix `FlopCountingContext` treating every string as `Verbosity.WARNING`, and raise `ValueError` for an unknown level
 - Fix the flop counts being reset when printing a line at `Verbosity.INFO` raises an `AttributeError`
 - Fix `run_flops_benchmark` crashing when the CPU frequency can't be read

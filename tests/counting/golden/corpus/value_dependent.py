@@ -192,6 +192,7 @@ ROWS: list[CorpusRow] = [
     row("C51", "math.log(num(1000.0), 10.0)",              {"LOG10": 1},             CF,        I_LOG_BASE),
     row("C52", "math.log(num(27.0), 3)",                   {"LOG": 1, "MUL": 1},     CF,        I_LOG_BASE),
     row("C52", "math.log(num(27.0), 3.0)",                 {"LOG": 1, "MUL": 1},     CF,        I_LOG_BASE),
+    row("C52", "math.log(num(8.0), 10**400)",              {"LOG": 1, "MUL": 1},     CF,        I_LOG_BASE),
     row("C53", "math.log(num(8.0), math.e)",               {"LOG": 1},               CF,        I_LOG_BASE, requires="exact-log-e"),
     row("C53", "math.log(num(8.0), 1 / math.e)",           {"LOG": 1, "MINUS": 1},   CF,        I_LOG_BASE, requires="exact-log-e"),
     row("C53", "math.log(num(8.0), 1.0)",                  {},                       ZeroDivisionError, I_LOG_BASE, R_RECORDS),

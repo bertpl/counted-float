@@ -76,11 +76,13 @@ def math_log(  # noqa: C901 -- branches mirror the per-log-variant counting rule
             cnt.LOG += 1
         cnt.LOG += 1
         cnt.DIV += 1
-    elif float(base) == 2.0:
+    # A constant base is never converted to a float, because float(base) raises an OverflowError for an int that
+    # is too large for a float, while the original function accepts such a base.
+    elif base == 2.0:
         if type(x) is CountedFloat:
             cnt.note("const base 2 -> log2")
             cnt.LOG2 += 1
-    elif float(base) == 10.0:
+    elif base == 10.0:
         if type(x) is CountedFloat:
             cnt.note("const base 10 -> log10")
             cnt.LOG10 += 1
@@ -88,7 +90,7 @@ def math_log(  # noqa: C901 -- branches mirror the per-log-variant counting rule
         if type(x) is CountedFloat:
             # C is 1/log(base). Whether C is exactly 1.0 or -1.0 depends on the C library, so the value of
             # log(base) on this computer decides.
-            log_of_base = math_originals.log(float(base))
+            log_of_base = math_originals.log(base)
             if log_of_base == 1.0:
                 cnt.note("const base -> log(x); the 1/log(base) multiplier is 1.0 and folds away")
                 cnt.LOG += 1
