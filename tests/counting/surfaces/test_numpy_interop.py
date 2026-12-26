@@ -151,7 +151,7 @@ def test_mixing_with_a_numpy_array_raises(
         np.array([1.0, 2.0]),
         np.array(3.0),
         # Without a refusal by `CountedFloat`, these types compute an uncounted result on some numpy versions.
-        np.matrix([[1.0, 2.0], [3.0, 4.0]]),
+        np.array([[1.0, 2.0], [3.0, 4.0]]).view(np.matrix),  # the constructor gives a deprecation warning
         np.ma.array([1.0, 2.0]),
         np.float16(3.0),
         np.float32(3.0),
