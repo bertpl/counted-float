@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fix `math.fma` not counting as FMA when both multiplicands are constants
 - Fix `math.prod` and `math.sumprod` raising a `TypeError` or returning a wrong value inside a `FlopCountingContext` when their arguments mix `CountedFloat` and complex numbers
 - Fix the `TypeError` of `math.prod` inside a `FlopCountingContext` when its arguments mix `CountedFloat` and `timedelta`
+- Fix `math.prod` and `math.sumprod` accepting a numpy array with 1 element inside a `FlopCountingContext` when their arguments also include a `CountedFloat`; such a call now raises `TypeError`
 - Fix the `OverflowError` of `math.log` inside a `FlopCountingContext` when the base is an int that is too large for a float
 - Fix `FlopCountingContext` treating every string as `Verbosity.WARNING`, and raise `ValueError` for an unknown level
 - Fix the flop counts being reset when printing a line at `Verbosity.INFO` raises an `AttributeError`

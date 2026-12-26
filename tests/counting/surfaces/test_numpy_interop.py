@@ -7,8 +7,8 @@ correctly regardless of which side it sits on.
 
 In an operator, ndarrays and numpy scalar dtypes that do not subclass `float` raise `TypeError`,
 because an uncounted result would go unnoticed.
-`math.prod` and `math.sumprod` refuse an ndarray for the same reason. They do accept a numpy complex
-scalar, and return the complex result uncounted.
+`math.prod` and `math.sumprod` refuse an ndarray for the same reason. They do accept numpy
+scalars: they count a real result, and return any other result uncounted.
 """
 
 import math
@@ -153,27 +153,51 @@ def test_mixing_with_a_non_double_numpy_scalar_raises(scalar_type: type):
 
 
 # ==================================================================================================
-#  math.prod and math.sumprod: a complex result is returned uncounted, and an ndarray is refused
+#  math.prod and math.sumprod with a numpy operand
 # ==================================================================================================
 _PRODUCT_FUNCTION_CALLS = [
-    pytest.param(lambda x, z: math.prod([x, z]), id="prod"),
-    pytest.param(lambda x, z: math.sumprod([x, 1.0], [z, 2.0]), id="sumprod"),
+    pytest.param(lambda x, numpy_operand: math.prod([x, numpy_operand]), id="prod"),
+    pytest.param(lambda x, numpy_operand: math.prod([x], start=numpy_operand), id="prod start"),
+    pytest.param(lambda x, numpy_operand: math.sumprod([x], [numpy_operand]), id="sumprod"),
 ]
 
 
-@pytest.mark.parametrize("complex_type", [np.complex64, np.complex128])
+@pytest.mark.parametrize("numpy_type", [np.float32, np.longdouble])
 @pytest.mark.parametrize("call", _PRODUCT_FUNCTION_CALLS)
-def test_product_functions_return_a_numpy_complex_result_uncounted(
-    call: Callable[[float, object], object], complex_type: type
+def test_product_functions_count_a_real_numpy_result(call: Callable[[float, object], object], numpy_type: type) -> None:
+    """`math.prod` and `math.sumprod` count a numpy result that is a real number, and return a `CountedFloat`."""
+    # --- act --------------------------
+    with FlopCountingContext() as fcc:
+        result = call(CountedFloat(3.0), numpy_type(2.0))
+
+    # --- assert -----------------------
+    assert fcc.flop_counts().total_count() == 1
+    assert type(result) is CountedFloat
+    assert result == 6.0
+
+
+@pytest.mark.parametrize(
+    "numpy_scalar",
+    [
+        np.complex64(1.0 + 2.0j),
+        np.complex128(1.0 + 2.0j),
+        # Converting a number of nanoseconds to a float loses the unit, and converting seconds raises an error.
+        np.timedelta64(5, "ns"),
+        np.timedelta64(5, "s"),
+    ],
+    ids=repr,
+)
+@pytest.mark.parametrize("call", _PRODUCT_FUNCTION_CALLS)
+def test_product_functions_return_a_numpy_result_that_is_not_real_uncounted(
+    call: Callable[[float, object], object], numpy_scalar: object
 ) -> None:
-    """`math.prod` and `math.sumprod` return the same numpy complex result as for a plain float, and count nothing."""
+    """`math.prod` and `math.sumprod` return the same numpy scalar as for a plain float, and count nothing."""
     # --- arrange ----------------------
-    numpy_complex = complex_type(1.0 + 2.0j)
-    expected = call(3.0, numpy_complex)
+    expected = call(3.0, numpy_scalar)
 
     # --- act --------------------------
     with FlopCountingContext() as fcc:
-        result = call(CountedFloat(3.0), numpy_complex)
+        result = call(CountedFloat(3.0), numpy_scalar)
 
     # --- assert -----------------------
     assert result == expected
@@ -181,12 +205,14 @@ def test_product_functions_return_a_numpy_complex_result_uncounted(
     assert fcc.flop_counts().total_count() == 0
 
 
+# Some numpy versions convert an array of 1 element to a float, so without the refusal its result would be
+# returned as a `CountedFloat`.
 @pytest.mark.parametrize("elements", [[1.0, 2.0], [1.0]])
 @pytest.mark.parametrize("call", _PRODUCT_FUNCTION_CALLS)
-def test_product_functions_refuse_an_ndarray_and_count_nothing(
+def test_product_functions_refuse_a_numpy_array_and_count_nothing(
     call: Callable[[float, object], object], elements: list[float]
 ) -> None:
-    """`math.prod` and `math.sumprod` raise a TypeError for a `CountedFloat` and an ndarray, and count nothing."""
+    """`math.prod` and `math.sumprod` raise a TypeError for a `CountedFloat` and a numpy array, and count nothing."""
     # --- arrange ----------------------
     array = np.array(elements)
 

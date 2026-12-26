@@ -90,8 +90,8 @@ def comparable_outcome(value: object) -> object:
 
     Floats (`CountedFloat` included) reduce to their IEEE 754 bit pattern, so signed zeros
     and NaNs compare exactly; containers reduce per element; `complex` per component. The
-    remaining result types the corpus produces (`bool`, `int`, `str`, `Decimal`, `Fraction`,
-    `timedelta`) compare by ordinary equality, with `bool` tagged so `True` never equals `1.0`'s bits.
+    remaining result types of the corpus compare by ordinary equality, with `bool` tagged so
+    `True` never equals `1.0`'s bits.
     """
     if isinstance(value, bool):
         return ("bool", value)

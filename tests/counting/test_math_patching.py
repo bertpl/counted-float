@@ -646,6 +646,68 @@ def test_math_log_does_not_use_the_equality_operator_of_its_base(
     assert result == expected_result
 
 
+class NumberWithFixedProduct:
+    """An instance returns the same object for each multiplication."""
+
+    # numpy arrays have this attribute too, but it doesn't make an object an array
+    __array_ufunc__ = None
+
+    def __init__(self, product: object) -> None:
+        """Store the object that a multiplication returns."""
+        self._product = product
+
+    def __rmul__(self, other: object) -> object:
+        """Return the stored object."""
+        return self._product
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        pytest.param(lambda x, y: math.prod([x, y]), id="prod"),
+        pytest.param(lambda x, y: math.sumprod([x], [y]), id="sumprod"),
+    ],
+)
+def test_product_functions_count_nothing_when_the_result_does_not_fit_in_a_float(
+    thread_counter: ThreadLocalFlopCounter, call: Callable[[float, object], object]
+) -> None:
+    """`math.prod` and `math.sumprod` count nothing when the conversion of their result raises an error."""
+    # --- act / assert -----------------
+    with pytest.raises(OverflowError):
+        call(CountedFloat(3.0), NumberWithFixedProduct(10**400))
+    assert thread_counter.total_count() == 0
+
+
+def test_math_prod_returns_a_complex_result_when_numpy_is_not_imported(
+    thread_counter: ThreadLocalFlopCounter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`math.prod` recognizes a result that is not a real number without numpy too."""
+    # --- arrange ----------------------
+    monkeypatch.delitem(sys.modules, "numpy", raising=False)
+
+    # --- act --------------------------
+    result = math.prod([CountedFloat(3.0), 1j])
+
+    # --- assert -----------------------
+    assert result == 3j
+    assert thread_counter.total_count() == 0
+
+
+def test_math_prod_does_not_take_an_object_with_array_ufunc_for_an_array(
+    thread_counter: ThreadLocalFlopCounter,
+) -> None:
+    """`math.prod` returns an object that has `__array_ufunc__`, but is no numpy array, uncounted."""
+    # --- arrange ----------------------
+    product = NumberWithFixedProduct(None)
+
+    # --- act --------------------------
+    result = math.prod([CountedFloat(3.0), NumberWithFixedProduct(product)])
+
+    # --- assert -----------------------
+    assert result is product
+    assert thread_counter.total_count() == 0
+
+
 # ==================================================================================================
 #  Version-gated stand-ins
 # ==================================================================================================

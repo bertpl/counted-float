@@ -14,6 +14,7 @@ the reasons, and explains the terms in the docstrings below.
 
 from __future__ import annotations
 
+import sys
 from numbers import Real
 from typing import TYPE_CHECKING
 
@@ -199,9 +200,9 @@ def math_prod(iterable: Iterable[float], /, *, start: float = 1) -> object:
     An element of 1.0 counts too, unlike a constant 1.0 in `x * 1.0`, because a loop multiplies by every
     element, whatever its value (rule 1 - loops-do-not-fold).
 
-    With some elements, such as a complex number or a `timedelta`, the result is not a real number. Such a
-    result is outside the cost model, so it is returned unchanged and counts nothing. A numpy array as an
-    element raises a TypeError.
+    If an element or `start` is, for example, a complex number or a `timedelta`, the result is not a real
+    number. Such a result is outside the cost model, so it is returned unchanged and counts nothing. If a
+    `CountedFloat` is among the arguments and the result is a numpy array, the call raises a TypeError.
     """
     values = list(iterable)
     if type(start) is not CountedFloat and not any(type(v) is CountedFloat for v in values):
@@ -216,9 +217,10 @@ def math_prod(iterable: Iterable[float], /, *, start: float = 1) -> object:
         plain_start = start
     # a string element raises an error, for example
     result = math_originals.prod(plain_values, start=plain_start)
-    if type(result) is not float and not isinstance(result, Real):
-        _refuse_numpy_array(result)
+    if not isinstance(result, float) and not _is_real_number(result):
         return result
+    # this conversion can raise an error, so it comes before the counting
+    counted_result = float.__new__(CountedFloat, result)
     opens_with_multiply = type(start) is CountedFloat or start != 1
     if opens_with_multiply:
         n_muls = len(values)
@@ -230,7 +232,7 @@ def math_prod(iterable: Iterable[float], /, *, start: float = 1) -> object:
             _TLS.flop_counts.MUL += n_muls
         except AttributeError:  # first counted op on this thread
             _create_thread_state().MUL += n_muls
-    return float.__new__(CountedFloat, result)
+    return counted_result
 
 
 def math_fsum(seq: Iterable[float], /) -> float | CountedFloat:
@@ -263,8 +265,9 @@ def math_sumprod(p: Iterable[float], q: Iterable[float], /) -> object:
 
     An iterator can only be read once, so p and q are copied into lists.
 
-    With some elements, such as a complex number, the result is not a real number. Such a result is outside the
-    cost model, so it is returned unchanged and counts nothing. A numpy array as an element raises a TypeError.
+    If an element is, for example, a complex number, the result is not a real number. Such a result is outside
+    the cost model, so it is returned unchanged and counts nothing. If a `CountedFloat` is among the elements and
+    the result is a numpy array, the call raises a TypeError.
     """
     p_values = list(p)
     q_values = list(q)
@@ -275,9 +278,10 @@ def math_sumprod(p: Iterable[float], q: Iterable[float], /) -> object:
     q_plain = [float(v) if type(v) is CountedFloat else v for v in q_values]
     # unequal lengths raise an error, and so does a string element, for example
     result = math_originals.sumprod(p_plain, q_plain)
-    if type(result) is not float and not isinstance(result, Real):
-        _refuse_numpy_array(result)
+    if not isinstance(result, float) and not _is_real_number(result):
         return result
+    # this conversion can raise an error, so it comes before the counting
+    counted_result = float.__new__(CountedFloat, result)
     n = len(p_values)
     try:
         cnt: CountsTarget = _TLS.flop_counts
@@ -286,20 +290,28 @@ def math_sumprod(p: Iterable[float], q: Iterable[float], /) -> object:
     cnt.SUMPROD += 1
     if n > 2:
         cnt.SUMPROD_XELEM += n - 2
-    return float.__new__(CountedFloat, result)
+    return counted_result
 
 
 # ==================================================================================================
 #  Helpers
 # ==================================================================================================
-def _refuse_numpy_array(result: object) -> None:
-    """Raise a TypeError if the result of a product function is a numpy array.
+def _is_real_number(result: object) -> bool:
+    """Return whether the result of `math.prod` or `math.sumprod` is a real number.
 
-    The operators of `CountedFloat` refuse a numpy array too, because an uncounted result would go unnoticed.
+    Raises:
+        TypeError: If the result is a numpy array. The operators of `CountedFloat` refuse a numpy array too,
+            because an uncounted result would go unnoticed.
     """
-    # This attribute identifies an array without an import of numpy, which is an optional dependency.
-    if hasattr(result, "__array_ufunc__"):
-        raise TypeError("math.prod and math.sumprod cannot combine a CountedFloat with a numpy array")
+    # numpy is an optional dependency. If no other code has imported it, the result can't be a numpy object.
+    numpy = sys.modules.get("numpy")
+    if numpy is not None:
+        if isinstance(result, numpy.ndarray):
+            raise TypeError("math.prod and math.sumprod cannot combine a CountedFloat with a numpy array")
+        if isinstance(result, numpy.timedelta64):
+            # numpy makes this type a subclass of its integers, so it passes for a `Real`
+            return False
+    return isinstance(result, Real)
 
 
 # ==================================================================================================
