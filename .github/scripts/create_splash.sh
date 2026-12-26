@@ -17,7 +17,7 @@ echo "--------------------------------------------------------------------------
 # --- argument handling ---
 DISPLAY_VERSION="$1"  # e.g. "v1.5.0"
 
-# --- add version info, below the name and aligned with its left edge ---
+# --- add version info, below the package name in the image and aligned with its left edge ---
 magick -pointsize 126 -font "./images/splash/google_fonts_montserrat_bold.ttf" \
        "./images/splash/splash.webp" \
        -gravity NorthWest -fill "#EBECF4" -annotate +776+1368 "${DISPLAY_VERSION}" \
