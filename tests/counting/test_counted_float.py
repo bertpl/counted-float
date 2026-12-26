@@ -6,7 +6,9 @@
 """
 
 import math
+import sys
 import weakref
+from fractions import Fraction
 
 import pytest
 
@@ -83,3 +85,14 @@ def test_reflected_op_returns_notimplemented_for_unsupported_operand(method: str
 
     # --- assert -----------------------
     assert result is NotImplemented
+
+
+def test_operand_that_float_cannot_handle_computes_the_result_when_numpy_is_not_imported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Without numpy too, an operator leaves a `Fraction` to the reflected operator of `Fraction`."""
+    # --- arrange ----------------------
+    monkeypatch.delitem(sys.modules, "numpy", raising=False)
+
+    # --- act / assert -----------------
+    assert CountedFloat(2.0) * Fraction(1, 2) == 1.0

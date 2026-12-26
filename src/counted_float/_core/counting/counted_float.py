@@ -84,9 +84,11 @@ class CountedFloat(float):
     #   reflected operator of `CountedFloat`, which counts it.
     # - With an array, or with a numpy scalar that is not a `float`, such as `np.float32`, arithmetic and
     #   ordering comparisons raise a TypeError. Otherwise they would return an uncounted result, and
-    #   converting that to `CountedFloat` later would hide the missing flops. Some numpy types ignore this
-    #   attribute, so an operator with a `CountedFloat` as its left operand raises the error itself; see
-    #   `_refuse_numpy_operand`. `==` and `!=` don't raise, and count nothing.
+    #   converting that to `CountedFloat` later would hide the missing flops.
+    #
+    # Some numpy types ignore this attribute, so an operator with a `CountedFloat` as its left operand raises the
+    # TypeError itself; see `_require_non_numpy_operand`. docs/known_limitations.md lists the operations that
+    # don't raise, and count nothing.
     __array_ufunc__ = None
 
     # --------------------------------------------------------------------------
@@ -235,7 +237,7 @@ class CountedFloat(float):
         """Return `x < other`, counted as COMP."""
         result = float.__lt__(self, other)
         if result is NotImplemented:
-            self._refuse_numpy_operand(other)
+            self._require_non_numpy_operand(other)
             return NotImplemented
         try:
             _TLS.flop_counts.COMP += 1
@@ -247,7 +249,7 @@ class CountedFloat(float):
         """Return `x <= other`, counted as COMP."""
         result = float.__le__(self, other)
         if result is NotImplemented:
-            self._refuse_numpy_operand(other)
+            self._require_non_numpy_operand(other)
             return NotImplemented
         try:
             _TLS.flop_counts.COMP += 1
@@ -259,7 +261,7 @@ class CountedFloat(float):
         """Return `x > other`, counted as COMP."""
         result = float.__gt__(self, other)
         if result is NotImplemented:
-            self._refuse_numpy_operand(other)
+            self._require_non_numpy_operand(other)
             return NotImplemented
         try:
             _TLS.flop_counts.COMP += 1
@@ -271,7 +273,7 @@ class CountedFloat(float):
         """Return `x >= other`, counted as COMP."""
         result = float.__ge__(self, other)
         if result is NotImplemented:
-            self._refuse_numpy_operand(other)
+            self._require_non_numpy_operand(other)
             return NotImplemented
         try:
             _TLS.flop_counts.COMP += 1
@@ -369,7 +371,7 @@ class CountedFloat(float):
         """
         result = float.__add__(self, other)
         if result is NotImplemented:
-            self._refuse_numpy_operand(other)
+            self._require_non_numpy_operand(other)
             return NotImplemented
         if type(other) is not CountedFloat and other == 0.0 and _copysign(1.0, other) < 0.0:
             return float.__new__(CountedFloat, result)  # adding the constant -0.0 counts nothing
@@ -400,7 +402,7 @@ class CountedFloat(float):
         """
         result = float.__sub__(self, other)
         if result is NotImplemented:
-            self._refuse_numpy_operand(other)
+            self._require_non_numpy_operand(other)
             return NotImplemented
         if type(other) is not CountedFloat and other == 0.0 and _copysign(1.0, other) > 0.0:
             return float.__new__(CountedFloat, result)  # subtracting the constant +0.0 counts nothing
@@ -441,7 +443,7 @@ class CountedFloat(float):
         """
         result = float.__mul__(self, other)
         if result is NotImplemented:
-            self._refuse_numpy_operand(other)
+            self._require_non_numpy_operand(other)
             return NotImplemented
         # The type test comes first, so that the 2 comparisons never run on a `CountedFloat`: its `==` would
         # count a COMP.
@@ -475,7 +477,7 @@ class CountedFloat(float):
         """
         result = float.__truediv__(self, other)
         if result is NotImplemented:
-            self._refuse_numpy_operand(other)
+            self._require_non_numpy_operand(other)
             return NotImplemented
         if type(other) is CountedFloat:
             try:
@@ -506,7 +508,7 @@ class CountedFloat(float):
         """
         result = float.__floordiv__(self, other)
         if result is NotImplemented:
-            self._refuse_numpy_operand(other)
+            self._require_non_numpy_operand(other)
             return NotImplemented
         if type(other) is CountedFloat:
             try:
@@ -545,7 +547,7 @@ class CountedFloat(float):
         """
         result = float.__mod__(self, other)
         if result is NotImplemented:
-            self._refuse_numpy_operand(other)
+            self._require_non_numpy_operand(other)
             return NotImplemented
         if type(other) is CountedFloat:
             try:
@@ -582,7 +584,7 @@ class CountedFloat(float):
         """
         result = float.__divmod__(self, other)
         if result is NotImplemented:
-            self._refuse_numpy_operand(other)
+            self._require_non_numpy_operand(other)
             return NotImplemented
         if type(other) is CountedFloat:
             try:
@@ -627,7 +629,7 @@ class CountedFloat(float):
         """
         result = float.__pow__(self, other)
         if result is NotImplemented:
-            self._refuse_numpy_operand(other)
+            self._require_non_numpy_operand(other)
             return NotImplemented
         if not isinstance(result, float):
             return result  # the result is a complex number
@@ -671,14 +673,18 @@ class CountedFloat(float):
     #  Helpers
     # --------------------------------------------------------------------------
     @staticmethod
-    def _refuse_numpy_operand(operand: object) -> None:
-        """Raise a TypeError for a numpy object, which would otherwise compute an uncounted result.
+    def _require_non_numpy_operand(operand: object) -> None:
+        """Raise a TypeError for a numpy operand.
 
-        An operator calls this method only for an operand that the float operation can't handle, so an
-        `np.float64` never gets here, and operations on floats don't become slower.
+        Without this error, the operator returns `NotImplemented`, and Python then calls the reflected operator
+        of the numpy operand, which returns an uncounted result for some numpy types.
+
+        An operator calls this method only for an operand that the float operation can't handle. An `np.float64`
+        is a float, so it is never passed to this method, and operations on floats don't become slower.
         """
         numpy = get_imported_numpy()
-        if numpy is not None and isinstance(operand, (numpy.ndarray, numpy.generic)):
+        # `isinstance` would also look at `operand.__class__`, which a class can fake
+        if numpy is not None and issubclass(type(operand), (numpy.ndarray, numpy.generic)):
             raise TypeError(f"CountedFloat does not support an operand of the numpy type {type(operand).__name__}")
 
     # --------------------------------------------------------------------------

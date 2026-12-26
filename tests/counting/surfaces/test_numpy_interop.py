@@ -120,24 +120,6 @@ def test_counted_float_on_the_left_of_a_numpy_scalar_keeps_the_value_right():
 # ==================================================================================================
 #  Everything else numpy: a loud boundary
 # ==================================================================================================
-@pytest.mark.parametrize(("op", "flop_type_name"), _ARITHMETIC_OPS)
-@pytest.mark.parametrize("counted_side", ["left", "right"])
-def test_mixing_with_a_numpy_array_raises(
-    op: Callable[[object, object], object], flop_type_name: str, counted_side: str
-):
-    # --- arrange ----------------------
-    counted = CountedFloat(2.0)
-    array = np.array([1.0, 2.0])
-    if counted_side == "left":
-        left, right = counted, array
-    else:
-        left, right = array, counted
-
-    # --- act / assert -----------------
-    with pytest.raises(TypeError):
-        op(left, right)
-
-
 @pytest.mark.parametrize(
     "op",
     [
@@ -150,8 +132,8 @@ def test_mixing_with_a_numpy_array_raises(
     [
         np.array([1.0, 2.0]),
         np.array(3.0),
-        # Without a refusal by `CountedFloat`, these types compute an uncounted result on some numpy versions.
-        np.array([[1.0, 2.0], [3.0, 4.0]]).view(np.matrix),  # the constructor gives a deprecation warning
+        # Without a refusal by `CountedFloat`, the types below compute an uncounted result on some numpy versions.
+        np.array([[1.0, 2.0], [3.0, 4.0]]).view(np.matrix),  # calling `np.matrix` gives a deprecation warning
         np.ma.array([1.0, 2.0]),
         np.float16(3.0),
         np.float32(3.0),
@@ -165,7 +147,7 @@ def test_mixing_with_a_numpy_array_raises(
 def test_counted_float_on_the_left_refuses_a_numpy_operand(
     op: Callable[[object, object], object], numpy_operand: object
 ) -> None:
-    """An operator raises the TypeError of `CountedFloat` for a numpy operand on the right, and counts nothing."""
+    """With a numpy operand on the right, an operator raises the error of `CountedFloat`, and counts nothing."""
     # --- act --------------------------
     with FlopCountingContext() as fcc, pytest.raises(TypeError, match="CountedFloat does not support an operand of"):
         op(CountedFloat(2.0), numpy_operand)
@@ -174,18 +156,61 @@ def test_counted_float_on_the_left_refuses_a_numpy_operand(
     assert fcc.flop_counts().total_count() == 0
 
 
-@pytest.mark.parametrize("scalar_type", [np.float32, np.int64], ids=["float32", "int64"])
-def test_mixing_with_a_non_double_numpy_scalar_raises(scalar_type: type):
-    """Only np.float64 subclasses float; other numpy scalar dtypes hit the same loud boundary."""
+@pytest.mark.parametrize("fakes_ndarray", [True, False])
+def test_counted_float_on_the_left_leaves_an_object_with_an_unusual_class_attribute_to_its_own_operator(
+    fakes_ndarray: bool,
+) -> None:
+    """An operand that is not a numpy object computes the result, also when its `__class__` is fake or raises."""
+
     # --- arrange ----------------------
-    counted = CountedFloat(2.0)
-    scalar = scalar_type(3)
+    class Operand:
+        @property
+        def __class__(self) -> type:
+            if fakes_ndarray:
+                return np.ndarray
+            else:
+                raise RuntimeError("this object has no class")
+
+        def __radd__(self, other: object) -> str:
+            return "computed by the operand"
 
     # --- act / assert -----------------
+    assert CountedFloat(2.0) + Operand() == "computed by the operand"
+
+
+@pytest.mark.parametrize(
+    "operation",
+    [
+        pytest.param(lambda x: np.float32(2.0) == x, id="float32 == x"),
+        pytest.param(lambda x: x != np.array([2.0]), id="x != array"),
+        pytest.param(lambda x: np.ones((2, 2)).view(np.matrix) * x, id="matrix * x"),
+        pytest.param(lambda x: operator.imul(np.ones((2, 2)).view(np.matrix), x), id="matrix *= x"),
+        pytest.param(lambda x: np.ma.array([1.0, 2.0]) < x, id="masked < x"),
+        pytest.param(lambda x: operator.iadd(np.ma.array([1.0, 2.0]), x), id="masked += x"),
+        pytest.param(lambda x: np.dot(np.array([1.0, 2.0]), x), id="np.dot"),
+    ],
+)
+def test_operations_that_the_docs_list_as_uncounted_do_not_raise(operation: Callable[[float], object]) -> None:
+    """The operations that docs/known_limitations.md lists as exceptions return a result, and count nothing."""
+    # --- act --------------------------
+    with FlopCountingContext() as fcc:
+        operation(CountedFloat(2.0))
+
+    # --- assert -----------------------
+    assert fcc.flop_counts().total_count() == 0
+
+
+@pytest.mark.parametrize("op", [op for op, _ in _ARITHMETIC_OPS])
+@pytest.mark.parametrize(
+    "numpy_operand", [np.array([1.0, 2.0]), np.float32(3.0), np.int64(3)], ids=["ndarray", "float32", "int64"]
+)
+def test_counted_float_on_the_right_of_a_numpy_operand_raises(
+    op: Callable[[object, object], object], numpy_operand: object
+) -> None:
+    """An operator raises a TypeError for a numpy operand on the left that is not an `np.float64`."""
+    # --- act / assert -----------------
     with pytest.raises(TypeError):
-        counted * scalar
-    with pytest.raises(TypeError):
-        scalar * counted
+        op(numpy_operand, CountedFloat(2.0))
 
 
 # ==================================================================================================
