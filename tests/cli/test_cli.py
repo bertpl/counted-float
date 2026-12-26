@@ -1,4 +1,5 @@
 from pathlib import Path
+from unittest.mock import Mock
 
 import click
 import pytest
@@ -153,6 +154,24 @@ def test_benchmark_echoes_the_output_path(tmp_path: Path, monkeypatch):
     # --- assert -----------------------
     assert result.exit_code == 0
     assert f"Results written to '{output_path}'." in result.output
+
+
+def test_benchmark_refuses_a_missing_output_folder_before_the_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`benchmark --output` with a folder that doesn't exist ends with a usage error, and measures nothing."""
+    # --- arrange ----------------------
+    run_benchmark = Mock()
+    monkeypatch.setattr(cli, "run_flops_benchmark", run_benchmark)
+
+    # --- act --------------------------
+    result = CliRunner().invoke(benchmark, ["--output", str(tmp_path / "missing" / "results.json")])
+
+    # --- assert -----------------------
+    assert result.exit_code == 2
+    assert "Invalid value for '--output'" in result.output
+    assert "does not exist" in " ".join(result.output.split())
+    run_benchmark.assert_not_called()
 
 
 def test_benchmark_without_output_writes_nothing_and_stays_silent(monkeypatch):

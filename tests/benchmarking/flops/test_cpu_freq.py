@@ -78,6 +78,23 @@ def test_cpu_freq_missing_attribute_returns_none(monkeypatch):
     assert result is None
 
 
+@pytest.mark.parametrize("error_type", [FileNotFoundError, PermissionError, NotImplementedError, RuntimeError])
+def test_cpu_freq_returns_none_when_psutil_raises(monkeypatch: pytest.MonkeyPatch, error_type: type[Exception]) -> None:
+    """An error of psutil means that the frequency is not known; it must not stop the benchmark."""
+
+    # --- arrange ----------------------
+    def raise_error() -> None:
+        """Stand in for `psutil.cpu_freq` on a machine where it can't read the frequency."""
+        raise error_type("can't find current frequency file")
+
+    monkeypatch.setattr(psutil, "cpu_freq", raise_error, raising=False)
+
+    # --- act / assert -----------------
+    assert get_cpu_frequency_mhz_min() is None
+    assert get_cpu_frequency_mhz_max() is None
+    assert get_cpu_frequency_mhz_current() is None
+
+
 def test_cpu_freq_wrappers_read_distinct_attributes(monkeypatch):
     # each public wrapper must read its own attribute literal; distinct in-range values make a
     # swapped "min"/"current"/"max" literal break both the exact reads and min ≤ current ≤ max

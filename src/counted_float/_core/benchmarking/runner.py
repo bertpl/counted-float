@@ -19,7 +19,7 @@ def run_flops_benchmark(
     probe down. The cost of a flop type is computed from the times of a few probes.
 
     If psutil gives no CPU frequency, the results are in nanoseconds, not in clock cycles, and a
-    `RuntimeWarning` says so. An error that psutil raises while it reads the frequency is passed on.
+    `RuntimeWarning` says so.
 
     Args:
         t_slice_target_ms: Target time that each probe runs per round, in milliseconds.
