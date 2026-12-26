@@ -308,8 +308,8 @@ PAGES: list[MachineCodePage] = [
         kind=KIND_LIBM,
         rationale=(
             "rule 2 · measurement-fallbacks: the 2-argument base weight is the real libm call; the hand-rolled "
-            "scaled probes only supply the per- "
-            "extra-coordinate slope, validated against this base (within ~10%)"
+            "scaled probes only supply the per-extra-coordinate slope, so a price with extra coordinates is an "
+            "approximation: how the two algorithms compare in cost varies per CPU"
         ),
     ),
     MachineCodePage(FlopType.LGAMMA, kind=KIND_LIBM),
