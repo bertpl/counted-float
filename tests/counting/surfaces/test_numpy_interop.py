@@ -7,8 +7,8 @@ correctly regardless of which side it sits on.
 
 In an operator, ndarrays and numpy scalar dtypes that do not subclass `float` raise `TypeError`,
 because an uncounted result would go unnoticed.
-`math.prod` and `math.sumprod` do accept an `np.complex128` element, and return the complex result
-uncounted.
+`math.prod` and `math.sumprod` refuse an ndarray for the same reason. They do accept numpy
+scalars: they count a real result, and return any other result uncounted.
 """
 
 import math
@@ -153,26 +153,72 @@ def test_mixing_with_a_non_double_numpy_scalar_raises(scalar_type: type):
 
 
 # ==================================================================================================
-#  np.complex128 scalars: a complex result is not wrapped in a CountedFloat, and counts nothing
+#  math.prod and math.sumprod with a numpy operand
 # ==================================================================================================
+_PRODUCT_FUNCTION_CALLS = [
+    pytest.param(lambda x, numpy_operand: math.prod([x, numpy_operand]), id="prod"),
+    pytest.param(lambda x, numpy_operand: math.prod([x], start=numpy_operand), id="prod start"),
+    pytest.param(lambda x, numpy_operand: math.sumprod([x], [numpy_operand]), id="sumprod"),
+]
+
+
+@pytest.mark.parametrize("scalar_type", [np.float32, np.longdouble])
+@pytest.mark.parametrize("call", _PRODUCT_FUNCTION_CALLS)
+def test_product_functions_count_a_real_numpy_result(
+    call: Callable[[float, object], object], scalar_type: type
+) -> None:
+    """`math.prod` and `math.sumprod` count a numpy result that is a real number, and return a `CountedFloat`."""
+    # --- act --------------------------
+    with FlopCountingContext() as fcc:
+        result = call(CountedFloat(3.0), scalar_type(2.0))
+
+    # --- assert -----------------------
+    assert fcc.flop_counts().total_count() == 1
+    assert type(result) is CountedFloat
+    assert result == 6.0
+
+
 @pytest.mark.parametrize(
-    "call",
+    "numpy_scalar",
     [
-        pytest.param(lambda x, z: math.prod([x, z]), id="prod"),
-        pytest.param(lambda x, z: math.sumprod([x, 1.0], [z, 2.0]), id="sumprod"),
+        np.complex64(1.0 + 2.0j),
+        np.complex128(1.0 + 2.0j),
+        # `float()` turns a timedelta64 in nanoseconds into a number without a unit, and raises an error for a
+        # timedelta64 in seconds.
+        np.timedelta64(5, "ns"),
+        np.timedelta64(5, "s"),
     ],
+    ids=repr,
 )
-def test_product_functions_return_a_numpy_complex_result_uncounted(call: Callable[[float, object], object]) -> None:
-    """`math.prod` and `math.sumprod` return the same numpy complex result as for a plain float, and count nothing."""
+@pytest.mark.parametrize("call", _PRODUCT_FUNCTION_CALLS)
+def test_product_functions_return_a_numpy_result_that_is_not_real_uncounted(
+    call: Callable[[float, object], object], numpy_scalar: object
+) -> None:
+    """`math.prod` and `math.sumprod` return the same numpy scalar as for a plain float, and count nothing."""
     # --- arrange ----------------------
-    numpy_complex = np.complex128(1.0 + 2.0j)
-    expected = call(3.0, numpy_complex)
+    expected = call(3.0, numpy_scalar)
 
     # --- act --------------------------
     with FlopCountingContext() as fcc:
-        result = call(CountedFloat(3.0), numpy_complex)
+        result = call(CountedFloat(3.0), numpy_scalar)
 
     # --- assert -----------------------
     assert result == expected
     assert type(result) is type(expected)
+    assert fcc.flop_counts().total_count() == 0
+
+
+# Some numpy versions can convert an array of 1 element to a float. If `math.prod` and `math.sumprod` did not
+# check for arrays, they would return such an array as a `CountedFloat`.
+@pytest.mark.parametrize("array", [np.array([1.0, 2.0]), np.array([1.0]), np.ma.array([1.0, 2.0])], ids=repr)
+@pytest.mark.parametrize("call", _PRODUCT_FUNCTION_CALLS)
+def test_product_functions_refuse_a_numpy_array_and_count_nothing(
+    call: Callable[[float, object], object], array: np.ndarray
+) -> None:
+    """`math.prod` and `math.sumprod` raise a TypeError for a `CountedFloat` and a numpy array, and count nothing."""
+    # --- act --------------------------
+    with FlopCountingContext() as fcc, pytest.raises(TypeError, match="cannot combine a CountedFloat with a numpy"):
+        call(CountedFloat(3.0), array)
+
+    # --- assert -----------------------
     assert fcc.flop_counts().total_count() == 0

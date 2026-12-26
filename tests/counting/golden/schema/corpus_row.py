@@ -13,6 +13,7 @@ import math
 import pickle
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import timedelta
 from decimal import Decimal
 from fractions import Fraction
 
@@ -43,6 +44,7 @@ _SNIPPET_NAMESPACE = {
     "math": math,
     "Decimal": Decimal,
     "Fraction": Fraction,
+    "timedelta": timedelta,
     "pickle": pickle,
     "copy": copy,
 }

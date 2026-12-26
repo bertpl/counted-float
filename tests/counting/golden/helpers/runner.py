@@ -11,6 +11,7 @@ import math
 import struct
 from contextlib import nullcontext
 from dataclasses import dataclass
+from datetime import timedelta
 from decimal import Decimal
 from fractions import Fraction
 
@@ -89,8 +90,8 @@ def comparable_outcome(value: object) -> object:
 
     Floats (`CountedFloat` included) reduce to their IEEE 754 bit pattern, so signed zeros
     and NaNs compare exactly; containers reduce per element; `complex` per component. The
-    remaining result types the corpus produces (`bool`, `int`, `str`, `Decimal`, `Fraction`)
-    compare by ordinary equality, with `bool` tagged so `True` never equals `1.0`'s bits.
+    remaining result types of the corpus compare by ordinary equality, with `bool` tagged so
+    `True` never equals `1.0`'s bits.
     """
     if isinstance(value, bool):
         return ("bool", value)
@@ -100,7 +101,7 @@ def comparable_outcome(value: object) -> object:
         return ("complex", comparable_outcome(value.real), comparable_outcome(value.imag))
     if isinstance(value, (tuple, list)):
         return tuple(comparable_outcome(v) for v in value)
-    if isinstance(value, (int, str, Decimal, Fraction)):
+    if isinstance(value, (int, str, Decimal, Fraction, timedelta)):
         return value
     raise TypeError(f"corpus probe produced an uncomparable {type(value).__name__}")
 

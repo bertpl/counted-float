@@ -5,6 +5,8 @@ Row-ID groups here collect reflected forms, sibling operators, and both sides of
 boundary.
 """
 
+from datetime import timedelta
+
 from counted_float import CountedFloat
 from tests.counting.golden.schema import (
     I_EXP10,
@@ -258,6 +260,7 @@ ROWS: list[CorpusRow] = [
     row("C64", "math.prod([2, 3, 4])",                     {},                       int,       I_LOOPS),
     row("C64", "math.prod([num(2.0), 1j])",                {},                       complex,   R_ENDINGS),
     row("C64", "math.prod([num(2.0), num(3.0)], start=1j)", {},                      complex,   R_ENDINGS),
+    row("C64", "math.prod([num(2.0), timedelta(seconds=1)])", {},                    timedelta, R_ENDINGS),
     row("C65", "sum([num(1.0)] * 3)",                      {"ADD": 3},               CF,        I_LOOPS),
 ]
 # fmt: on
