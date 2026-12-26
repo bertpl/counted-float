@@ -26,20 +26,18 @@ if TYPE_CHECKING:
 # ==================================================================================================
 #  Series
 # ==================================================================================================
-# True neutral grey for the all-architecture aggregate — equal channels, no undertone — so the two
-# ISA series carry all of the color. Checked for colorblind separation: the worst adjacent pair sits
-# around ΔE 25 under both protanopia and tritanopia, far above the ΔE 8 target.
+# The arm64 and x86 series take the red-orange and the periwinkle blue of the splash image. The two
+# have the same lightness, so neither series stands out by being lighter or darker. The
+# all-architecture aggregate is grey, so that the other two series carry the color.
 #
-# The red and blue are matched to each other in both chroma and lightness, so neither series stands
-# out more than the other.
+# The grey has a slight violet tint for readers with protanopia, who see the orange as a darker,
+# greyer color: the tint keeps the grey further away from it than a neutral grey would be.
 #
-# The red cannot go deeper than this, which is a hard limit rather than a preference: protanopia
-# darkens red toward mid-grey, so a deeper red collapses onto the grey aggregate it sits next to.
-# Measured against this grey, protan separation runs ΔE 12 here, 9 one step deeper, and 6 — a
-# failure — one step beyond that.
-OVERALL_COLOR = "#707070"
-ARM_COLOR = "#E8837A"
-X86_COLOR = "#6BA1F2"
+# When a color changes, check that every pair stays above ΔE 8 (100 times the distance in OKLab)
+# under simulated protanopia, deuteranopia and tritanopia.
+OVERALL_COLOR = "#6C6A75"
+ARM_COLOR = "#E96E46"
+X86_COLOR = "#7E93DD"
 
 
 # ==================================================================================================
