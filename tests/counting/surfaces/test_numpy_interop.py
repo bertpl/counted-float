@@ -1,10 +1,12 @@
-"""Interop with numpy: scalar doubles count from either side; everything else refuses loudly.
+"""Interop with numpy: scalar doubles count from either side; operators refuse everything else loudly.
 
 numpy counting is an explicit non-goal. CountedFloat refuses numpy's ufunc protocol
 (`__array_ufunc__ = None`), so numpy's operators return NotImplemented and Python falls back to
 CountedFloat's reflected methods: `np.float64` — a plain C double subclassing `float` — counts
-correctly regardless of which side it sits on. ndarrays and numpy scalar dtypes that do not
-subclass `float` raise `TypeError` instead of silently producing uncounted results.
+correctly regardless of which side it sits on. In an operator, ndarrays and numpy scalar dtypes that
+do not subclass `float` raise `TypeError` instead of silently producing uncounted results.
+`math.prod` and `math.sumprod` do accept an `np.complex128` element, and return the complex result
+uncounted.
 """
 
 import math
@@ -149,7 +151,7 @@ def test_mixing_with_a_non_double_numpy_scalar_raises(scalar_type: type):
 
 
 # ==================================================================================================
-#  np.complex128 scalars: a complex result is returned bare, and counts nothing
+#  np.complex128 scalars: a complex result is not wrapped in a CountedFloat, and counts nothing
 # ==================================================================================================
 @pytest.mark.parametrize(
     "call",
@@ -159,7 +161,7 @@ def test_mixing_with_a_non_double_numpy_scalar_raises(scalar_type: type):
     ],
 )
 def test_product_functions_return_a_numpy_complex_result_uncounted(call: Callable[[float, object], object]) -> None:
-    """`math.prod` and `math.sumprod` return the same value for a `CountedFloat` as for a plain float."""
+    """A numpy complex result of `math.prod` or `math.sumprod` is the same as for a plain float, and counts nothing."""
     # --- arrange ----------------------
     numpy_complex = np.complex128(1.0 + 2.0j)
     expected = call(3.0, numpy_complex)

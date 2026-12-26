@@ -191,6 +191,9 @@ def math_prod(iterable: Iterable[float], /, *, start: float = 1) -> float | comp
 
     An element of 1.0 counts too, unlike a constant 1.0 in `x * 1.0`, because a loop multiplies by every
     element, whatever its value (rule 1 - loops-do-not-fold).
+
+    If an element or `start` is complex, the result is complex too. A complex result is outside the cost
+    model, so it counts nothing.
     """
     values = list(iterable)
     if type(start) is not CountedFloat and not any(type(v) is CountedFloat for v in values):
@@ -206,12 +209,13 @@ def math_prod(iterable: Iterable[float], /, *, start: float = 1) -> float | comp
     # an element that is not a number raises an error
     result = math_originals.prod(plain_values, start=plain_start)
     if isinstance(result, complex):
-        return result  # a complex result is outside the cost model, so it counts nothing
+        return result
     opens_with_multiply = type(start) is CountedFloat or start != 1
     if opens_with_multiply:
         n_muls = len(values)
     else:
         n_muls = len(values) - 1
+    # adding 0 would print a line with a count of 0 at Verbosity.INFO
     if n_muls:
         try:
             _TLS.flop_counts.MUL += n_muls
@@ -232,6 +236,7 @@ def math_fsum(seq: Iterable[float], /) -> float | CountedFloat:
     if not any(type(v) is CountedFloat for v in values):
         return result
     n_adds = len(values) - 1
+    # adding 0 would print a line with a count of 0 at Verbosity.INFO
     if n_adds:
         try:
             _TLS.flop_counts.ADD += n_adds
@@ -248,6 +253,9 @@ def math_sumprod(p: Iterable[float], q: Iterable[float], /) -> float | complex |
     instance of a subclass of `float`. Each `CountedFloat` is therefore converted to a plain float first.
 
     An iterator can only be read once, so p and q are copied into lists.
+
+    If an element is complex, the result is complex too. A complex result is outside the cost model, so it
+    counts nothing.
     """
     p_values = list(p)
     q_values = list(q)
@@ -259,7 +267,7 @@ def math_sumprod(p: Iterable[float], q: Iterable[float], /) -> float | complex |
     # unequal lengths raise an error, and so does an element that is not a number
     result = math_originals.sumprod(p_plain, q_plain)
     if isinstance(result, complex):
-        return result  # a complex result is outside the cost model, so it counts nothing
+        return result
     n = len(p_values)
     try:
         cnt: CountsTarget = _TLS.flop_counts
