@@ -29,6 +29,7 @@ semantics is adopted. Concretely:
 
     Except for `==` and `!=`, numpy computes these results without calling an operator
     of `CountedFloat`, so `CountedFloat` can't raise the `TypeError`.
+
 - numpy functions that aren't ufuncs, such as `np.dot`, accept a `CountedFloat` and
   return an uncounted result. A ufunc, such as `np.add`, raises a `TypeError`.
 
