@@ -79,9 +79,9 @@ LATENCY_FORMULAS: dict[FlopType, LatencyFormula] = {
     # coordinates to avoid overflow, with 8 and with 2 coordinates, so their difference is the cost of 6
     # coordinates.
     #
-    # The cost of a hypot with more coordinates is HYPOT, plus HYPOT_XARG for each coordinate after the second.
-    # That sum is an approximation: HYPOT measures the `hypot` of the C library, and how its cost compares with
-    # that of the scaling hypot varies per CPU.
+    # The cost of a hypot with more than 2 coordinates is HYPOT, plus HYPOT_XARG for each coordinate after the
+    # second. That sum is an approximation: HYPOT measures the `hypot` of the C library, and the cost of that
+    # `hypot` relative to the scaled hypot varies per CPU.
     FlopType.HYPOT_XARG: LatencyFormula(FBT.ADD_HYPOT_SCALED8, subtracted_probes=(FBT.ADD_HYPOT_SCALED2,), divisor=6),
     # DIST has a probe of its own, because dist also subtracts the coordinates of the 2 points
     FlopType.DIST: LatencyFormula(FBT.ADD_DIST2, subtracted_probes=(FBT.ADD,)),
