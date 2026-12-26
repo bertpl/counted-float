@@ -4,8 +4,8 @@ from counted_float._core.models import FlopWeights
 
 from .builtin_weights import get_default_consensus_flop_weights
 
-# None means that no weights were set or requested yet. The first request loads the default weights:
-# loading them during the import would make the import slower for every user, and many never need them.
+# None means that no weights were set yet, so that the default weights apply. They are loaded at the first
+# request: loading them during the import would make the import slower for every user, and many never need them.
 _active_weights: FlopWeights | None = None
 
 
@@ -24,10 +24,10 @@ def get_active_flop_weights() -> FlopWeights:
     The returned object is a fresh deep copy, so changing it has no effect on the package. To change
     the active weights, pass the modified copy to set_active_flop_weights().
     """
-    global _active_weights
-    # The check and the load below run without a lock. If 2 threads both find None, they load the same
-    # default weights. If another thread sets weights in the meantime, the default weights can overwrite
-    # them.
-    if _active_weights is None:
-        _active_weights = get_default_consensus_flop_weights()
-    return _active_weights.model_copy(deep=True)
+    weights = _active_weights  # read this once, because another thread can set it at any moment
+    if weights is None:
+        # Don't store the default weights in `_active_weights`: they could replace weights that another thread sets
+        # at the same moment. `get_default_consensus_flop_weights` caches them, and returns a fresh copy.
+        return get_default_consensus_flop_weights()
+    else:
+        return weights.model_copy(deep=True)

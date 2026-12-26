@@ -6,7 +6,12 @@ from unittest.mock import Mock
 import pytest
 
 from counted_float._core.models import FlopType, FlopWeights
-from counted_float._core.weights import active_weights, get_active_flop_weights, set_active_flop_weights
+from counted_float._core.weights import (
+    active_weights,
+    builtin_weights,
+    get_active_flop_weights,
+    set_active_flop_weights,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -79,9 +84,10 @@ def test_set_active_flop_weights_stores_a_copy():
 def test_flop_weights_default_is_computed_lazily_and_cached(monkeypatch):
     """The default weights are computed at the first request, and not again at the second."""
     # --- arrange ----------------------
-    monkeypatch.setattr(active_weights, "_active_weights", None)  # as if no weights were set or requested yet
-    get_default_weights = Mock(wraps=active_weights.get_default_consensus_flop_weights)
-    monkeypatch.setattr(active_weights, "get_default_consensus_flop_weights", get_default_weights)
+    monkeypatch.setattr(active_weights, "_active_weights", None)  # as if no weights were set yet
+    builtin_weights._get_builtin_flop_weights_cached.cache_clear()  # as if no weights were requested yet
+    compute_weights = Mock(wraps=builtin_weights.BuiltInData.get_flop_weights)
+    monkeypatch.setattr(builtin_weights.BuiltInData, "get_flop_weights", compute_weights)
 
     # --- act --------------------------
     first = get_active_flop_weights()
@@ -90,4 +96,25 @@ def test_flop_weights_default_is_computed_lazily_and_cached(monkeypatch):
     # --- assert -----------------------
     assert isinstance(first, FlopWeights)
     assert first == second
-    get_default_weights.assert_called_once_with()
+    compute_weights.assert_called_once_with(key_filter="")
+
+
+def test_the_first_request_keeps_weights_that_are_set_at_the_same_moment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Weights that another thread sets while the default weights load are not replaced by the default ones."""
+    # --- arrange ----------------------
+    weights = FlopWeights(weights=dict.fromkeys(FlopType, 7.0))
+    get_default_weights = active_weights.get_default_consensus_flop_weights
+
+    def get_default_weights_while_others_are_set() -> FlopWeights:
+        default_weights = get_default_weights()
+        set_active_flop_weights(weights)
+        return default_weights
+
+    monkeypatch.setattr(active_weights, "_active_weights", None)  # as if no weights were set yet
+    monkeypatch.setattr(active_weights, "get_default_consensus_flop_weights", get_default_weights_while_others_are_set)
+
+    # --- act --------------------------
+    get_active_flop_weights()
+
+    # --- assert -----------------------
+    assert get_active_flop_weights() == weights

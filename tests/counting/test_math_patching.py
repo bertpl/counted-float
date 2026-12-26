@@ -131,17 +131,24 @@ REPLACED_NAMES = ["sqrt", "erf", "exp"]
 
 
 class FakeMath(SimpleNamespace):
-    """This stand-in for `math` can raise a KeyboardInterrupt when one of its functions is about to be replaced."""
+    """This stand-in for `math` can receive a signal when one of its functions is about to be replaced.
 
-    n_functions_until_interrupt: int | None = None
+    Without a `signal_handler`, the signal raises a KeyboardInterrupt.
+    """
+
+    n_functions_until_signal: int | None = None
+    signal_handler: Callable[[], None] | None = None
 
     def __setattr__(self, name: str, value: object) -> None:
-        """Set an attribute, or raise the interrupt once when the countdown of replaced functions is at 0."""
-        if name in REPLACED_NAMES and self.n_functions_until_interrupt is not None:
-            if self.n_functions_until_interrupt == 0:
-                self.n_functions_until_interrupt = None
-                raise KeyboardInterrupt
-            self.n_functions_until_interrupt -= 1
+        """Set an attribute, after handling the signal if the countdown of replaced functions is at 0."""
+        if name in REPLACED_NAMES and self.n_functions_until_signal is not None:
+            if self.n_functions_until_signal > 0:
+                self.n_functions_until_signal -= 1
+            else:
+                self.n_functions_until_signal = None
+                if self.signal_handler is None:
+                    raise KeyboardInterrupt
+                self.signal_handler()
         super().__setattr__(name, value)
 
 
@@ -281,7 +288,7 @@ def test_patch_set_saves_all_originals_before_it_installs_a_replacement(
 ) -> None:
     """An interrupt at the first replacement leaves `math` unchanged and all originals saved."""
     # --- act --------------------------
-    fake_math.n_functions_until_interrupt = 0
+    fake_math.n_functions_until_signal = 0
     with pytest.raises(KeyboardInterrupt):
         patch_set.add_context(object())
 
@@ -302,7 +309,7 @@ def test_patch_set_recovers_from_an_interrupt(
         patch_set.add_context(context)
 
     # --- act --------------------------
-    fake_math.n_functions_until_interrupt = n_functions_before_interrupt
+    fake_math.n_functions_until_signal = n_functions_before_interrupt
     with pytest.raises(KeyboardInterrupt):
         getattr(patch_set, interrupted_method)(context)
 
@@ -334,7 +341,7 @@ def test_patch_set_completes_the_restore_after_an_interrupt(
     context = object()
     if interrupted_method == "remove_context":
         patch_set.add_context(context)
-    fake_math.n_functions_until_interrupt = n_functions_before_interrupt
+    fake_math.n_functions_until_signal = n_functions_before_interrupt
     with pytest.raises(KeyboardInterrupt):
         getattr(patch_set, interrupted_method)(context)
 
@@ -343,6 +350,32 @@ def test_patch_set_completes_the_restore_after_an_interrupt(
 
     # --- assert -----------------------
     assert _functions_in(fake_math) == ORIGINALS
+
+
+@pytest.mark.parametrize("n_functions_before_signal", range(len(REPLACED_NAMES)))
+def test_patch_set_installs_everything_when_a_signal_handler_opens_and_closes_a_context(
+    fake_math: FakeMath, patch_set: MathPatchSet, n_functions_before_signal: int
+) -> None:
+    """A context that opens and closes during the installation doesn't leave the originals in `math`."""
+    # --- arrange ----------------------
+    context, context_of_handler = object(), object()
+
+    def open_and_close_a_context() -> None:
+        patch_set.add_context(context_of_handler)
+        patch_set.remove_context(context_of_handler)
+
+    fake_math.signal_handler = open_and_close_a_context
+    fake_math.n_functions_until_signal = n_functions_before_signal
+
+    # --- act --------------------------
+    patch_set.add_context(context)
+    functions_while_open = _functions_in(fake_math)
+    patch_set.remove_context(context)
+
+    # --- assert -----------------------
+    assert functions_while_open == REPLACEMENTS
+    assert _functions_in(fake_math) == ORIGINALS
+    assert _functions_in(math_originals) == ORIGINALS
 
 
 def test_patch_set_passes_on_an_interrupt_that_arrives_before_it_has_the_lock(

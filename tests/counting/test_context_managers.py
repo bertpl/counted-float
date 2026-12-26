@@ -1,15 +1,18 @@
 import math
 import threading
+from collections.abc import Callable
+from types import SimpleNamespace
 
 import pytest
 
+from counted_float._core.counting import context_managers
 from counted_float._core.counting.context_managers import (
     _PAUSE_CROSS_THREAD_MESSAGE,
     FlopCountingContext,
     PauseFlopCounting,
 )
 from counted_float._core.counting.counted_float import CountedFloat
-from counted_float._core.counting.math_patching import MathPatchSet
+from counted_float._core.counting.math_patching import COUNTING_PATCHES, REPORTING_PATCHES, MathPatchSet
 from counted_float._core.counting.thread_counter import THREAD_COUNTER, ThreadLocalFlopCounter
 from counted_float._core.counting.verbosity import Verbosity
 from counted_float._core.models import FlopCounts
@@ -401,6 +404,22 @@ def test_flop_counting_context_exit_without_an_open_block_raises_and_changes_not
     assert fcc.flop_counts().SQRT == 1  # a later block of `fcc` still counts them too
 
 
+@pytest.mark.parametrize("was_entered", [False, True])
+def test_pause_flop_counting_exit_without_an_open_block_raises_and_changes_nothing(was_entered: bool) -> None:
+    """The error doesn't blame another thread, and a pause that is open at that moment stays open."""
+    # --- arrange ----------------------
+    pause = PauseFlopCounting()
+    if was_entered:
+        with pause:
+            pass
+
+    # --- act / assert -----------------
+    with PauseFlopCounting():
+        with pytest.raises(RuntimeError, match=r"^cannot exit\(\) a PauseFlopCounting outside its 'with' block$"):
+            pause.__exit__(None, None, None)
+        assert not THREAD_COUNTER.is_active()
+
+
 def test_pause_flop_counting_exit_from_another_thread_names_the_confinement():
     # --- arrange ----------------------
     errors: list[Exception] = []
@@ -575,3 +594,204 @@ def test_pause_flop_counting_does_not_stay_paused_after_a_recursion_error(verbos
     # --- assert -----------------------
     assert is_active_after
     assert fcc.flop_counts() == FlopCounts(ADD=1)
+
+
+@pytest.mark.parametrize("verbosity", list(Verbosity))
+def test_flop_counting_context_closes_after_a_recursion_error(verbosity: Verbosity) -> None:
+    """A context that is opened just below the recursion limit can also be closed, which restores `math`."""
+    # --- arrange ----------------------
+    math_functions = vars(math).copy()
+
+    def open_and_recurse() -> None:
+        """Open and close a context at every stack depth up to the recursion limit."""
+        with FlopCountingContext(verbosity):
+            pass
+        open_and_recurse()
+
+    # --- act --------------------------
+    with pytest.raises(RecursionError):
+        open_and_recurse()
+    math_functions_after = vars(math).copy()
+    verbosity_after = THREAD_COUNTER.set_verbosity(Verbosity.OFF)
+    # if this test fails, later tests must still find the original functions in `math`
+    for patch_set in (COUNTING_PATCHES, REPORTING_PATCHES):
+        for context in list(patch_set._contexts.values()):
+            patch_set.remove_context(context)
+
+    # --- assert -----------------------
+    assert math_functions_after == math_functions
+    assert verbosity_after is Verbosity.OFF
+
+
+# ==================================================================================================
+#  Collisions with a signal handler, another thread or a subclass
+# ==================================================================================================
+def _run_after_next_call(
+    monkeypatch: pytest.MonkeyPatch, owner: type, method_name: str, action: Callable[[], object]
+) -> None:
+    """Run an action once, right after the next call of a method, as a signal handler or another thread could."""
+    method = getattr(owner, method_name)
+
+    def call_method_then_run_action(*args: object) -> object:
+        monkeypatch.setattr(owner, method_name, method)
+        result = method(*args)
+        action()
+        return result
+
+    monkeypatch.setattr(owner, method_name, call_method_then_run_action)
+
+
+def _run_in_thread(function: Callable[[], object]) -> None:
+    """Run a function on another thread, and wait for its end."""
+    thread = threading.Thread(target=function, daemon=True)
+    thread.start()
+    thread.join(timeout=10)
+    assert not thread.is_alive()
+
+
+def test_flop_counting_context_ignores_an_overridden_flop_counts() -> None:
+    """A subclass can change what `flop_counts()` returns without changing what the context stores."""
+
+    # --- arrange ----------------------
+    class DoublingContext(FlopCountingContext):
+        """This context reports each flop twice."""
+
+        def flop_counts(self) -> FlopCounts:
+            """Return 2 times the counts of the context."""
+            return super().flop_counts() + super().flop_counts()
+
+    # --- act --------------------------
+    with DoublingContext() as fcc:
+        _ = CountedFloat(4.0) + 1.0
+        fcc.pause()
+        fcc.resume()
+
+    # --- assert -----------------------
+    assert fcc.flop_counts() == FlopCounts(ADD=2)
+
+
+@pytest.mark.parametrize(
+    ("owner", "method_name"),
+    [
+        (MathPatchSet, "add_context"),
+        (ThreadLocalFlopCounter, "set_verbosity"),
+        (ThreadLocalFlopCounter, "flop_counts"),
+    ],
+)
+def test_flop_counting_context_entered_by_a_signal_handler_while_opening(
+    monkeypatch: pytest.MonkeyPatch, owner: type, method_name: str
+) -> None:
+    """A signal handler that enters and leaves the instance that is still opening doesn't close it."""
+    # --- arrange ----------------------
+    fcc = FlopCountingContext()
+
+    def enter_and_leave() -> None:
+        with fcc:
+            pass
+
+    # --- act --------------------------
+    _run_after_next_call(monkeypatch, owner, method_name, enter_and_leave)
+    with fcc:
+        _ = math.sqrt(CountedFloat(4.0)) + 1.0
+
+    # --- assert -----------------------
+    assert fcc.flop_counts() == FlopCounts(SQRT=1, ADD=1)
+
+
+def test_flop_counting_context_resumed_while_its_counts_are_read() -> None:
+    """A thread that reads a paused context at the moment it resumes gets the count from before the pause."""
+
+    # --- arrange ----------------------
+    class ResumedWhileRead(FlopCountingContext):
+        """This context resumes directly after a reader has seen that it is paused."""
+
+        is_read_by_other_thread = False
+        _is_active = False
+
+        @property
+        def _active(self) -> bool:
+            """Return whether the context is active, and then resume it if another thread is reading it."""
+            is_active = self._is_active
+            if self.is_read_by_other_thread:
+                self.is_read_by_other_thread = False
+                self.resume()
+            return is_active
+
+        @_active.setter
+        def _active(self, value: bool) -> None:
+            self._is_active = value
+
+    # --- act --------------------------
+    with ResumedWhileRead() as fcc:
+        _ = CountedFloat(4.0) + 1.0
+        fcc.pause()
+        fcc.is_read_by_other_thread = True
+        counts = fcc.flop_counts()
+
+    # --- assert -----------------------
+    assert not fcc.is_read_by_other_thread
+    assert counts == FlopCounts(ADD=1)
+
+
+def test_pause_flop_counting_refuses_another_thread_while_opening(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Another thread that enters the instance while it opens gets an error, and doesn't end the pause."""
+    # --- arrange ----------------------
+    pause = PauseFlopCounting()
+    errors: list[str] = []
+
+    def enter_and_leave() -> None:
+        try:
+            with pause:
+                pass
+        except RuntimeError as error:
+            errors.append(str(error))
+
+    # --- act --------------------------
+    _run_after_next_call(monkeypatch, ThreadLocalFlopCounter, "pause", lambda: _run_in_thread(enter_and_leave))
+    with pause:
+        is_paused_inside = not THREAD_COUNTER.is_active()
+
+    # --- assert -----------------------
+    assert errors == [context_managers._PAUSE_REENTRY_MESSAGE]
+    assert is_paused_inside
+    assert THREAD_COUNTER.is_active()
+
+
+def test_pause_flop_counting_notices_that_another_thread_took_over_the_instance(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """2 threads can both find the instance free; the one that then stays paused gets an error at the end."""
+    # --- arrange ----------------------
+    pause = PauseFlopCounting()
+    found_instance_free, may_continue = threading.Event(), threading.Event()
+    main_ident = threading.get_ident()
+
+    def enter_and_leave() -> None:
+        with pause:
+            pass
+
+    other_thread = threading.Thread(target=enter_and_leave, daemon=True)
+
+    def get_ident_after_waiting() -> int:
+        """Let the other thread wait at its first call, which comes after it found the instance free."""
+        if threading.get_ident() != main_ident:
+            found_instance_free.set()
+            may_continue.wait(timeout=10)
+        return threading.get_ident()
+
+    def let_other_thread_finish() -> None:
+        may_continue.set()
+        other_thread.join(timeout=10)
+
+    monkeypatch.setattr(context_managers, "threading", SimpleNamespace(get_ident=get_ident_after_waiting))
+
+    # --- act / assert -----------------
+    other_thread.start()
+    assert found_instance_free.wait(timeout=10)
+    _run_after_next_call(monkeypatch, ThreadLocalFlopCounter, "pause", let_other_thread_finish)
+    try:
+        with pytest.raises(RuntimeError, match="PauseFlopCounting"), pause:
+            pass
+        assert not other_thread.is_alive()
+    finally:
+        THREAD_COUNTER.resume()

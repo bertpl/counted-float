@@ -125,6 +125,10 @@ class MathPatchSet:
         if not self._contexts:
             self._install_replacements()
         self._contexts[id(context)] = context
+        # A signal handler can open and close a context of its own during the installation, which restores `math`.
+        # This check comes after the context is remembered, because no handler can restore `math` from then on.
+        if not self._needs_restore:
+            self._install_replacements()
 
     def _remove_context_locked(self, context: object) -> None:
         """Forget the context, and then restore the original functions if no context is left.
