@@ -1,11 +1,14 @@
 import math
 import operator
+import sys
 import threading
+from types import SimpleNamespace
 
 import pytest
 
 from counted_float import CountedFloat, FlopCountingContext, FlopCounts, PauseFlopCounting, Verbosity
 from counted_float._core.counting.thread_counter import THREAD_COUNTER
+from counted_float._core.counting.verbosity.output import VerbosityWriter
 
 
 # ==================================================================================================
@@ -47,6 +50,28 @@ def test_a_call_that_counts_nothing_logs_nothing(logged_lines, fname: str) -> No
 
     # --- assert -----------------------
     assert logged_lines() == []
+
+
+def test_a_failing_log_line_raises_its_error_and_keeps_the_counts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An AttributeError from printing reaches the user, and the counts of all open contexts stay right."""
+    # --- arrange ----------------------
+    # After a line fails to print, the `rich` library prints it again together with the next line. All tests share
+    # 1 writer, so this test uses its own, which keeps the failed line out of the output of later tests.
+    monkeypatch.setattr(VerbosityWriter, "_shared_writer_dict", {})
+    x = CountedFloat(3.0)
+
+    # --- act --------------------------
+    with FlopCountingContext() as outer:
+        _ = x * x
+        with FlopCountingContext(verbosity=Verbosity.INFO) as inner, monkeypatch.context() as patch:
+            # this stand-in has no `flush()`, which printing calls after `write()`
+            patch.setattr(sys, "stderr", SimpleNamespace(write=len))
+            with pytest.raises(AttributeError, match="flush"):
+                _ = x + 1.0
+
+    # --- assert -----------------------
+    assert inner.flop_counts() == FlopCounts(ADD=1)
+    assert outer.flop_counts() == FlopCounts(MUL=1, ADD=1)
 
 
 def test_logged_lines_locate_the_user_expression_not_the_library(logged_lines):
