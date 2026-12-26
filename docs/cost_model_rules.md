@@ -55,9 +55,9 @@ The absorbing cases are guaranteed rather than incidental: IEEE 754 and C99 defi
 
 Four rules price every operation, in order of preference. Two defaults span them.
 
-**One operation at a time.** Each operation is priced on its own, from its own operands. The model never sees the expression an operation sits in, so rewrites reaching across neighboring operations — `(x * 2.0) * 4.0` into `x * 8.0`, `-(-x)` into `x` — are outside the model, however bit-exact they are, and both operations are priced. A real compiler makes those rewrites; not making them is a limitation of an instrument that watches operations execute one by one, and the count runs high by however many the compiler would have collapsed.
+**One operation at a time.** Each operation is priced on its own, from its own operands. The model never sees the expression an operation sits in, so rewrites reaching across neighboring operations — `(x * 2.0) * 4.0` into `x * 8.0`, `-(-x)` into `x` — are outside the model, however bit-exact they are, and both operations are priced. A real compiler makes those rewrites; not making them is a limitation of any instrument that watches operations execute one by one (including `CountedFloat`), and the count runs high by however many the compiler would have collapsed.
 
-**A call is priced whole**, whether it is a single-instruction call under rule 1 or a library call under rules 2–3. An operand's value changes a call's price only where a declared interpretation says so — constant `pow` exponents and bases, and constant `log` bases, are the declared cases; absent such a declaration, operand values never modify the price of a call that completes. (`math.copysign(x, 2.0)` counts COPYSIGN, not the ABS its constant would make it equivalent to.)
+**A call is priced whole**, whether it is a single-instruction call under rule 1 or a library call under rules 2–3. An operand's value changes a call's price only where an [interpretation](cost_model_interpretations.md) declares it, as for a constant `pow` exponent; absent such a declaration, operand values never modify the price of a call that completes. (`math.copysign(x, 2.0)` counts COPYSIGN, not the ABS its constant would make it equivalent to.)
 
 ### Rule 1 — CPU instructions: priced as the value-preserving port
 
