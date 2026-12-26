@@ -26,20 +26,22 @@ if TYPE_CHECKING:
 # ==================================================================================================
 #  Series
 # ==================================================================================================
-# True neutral grey for the all-architecture aggregate — equal channels, no undertone — so the two
-# ISA series carry all of the color. Checked for colorblind separation: the worst adjacent pair sits
-# around ΔE 25 under both protanopia and tritanopia, far above the ΔE 8 target.
+# The arm64 and x86 series take the red-orange and the periwinkle blue of the splash image,
+# `images/splash/splash.png`. Both colors have the same lightness, so neither series stands out by
+# being lighter or darker. The all-architecture aggregate is gray, so that the other 2 series stand
+# out from it.
 #
-# The red and blue are matched to each other in both chroma and lightness, so neither series stands
-# out more than the other.
+# The gray has a slight violet tint for readers with protanopia, a form of color blindness that
+# makes the orange look darker and grayer. These readers can tell the orange from the tinted gray
+# more easily than from a neutral gray.
 #
-# The red cannot go deeper than this, which is a hard limit rather than a preference: protanopia
-# darkens red toward mid-grey, so a deeper red collapses onto the grey aggregate it sits next to.
-# Measured against this grey, protan separation runs ΔE 12 here, 9 one step deeper, and 6 — a
-# failure — one step beyond that.
-OVERALL_COLOR = "#707070"
-ARM_COLOR = "#E8837A"
-X86_COLOR = "#6BA1F2"
+# When a color changes, check the color difference ΔE of every pair of series colors. ΔE is 100
+# times the distance between the 2 colors in the OKLab color space, and must stay above 8 under
+# simulated protanopia, deuteranopia and tritanopia, the 3 forms of color blindness in which one
+# cone type is missing.
+OVERALL_COLOR = "#6C6A75"
+ARM_COLOR = "#E96E46"
+X86_COLOR = "#7E93DD"
 
 
 # ==================================================================================================
