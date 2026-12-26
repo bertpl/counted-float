@@ -6,7 +6,7 @@ import sys
 import threading
 import weakref
 from collections.abc import Callable
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 
 import pytest
 
@@ -649,11 +649,12 @@ def test_math_log_does_not_use_the_equality_operator_of_its_base(
 class NumberWithFixedProduct:
     """An instance returns the same object for each multiplication."""
 
-    # numpy arrays have this attribute too, but it doesn't make an object an array
+    # numpy arrays have this attribute too. It is set here to test that an object with this attribute is not
+    # mistaken for a numpy array.
     __array_ufunc__ = None
 
     def __init__(self, product: object) -> None:
-        """Store the object that a multiplication returns."""
+        """Store the fixed product of every multiplication."""
         self._product = product
 
     def __rmul__(self, other: object) -> object:
@@ -678,12 +679,23 @@ def test_product_functions_count_nothing_when_the_result_does_not_fit_in_a_float
     assert thread_counter.total_count() == 0
 
 
-def test_math_prod_returns_a_complex_result_when_numpy_is_not_imported(
-    thread_counter: ThreadLocalFlopCounter, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    "numpy_module",
+    [
+        pytest.param(None, id="not imported"),
+        # while a thread imports a package, the other threads see a module without its attributes
+        pytest.param(ModuleType("numpy"), id="partially imported"),
+    ],
+)
+def test_math_prod_returns_a_complex_result_without_a_complete_numpy(
+    thread_counter: ThreadLocalFlopCounter, monkeypatch: pytest.MonkeyPatch, numpy_module: ModuleType | None
 ) -> None:
-    """`math.prod` recognizes a result that is not a real number without numpy too."""
+    """`math.prod` returns a complex result uncounted when numpy is not imported, or only partially."""
     # --- arrange ----------------------
-    monkeypatch.delitem(sys.modules, "numpy", raising=False)
+    if numpy_module is None:
+        monkeypatch.delitem(sys.modules, "numpy", raising=False)
+    else:
+        monkeypatch.setitem(sys.modules, "numpy", numpy_module)
 
     # --- act --------------------------
     result = math.prod([CountedFloat(3.0), 1j])
@@ -693,10 +705,10 @@ def test_math_prod_returns_a_complex_result_when_numpy_is_not_imported(
     assert thread_counter.total_count() == 0
 
 
-def test_math_prod_does_not_take_an_object_with_array_ufunc_for_an_array(
+def test_math_prod_does_not_mistake_an_object_with_array_ufunc_for_an_array(
     thread_counter: ThreadLocalFlopCounter,
 ) -> None:
-    """`math.prod` returns an object that has `__array_ufunc__`, but is no numpy array, uncounted."""
+    """`math.prod` returns a result that has `__array_ufunc__` but is not a numpy array, and counts nothing."""
     # --- arrange ----------------------
     product = NumberWithFixedProduct(None)
 

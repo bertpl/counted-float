@@ -201,8 +201,10 @@ def math_prod(iterable: Iterable[float], /, *, start: float = 1) -> object:
     element, whatever its value (rule 1 - loops-do-not-fold).
 
     If an element or `start` is, for example, a complex number or a `timedelta`, the result is not a real
-    number. Such a result is outside the cost model, so it is returned unchanged and counts nothing. If a
-    `CountedFloat` is among the arguments and the result is a numpy array, the call raises a TypeError.
+    number. Such a result is outside the cost model, so it is returned unchanged and counts nothing.
+
+    Raises:
+        TypeError: If a `CountedFloat` is among the arguments and the result is a numpy array.
     """
     values = list(iterable)
     if type(start) is not CountedFloat and not any(type(v) is CountedFloat for v in values):
@@ -217,9 +219,12 @@ def math_prod(iterable: Iterable[float], /, *, start: float = 1) -> object:
         plain_start = start
     # a string element raises an error, for example
     result = math_originals.prod(plain_values, start=plain_start)
+    # `_is_real_number` raises a TypeError for a numpy array. A float is the usual case, and the test for it
+    # avoids the cost of the call.
     if not isinstance(result, float) and not _is_real_number(result):
         return result
-    # this conversion can raise an error, so it comes before the counting
+    # Converting the result to a float can raise an error, and a call that fails must count nothing, so the
+    # conversion comes before the counting.
     counted_result = float.__new__(CountedFloat, result)
     opens_with_multiply = type(start) is CountedFloat or start != 1
     if opens_with_multiply:
@@ -266,8 +271,10 @@ def math_sumprod(p: Iterable[float], q: Iterable[float], /) -> object:
     An iterator can only be read once, so p and q are copied into lists.
 
     If an element is, for example, a complex number, the result is not a real number. Such a result is outside
-    the cost model, so it is returned unchanged and counts nothing. If a `CountedFloat` is among the elements and
-    the result is a numpy array, the call raises a TypeError.
+    the cost model, so it is returned unchanged and counts nothing.
+
+    Raises:
+        TypeError: If a `CountedFloat` is among the elements and the result is a numpy array.
     """
     p_values = list(p)
     q_values = list(q)
@@ -278,9 +285,12 @@ def math_sumprod(p: Iterable[float], q: Iterable[float], /) -> object:
     q_plain = [float(v) if type(v) is CountedFloat else v for v in q_values]
     # unequal lengths raise an error, and so does a string element, for example
     result = math_originals.sumprod(p_plain, q_plain)
+    # `_is_real_number` raises a TypeError for a numpy array. A float is the usual case, and the test for it
+    # avoids the cost of the call.
     if not isinstance(result, float) and not _is_real_number(result):
         return result
-    # this conversion can raise an error, so it comes before the counting
+    # Converting the result to a float can raise an error, and a call that fails must count nothing, so the
+    # conversion comes before the counting.
     counted_result = float.__new__(CountedFloat, result)
     n = len(p_values)
     try:
@@ -303,13 +313,14 @@ def _is_real_number(result: object) -> bool:
         TypeError: If the result is a numpy array. The operators of `CountedFloat` refuse a numpy array too,
             because an uncounted result would go unnoticed.
     """
-    # numpy is an optional dependency. If no other code has imported it, the result can't be a numpy object.
+    # numpy is an optional dependency, so it is not imported here. Without these 2 attributes, numpy is not
+    # imported, or another thread is still importing it, and the result can't be a numpy object.
     numpy = sys.modules.get("numpy")
-    if numpy is not None:
+    if hasattr(numpy, "ndarray") and hasattr(numpy, "timedelta64"):
         if isinstance(result, numpy.ndarray):
             raise TypeError("math.prod and math.sumprod cannot combine a CountedFloat with a numpy array")
         if isinstance(result, numpy.timedelta64):
-            # numpy makes this type a subclass of its integers, so it passes for a `Real`
+            # timedelta64 is a subclass of numpy's signedinteger, so the `Real` test below would accept it
             return False
     return isinstance(result, Real)
 

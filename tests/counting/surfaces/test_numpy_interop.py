@@ -162,13 +162,15 @@ _PRODUCT_FUNCTION_CALLS = [
 ]
 
 
-@pytest.mark.parametrize("numpy_type", [np.float32, np.longdouble])
+@pytest.mark.parametrize("scalar_type", [np.float32, np.longdouble])
 @pytest.mark.parametrize("call", _PRODUCT_FUNCTION_CALLS)
-def test_product_functions_count_a_real_numpy_result(call: Callable[[float, object], object], numpy_type: type) -> None:
+def test_product_functions_count_a_real_numpy_result(
+    call: Callable[[float, object], object], scalar_type: type
+) -> None:
     """`math.prod` and `math.sumprod` count a numpy result that is a real number, and return a `CountedFloat`."""
     # --- act --------------------------
     with FlopCountingContext() as fcc:
-        result = call(CountedFloat(3.0), numpy_type(2.0))
+        result = call(CountedFloat(3.0), scalar_type(2.0))
 
     # --- assert -----------------------
     assert fcc.flop_counts().total_count() == 1
@@ -181,7 +183,8 @@ def test_product_functions_count_a_real_numpy_result(call: Callable[[float, obje
     [
         np.complex64(1.0 + 2.0j),
         np.complex128(1.0 + 2.0j),
-        # Converting a number of nanoseconds to a float loses the unit, and converting seconds raises an error.
+        # `float()` turns a timedelta64 in nanoseconds into a number without a unit, and raises an error for a
+        # timedelta64 in seconds.
         np.timedelta64(5, "ns"),
         np.timedelta64(5, "s"),
     ],
@@ -205,17 +208,14 @@ def test_product_functions_return_a_numpy_result_that_is_not_real_uncounted(
     assert fcc.flop_counts().total_count() == 0
 
 
-# Some numpy versions convert an array of 1 element to a float, so without the refusal its result would be
-# returned as a `CountedFloat`.
-@pytest.mark.parametrize("elements", [[1.0, 2.0], [1.0]])
+# Some numpy versions can convert an array of 1 element to a float. If `math.prod` and `math.sumprod` did not
+# check for arrays, they would return such an array as a `CountedFloat`.
+@pytest.mark.parametrize("array", [np.array([1.0, 2.0]), np.array([1.0]), np.ma.array([1.0, 2.0])], ids=repr)
 @pytest.mark.parametrize("call", _PRODUCT_FUNCTION_CALLS)
 def test_product_functions_refuse_a_numpy_array_and_count_nothing(
-    call: Callable[[float, object], object], elements: list[float]
+    call: Callable[[float, object], object], array: np.ndarray
 ) -> None:
     """`math.prod` and `math.sumprod` raise a TypeError for a `CountedFloat` and a numpy array, and count nothing."""
-    # --- arrange ----------------------
-    array = np.array(elements)
-
     # --- act --------------------------
     with FlopCountingContext() as fcc, pytest.raises(TypeError, match="cannot combine a CountedFloat with a numpy"):
         call(CountedFloat(3.0), array)
