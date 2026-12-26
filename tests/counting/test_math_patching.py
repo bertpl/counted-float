@@ -14,6 +14,7 @@ from counted_float import FlopCountingContext, Verbosity
 from counted_float._core.counting import math_originals, math_patching
 from counted_float._core.counting.counted_float import CountedFloat
 from counted_float._core.counting.math_patching import COUNTING_PATCHES, MathPatchSet
+from counted_float._core.counting.thread_counter import ThreadLocalFlopCounter
 
 from .conftest import STDLIB_MATH_FUNCTIONS, FakeCountedFloat
 from .patched_math_names import PATCHED_FUNCTION_NAMES
@@ -606,6 +607,43 @@ def test_an_object_that_fakes_its_class_is_a_constant_beside_a_counted_float(thr
     # --- assert -----------------------
     assert expected.total_count() > 0
     assert thread_counter.flop_counts() == expected
+
+
+class NumberWithoutEquality:
+    """An instance converts to a float, but raises an error when it is compared with `==`."""
+
+    __hash__ = None
+
+    def __init__(self, value: float) -> None:
+        """Store the float that the instance converts to."""
+        self._value = value
+
+    def __float__(self) -> float:
+        """Return the stored float."""
+        return self._value
+
+    def __eq__(self, other: object) -> bool:
+        """Raise a TypeError."""
+        raise TypeError("this number does not support ==")
+
+
+@pytest.mark.parametrize("base", [2.0, 10.0, math.e, 3.0])
+def test_math_log_does_not_use_the_equality_operator_of_its_base(
+    thread_counter: ThreadLocalFlopCounter, base: float
+) -> None:
+    """A base with a `==` that raises gives the result and the counts of the float that it converts to."""
+    # --- arrange ----------------------
+    expected_result = math.log(CountedFloat(8.0), base)
+    expected_counts = thread_counter.flop_counts()
+    thread_counter.reset()
+
+    # --- act --------------------------
+    result = math.log(CountedFloat(8.0), NumberWithoutEquality(base))
+
+    # --- assert -----------------------
+    # The counts are checked first, because comparing the results counts a COMP.
+    assert thread_counter.flop_counts() == expected_counts
+    assert result == expected_result
 
 
 # ==================================================================================================
