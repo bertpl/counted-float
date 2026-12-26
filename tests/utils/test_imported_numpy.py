@@ -12,7 +12,7 @@ from counted_float._core.utils import get_imported_numpy
 def test_get_imported_numpy_ignores_a_partially_imported_numpy(
     monkeypatch: pytest.MonkeyPatch, attribute_names: tuple[str, ...]
 ) -> None:
-    """The result is None as long as the numpy module lacks an attribute, as during its import in another thread."""
+    """The result is None as long as numpy lacks a required attribute, as during its import in another thread."""
     # --- arrange ----------------------
     numpy_module = ModuleType("numpy")
     for name in attribute_names:
@@ -24,7 +24,7 @@ def test_get_imported_numpy_ignores_a_partially_imported_numpy(
 
 
 def test_get_imported_numpy_does_not_import_numpy(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The result is None when numpy is not imported, and numpy is still not imported afterwards."""
+    """The result is None when numpy is not imported, and numpy is still not imported afterward."""
     # --- arrange ----------------------
     monkeypatch.delitem(sys.modules, "numpy", raising=False)
 

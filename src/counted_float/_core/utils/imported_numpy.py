@@ -14,10 +14,11 @@ def get_imported_numpy() -> ModuleType | None:
 
     When this function returns None, a caller needs no check for numpy types, because no code can create a
     numpy object without importing numpy.
+
+    A caller may use only the attributes that this function checks for, because the module lacks some attributes
+    while another thread is still importing it. To use another attribute, add it to the check.
     """
     numpy = sys.modules.get("numpy")
-    # While another thread is still importing numpy, the module exists without some of its attributes. These names
-    # are the attributes that the callers use, so a caller that uses another attribute has to add it here.
     if hasattr(numpy, "ndarray") and hasattr(numpy, "generic") and hasattr(numpy, "timedelta64"):
         return numpy
     else:

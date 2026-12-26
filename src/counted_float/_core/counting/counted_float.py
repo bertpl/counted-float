@@ -3,7 +3,8 @@
 An operator of `CountedFloat` does 3 things:
 
 1. It lets `float` compute the result. This comes before the counting, because an operation that raises an
-   error or returns `NotImplemented` counts nothing.
+   error or returns `NotImplemented` counts nothing. An operator that refuses numpy operands checks for them
+   only after `NotImplemented`, so that the check costs nothing when both operands are floats.
 2. It adds the flops to the counts of the calling thread. Each operator writes out the `try`/`except` that
    finds these counts, because a shared helper would slow down every counted operation; see `thread_counter`.
 3. It returns the result, as a `CountedFloat` when the result is a float that depends on a
@@ -87,8 +88,9 @@ class CountedFloat(float):
     #   converting that to `CountedFloat` later would hide the missing flops.
     #
     # Some numpy types ignore this attribute, so an operator with a `CountedFloat` as its left operand raises the
-    # TypeError itself; see `_require_non_numpy_operand`. docs/known_limitations.md lists the operations that
-    # don't raise, and count nothing.
+    # TypeError itself; see `_require_non_numpy_operand`. Only `==` and `!=` don't, because Python code expects
+    # them to work between objects of any 2 types. docs/known_limitations.md lists the operations that don't
+    # raise, and count nothing.
     __array_ufunc__ = None
 
     # --------------------------------------------------------------------------
@@ -679,8 +681,8 @@ class CountedFloat(float):
         Without this error, the operator returns `NotImplemented`, and Python then calls the reflected operator
         of the numpy operand, which returns an uncounted result for some numpy types.
 
-        An operator calls this method only for an operand that the float operation can't handle. An `np.float64`
-        is a float, so it is never passed to this method, and operations on floats don't become slower.
+        Call this method only for an operand for which the float operation returned `NotImplemented`. It would
+        also refuse an `np.float64`, which the operators support.
         """
         numpy = get_imported_numpy()
         # `isinstance` would also look at `operand.__class__`, which a class can fake

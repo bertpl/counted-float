@@ -144,7 +144,7 @@ def test_counted_float_on_the_left_of_a_numpy_scalar_keeps_the_value_right():
     ],
     ids=lambda operand: f"{type(operand).__name__}-{np.ndim(operand)}d",
 )
-def test_counted_float_on_the_left_refuses_a_numpy_operand(
+def test_counted_float_on_the_left_refuses_a_numpy_operand_other_than_np_float64(
     op: Callable[[object, object], object], numpy_operand: object
 ) -> None:
     """With a numpy operand on the right, an operator raises the error of `CountedFloat`, and counts nothing."""
@@ -156,22 +156,26 @@ def test_counted_float_on_the_left_refuses_a_numpy_operand(
     assert fcc.flop_counts().total_count() == 0
 
 
-@pytest.mark.parametrize("fakes_ndarray", [True, False])
-def test_counted_float_on_the_left_leaves_an_object_with_an_unusual_class_attribute_to_its_own_operator(
-    fakes_ndarray: bool,
+@pytest.mark.parametrize("has_fake_ndarray_class", [True, False])
+def test_counted_float_on_the_left_leaves_an_object_with_an_unusual_dunder_class_to_its_own_operator(
+    has_fake_ndarray_class: bool,
 ) -> None:
-    """An operand that is not a numpy object computes the result, also when its `__class__` is fake or raises."""
+    """An operand that is no numpy object computes the result, even if its `__class__` is `np.ndarray` or raises."""
 
     # --- arrange ----------------------
     class Operand:
+        """An `Operand` is not a numpy object, and supports only `other + operand`."""
+
         @property
         def __class__(self) -> type:
-            if fakes_ndarray:
+            """Return `np.ndarray`, or raise a RuntimeError."""
+            if has_fake_ndarray_class:
                 return np.ndarray
             else:
                 raise RuntimeError("this object has no class")
 
         def __radd__(self, other: object) -> str:
+            """Return a text that shows that Python called this method."""
             return "computed by the operand"
 
     # --- act / assert -----------------
@@ -191,7 +195,10 @@ def test_counted_float_on_the_left_leaves_an_object_with_an_unusual_class_attrib
     ],
 )
 def test_operations_that_the_docs_list_as_uncounted_do_not_raise(operation: Callable[[float], object]) -> None:
-    """The operations that docs/known_limitations.md lists as exceptions return a result, and count nothing."""
+    """Operations that docs/known_limitations.md lists as not raising an error return a result, and count nothing.
+
+    `array **= x` is not tested, because whether it raises an error depends on the numpy version.
+    """
     # --- act --------------------------
     with FlopCountingContext() as fcc:
         operation(CountedFloat(2.0))
@@ -204,7 +211,7 @@ def test_operations_that_the_docs_list_as_uncounted_do_not_raise(operation: Call
 @pytest.mark.parametrize(
     "numpy_operand", [np.array([1.0, 2.0]), np.float32(3.0), np.int64(3)], ids=["ndarray", "float32", "int64"]
 )
-def test_counted_float_on_the_right_of_a_numpy_operand_raises(
+def test_counted_float_on_the_right_of_a_numpy_operand_other_than_np_float64_raises(
     op: Callable[[object, object], object], numpy_operand: object
 ) -> None:
     """An operator raises a TypeError for a numpy operand on the left that is not an `np.float64`."""

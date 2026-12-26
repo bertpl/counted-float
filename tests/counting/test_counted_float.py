@@ -90,7 +90,7 @@ def test_reflected_op_returns_notimplemented_for_unsupported_operand(method: str
 def test_operand_that_float_cannot_handle_computes_the_result_when_numpy_is_not_imported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Without numpy too, an operator leaves a `Fraction` to the reflected operator of `Fraction`."""
+    """An operator leaves a `Fraction` to the reflected operator of `Fraction`, also when numpy is not imported."""
     # --- arrange ----------------------
     monkeypatch.delitem(sys.modules, "numpy", raising=False)
 
