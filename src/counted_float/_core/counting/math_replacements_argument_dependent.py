@@ -14,9 +14,10 @@ the reasons, and explains the terms in the docstrings below.
 
 from __future__ import annotations
 
-import sys
 from numbers import Real
 from typing import TYPE_CHECKING
+
+from counted_float._core.utils import get_imported_numpy
 
 from . import math_originals
 from .constant_folding import count_pow_with_constant_base, count_pow_with_constant_exponent
@@ -313,10 +314,8 @@ def _is_real_number(result: object) -> bool:
         TypeError: If the result is a numpy array. The operators of `CountedFloat` refuse a numpy array too,
             because an uncounted result would go unnoticed.
     """
-    # numpy is an optional dependency, so it is not imported here. Without these 2 attributes, numpy is not
-    # imported, or another thread is still importing it, and the result can't be a numpy object.
-    numpy = sys.modules.get("numpy")
-    if hasattr(numpy, "ndarray") and hasattr(numpy, "timedelta64"):
+    numpy = get_imported_numpy()
+    if numpy is not None:
         if isinstance(result, numpy.ndarray):
             raise TypeError("math.prod and math.sumprod cannot combine a CountedFloat with a numpy array")
         if isinstance(result, numpy.timedelta64):

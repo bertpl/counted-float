@@ -17,6 +17,22 @@ semantics is adopted. Concretely:
   silently returns an *uncounted* result whose type may later recover to
   `CountedFloat`, hiding that flops went missing — the loud boundary is the
   honest one.
+- some operations with these numpy operands don't raise, and count nothing. In the
+  examples, `x` is a `CountedFloat`:
+    - `==` returns `False` and `!=` returns `True`, even when the values are equal,
+      except with a masked array, which is compared element by element;
+    - with an `np.matrix` on the left, `matrix * x` and `matrix *= x` return a matrix;
+    - with a masked array on the left, ordering comparisons, such as `masked < x`, and
+      most in-place operators, such as `masked += x`, return a masked array;
+    - with any array on the left, `array **= x` computes the power for some values of
+      `x`, such as 2.0, on older numpy versions.
+
+    `==` and `!=` don't raise, because Python code expects them to work between objects
+    of any 2 types. numpy computes the other results without calling an operator of
+    `CountedFloat`, so `CountedFloat` can't raise the `TypeError`.
+
+- many numpy functions that aren't ufuncs, such as `np.dot`, accept a `CountedFloat`
+  and return an uncounted result. A ufunc, such as `np.add`, raises a `TypeError`.
 
 Keep counted algorithms in scalar `float`/`CountedFloat` code; hand values to
 numpy only after converting to plain `float` (e.g. `float(x)`), outside the
