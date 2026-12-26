@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -76,6 +77,18 @@ def test_cpu_freq_missing_attribute_returns_none(monkeypatch):
 
     # --- assert -----------------------
     assert result is None
+
+
+@pytest.mark.parametrize("error_type", [FileNotFoundError, PermissionError, NotImplementedError, RuntimeError])
+def test_cpu_freq_psutil_error_returns_none(monkeypatch: pytest.MonkeyPatch, error_type: type[Exception]) -> None:
+    """Each CPU frequency function returns None when psutil raises an error."""
+    # --- arrange ----------------------
+    monkeypatch.setattr(psutil, "cpu_freq", Mock(side_effect=error_type), raising=False)
+
+    # --- act / assert -----------------
+    assert get_cpu_frequency_mhz_min() is None
+    assert get_cpu_frequency_mhz_max() is None
+    assert get_cpu_frequency_mhz_current() is None
 
 
 def test_cpu_freq_wrappers_read_distinct_attributes(monkeypatch):

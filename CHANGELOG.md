@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fix the `TypeError` of `math.prod` and `math.sumprod` inside a `FlopCountingContext` when their arguments mix `CountedFloat` and complex numbers
 - Fix `FlopCountingContext` treating every string as `Verbosity.WARNING`, and raise `ValueError` for an unknown level
 - Fix the flop counts being reset when printing a line at `Verbosity.INFO` raises an `AttributeError`
+- Fix `run_flops_benchmark` crashing when the CPU frequency can't be read
+- Fix the `benchmark` command reporting a missing output folder only after the run
 
 ### Security
 
