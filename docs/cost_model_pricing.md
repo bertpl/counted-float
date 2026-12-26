@@ -35,7 +35,7 @@ Every weight is a **latency** weight: the latency difference between two [depend
 | [`FMA`](machine_code/fma.md) | `f_fma_fma` − `f_fma` | 1 | rule 1 · [fma-stays-as-written](cost_model_interpretations.md#fma-stays-as-written): the one fusion observable from Python, so the one that is counted |
 | [`FMOD`](machine_code/fmod.md) | `f_add_fmod` − `f_add` | 2, 4 |  |
 | [`GAMMA`](machine_code/gamma.md) | `f_add_gammabase_gamma` − `f_add_gammabase` | 2 |  |
-| [`HYPOT`](machine_code/hypot.md) | `f_add_hypot` − `f_add` | 2 | rule 2 · [measurement-fallbacks](cost_model_interpretations.md#measurement-fallbacks): the 2-argument base weight is the real libm call; the hand-rolled scaled probes only supply the per- extra-coordinate slope, validated against this base (within ~10%) |
+| [`HYPOT`](machine_code/hypot.md) | `f_add_hypot` − `f_add` | 2 | rule 2 · [measurement-fallbacks](cost_model_interpretations.md#measurement-fallbacks): the 2-argument base weight is the real libm call; the hand-rolled scaled probes only supply the per-extra-coordinate slope, so a price with extra coordinates is an approximation: how the two algorithms compare in cost varies per CPU |
 | [`HYPOT_XARG`](machine_code/hypot_xarg.md) | (`f_add_hypot_scaled8` − `f_add_hypot_scaled2`) / 6 | 2 | rule 2 · [measurement-fallbacks](cost_model_interpretations.md#measurement-fallbacks): hand-rolled overflow-safe port (numba cannot compile n-ary `hypot`); deterministic per-coordinate cost, so rule 2 applies to the port |
 | [`LGAMMA`](machine_code/lgamma.md) | `f_add_gammabase_lgamma` − `f_add_gammabase` | 2 |  |
 | [`LOG`](machine_code/log.md) | `f_add_log` − `f_add` | 2 |  |

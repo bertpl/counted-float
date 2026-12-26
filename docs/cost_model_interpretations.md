@@ -113,7 +113,7 @@ The same folds reach the constant-operand steps of a decomposition: `x % 1.0` dr
 
 - **ctypes libm**: CBRT (the toolchain's `cbrt` wraps libm in NaN/sign handling CPython never executes) and REMAINDER (the toolchain has no `math.remainder`);
 - **hand-written ports**: DIST and HYPOT_XARG (the overflow-safe scaled algorithms; no n-ary libm call exists to compile) and SUMPROD (CPython's extended-precision accumulation, error terms via the fma intrinsic);
-- **anchored mix**: HYPOT's two-argument base weight is the real libm call; the hand-rolled scaled probes supply only the per-extra-coordinate slope, validated against that base.
+- **anchored mix**: HYPOT's two-argument base weight is the real libm call; the hand-rolled scaled probes supply only the per-extra-coordinate slope. How the two algorithms compare in cost varies per CPU, so the sum, HYPOT plus HYPOT_XARG per extra coordinate, is an approximation.
 
 **Why.** The weight must price the algorithm CPython actually runs. Each fallback is the nearest measurable stand-in for exactly that — the bare call CPython links, or a faithful port of its documented algorithm — never a naive substitute, which rule 2 forbids.
 
