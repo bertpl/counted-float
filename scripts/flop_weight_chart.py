@@ -31,11 +31,14 @@ if TYPE_CHECKING:
 # being lighter or darker. The all-architecture aggregate is gray, so that the other 2 series stand
 # out from it.
 #
-# The gray has a slight violet tint for readers with protanopia, who see the orange as a darker,
-# grayer color. They can tell the tinted gray from the orange more easily than a neutral gray.
+# The gray has a slight violet tint for readers with protanopia, a form of color blindness that
+# makes the orange look darker and grayer. These readers can tell the orange from the tinted gray
+# more easily than from a neutral gray.
 #
-# When a color changes, check the color difference ΔE of every pair, which is 100 times their
-# distance in OKLab. It must stay above 8 under simulated protanopia, deuteranopia and tritanopia.
+# When a color changes, check the color difference ΔE of every pair of series colors. ΔE is 100
+# times the distance between the 2 colors in the OKLab color space, and must stay above 8 under
+# simulated protanopia, deuteranopia and tritanopia, the 3 forms of color blindness in which one
+# cone type is missing.
 OVERALL_COLOR = "#6C6A75"
 ARM_COLOR = "#E96E46"
 X86_COLOR = "#7E93DD"
