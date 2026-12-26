@@ -406,7 +406,7 @@ def test_flop_counting_context_exit_without_an_open_block_raises_and_changes_not
 
 @pytest.mark.parametrize("was_entered", [False, True])
 def test_pause_flop_counting_exit_without_an_open_block_raises_and_changes_nothing(was_entered: bool) -> None:
-    """The error doesn't blame another thread, and a pause that is open at that moment stays open."""
+    """The error doesn't mention another thread, and a pause that is open at that moment stays open."""
     # --- arrange ----------------------
     pause = PauseFlopCounting()
     if was_entered:
@@ -447,16 +447,25 @@ def test_pause_flop_counting_exit_from_another_thread_names_the_confinement():
 # ==================================================================================================
 # `test_interrupted_contexts.py` interrupts every step. These tests interrupt only chosen calls, but they also
 # run under mutation testing, where that file can't.
-def _interrupt_after_next_call(monkeypatch: pytest.MonkeyPatch, owner: type, method_name: str) -> None:
-    """Make the next call of a method raise a KeyboardInterrupt, right after the method did its work."""
+def _raise_keyboard_interrupt() -> None:
+    """Raise the exception that Python raises at Ctrl-C."""
+    raise KeyboardInterrupt
+
+
+def _run_after_next_call(
+    monkeypatch: pytest.MonkeyPatch, owner: type, method_name: str, action: Callable[[], object]
+) -> None:
+    """Run an action once, right after the next call of a method, as a signal handler or another thread could."""
     method = getattr(owner, method_name)
 
-    def call_method_then_interrupt(*args: object) -> None:
+    def call_method_then_run_action(*args: object) -> object:
+        """Restore the original method, call it, and then run the action."""
         monkeypatch.setattr(owner, method_name, method)
-        method(*args)
-        raise KeyboardInterrupt
+        result = method(*args)
+        action()
+        return result
 
-    monkeypatch.setattr(owner, method_name, call_method_then_interrupt)
+    monkeypatch.setattr(owner, method_name, call_method_then_run_action)
 
 
 @pytest.mark.parametrize(
@@ -479,7 +488,7 @@ def test_flop_counting_context_interrupted_while_opening(
         _ = x + 1.0
 
     # --- act --------------------------
-    _interrupt_after_next_call(monkeypatch, owner, method_name)
+    _run_after_next_call(monkeypatch, owner, method_name, _raise_keyboard_interrupt)
     with pytest.raises(KeyboardInterrupt), fcc:
         pytest.fail("the with-block must not start")
 
@@ -512,7 +521,7 @@ def test_flop_counting_context_interrupted_while_closing(
     _ = math.sqrt(x)
 
     # --- act --------------------------
-    _interrupt_after_next_call(monkeypatch, owner, method_name)
+    _run_after_next_call(monkeypatch, owner, method_name, _raise_keyboard_interrupt)
     with pytest.raises(KeyboardInterrupt):
         fcc.__exit__(None, None, None)
 
@@ -542,7 +551,7 @@ def test_pause_flop_counting_interrupted_while_opening(
 
     # --- act --------------------------
     try:
-        _interrupt_after_next_call(monkeypatch, ThreadLocalFlopCounter, method_name)
+        _run_after_next_call(monkeypatch, ThreadLocalFlopCounter, method_name, _raise_keyboard_interrupt)
         with pytest.raises(KeyboardInterrupt), pause:
             pytest.fail("the with-block must not start")
         is_paused_after = not THREAD_COUNTER.is_active()
@@ -563,7 +572,7 @@ def test_pause_flop_counting_interrupted_while_closing(monkeypatch: pytest.Monke
 
     # --- act --------------------------
     with pytest.raises(KeyboardInterrupt), pause:
-        _interrupt_after_next_call(monkeypatch, ThreadLocalFlopCounter, "resume")
+        _run_after_next_call(monkeypatch, ThreadLocalFlopCounter, "resume", _raise_keyboard_interrupt)
 
     # --- assert -----------------------
     assert THREAD_COUNTER.is_active()
@@ -602,15 +611,15 @@ def test_flop_counting_context_closes_after_a_recursion_error(verbosity: Verbosi
     # --- arrange ----------------------
     math_functions = vars(math).copy()
 
-    def open_and_recurse() -> None:
+    def open_close_and_recurse() -> None:
         """Open and close a context at every stack depth up to the recursion limit."""
         with FlopCountingContext(verbosity):
             pass
-        open_and_recurse()
+        open_close_and_recurse()
 
     # --- act --------------------------
     with pytest.raises(RecursionError):
-        open_and_recurse()
+        open_close_and_recurse()
     math_functions_after = vars(math).copy()
     verbosity_after = THREAD_COUNTER.set_verbosity(Verbosity.OFF)
     # if this test fails, later tests must still find the original functions in `math`
@@ -624,23 +633,8 @@ def test_flop_counting_context_closes_after_a_recursion_error(verbosity: Verbosi
 
 
 # ==================================================================================================
-#  Collisions with a signal handler, another thread or a subclass
+#  Interference by a signal handler, another thread or a subclass
 # ==================================================================================================
-def _run_after_next_call(
-    monkeypatch: pytest.MonkeyPatch, owner: type, method_name: str, action: Callable[[], object]
-) -> None:
-    """Run an action once, right after the next call of a method, as a signal handler or another thread could."""
-    method = getattr(owner, method_name)
-
-    def call_method_then_run_action(*args: object) -> object:
-        monkeypatch.setattr(owner, method_name, method)
-        result = method(*args)
-        action()
-        return result
-
-    monkeypatch.setattr(owner, method_name, call_method_then_run_action)
-
-
 def _run_in_thread(function: Callable[[], object]) -> None:
     """Run a function on another thread, and wait for its end."""
     thread = threading.Thread(target=function, daemon=True)
@@ -649,7 +643,7 @@ def _run_in_thread(function: Callable[[], object]) -> None:
     assert not thread.is_alive()
 
 
-def test_flop_counting_context_ignores_an_overridden_flop_counts() -> None:
+def test_flop_counting_context_stores_its_count_without_calling_an_overridden_flop_counts() -> None:
     """A subclass can change what `flop_counts()` returns without changing what the context stores."""
 
     # --- arrange ----------------------
@@ -681,11 +675,12 @@ def test_flop_counting_context_ignores_an_overridden_flop_counts() -> None:
 def test_flop_counting_context_entered_by_a_signal_handler_while_opening(
     monkeypatch: pytest.MonkeyPatch, owner: type, method_name: str
 ) -> None:
-    """A signal handler that enters and leaves the instance that is still opening doesn't close it."""
+    """A signal handler can enter and leave an instance that is still opening, without closing it."""
     # --- arrange ----------------------
     fcc = FlopCountingContext()
 
     def enter_and_leave() -> None:
+        """Enter the instance that is still opening, and leave it again."""
         with fcc:
             pass
 
@@ -699,37 +694,38 @@ def test_flop_counting_context_entered_by_a_signal_handler_while_opening(
 
 
 def test_flop_counting_context_resumed_while_its_counts_are_read() -> None:
-    """A thread that reads a paused context at the moment it resumes gets the count from before the pause."""
+    """Reading a paused context at the moment that it resumes returns the count from before the pause."""
 
     # --- arrange ----------------------
-    class ResumedWhileRead(FlopCountingContext):
+    class ResumedWhileReadContext(FlopCountingContext):
         """This context resumes directly after a reader has seen that it is paused."""
 
-        is_read_by_other_thread = False
+        should_resume_at_next_read = False
         _is_active = False
 
         @property
         def _active(self) -> bool:
-            """Return whether the context is active, and then resume it if another thread is reading it."""
+            """Return whether the context is active, and then resume it if this read is the one that must do so."""
             is_active = self._is_active
-            if self.is_read_by_other_thread:
-                self.is_read_by_other_thread = False
+            if self.should_resume_at_next_read:
+                self.should_resume_at_next_read = False
                 self.resume()
             return is_active
 
         @_active.setter
         def _active(self, value: bool) -> None:
+            """Set whether the context is active."""
             self._is_active = value
 
     # --- act --------------------------
-    with ResumedWhileRead() as fcc:
+    with ResumedWhileReadContext() as fcc:
         _ = CountedFloat(4.0) + 1.0
         fcc.pause()
-        fcc.is_read_by_other_thread = True
+        fcc.should_resume_at_next_read = True
         counts = fcc.flop_counts()
 
     # --- assert -----------------------
-    assert not fcc.is_read_by_other_thread
+    assert not fcc.should_resume_at_next_read
     assert counts == FlopCounts(ADD=1)
 
 
@@ -740,6 +736,7 @@ def test_pause_flop_counting_refuses_another_thread_while_opening(monkeypatch: p
     errors: list[str] = []
 
     def enter_and_leave() -> None:
+        """Enter and leave the instance, and keep the message of the error that this raises."""
         try:
             with pause:
                 pass
@@ -760,26 +757,28 @@ def test_pause_flop_counting_refuses_another_thread_while_opening(monkeypatch: p
 def test_pause_flop_counting_notices_that_another_thread_took_over_the_instance(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """2 threads can both find the instance free; the one that then stays paused gets an error at the end."""
+    """When 2 threads enter a free instance at once, the one that stays paused gets an error when it leaves."""
     # --- arrange ----------------------
     pause = PauseFlopCounting()
     found_instance_free, may_continue = threading.Event(), threading.Event()
     main_ident = threading.get_ident()
 
     def enter_and_leave() -> None:
+        """Enter the instance on the other thread, and leave it again."""
         with pause:
             pass
 
     other_thread = threading.Thread(target=enter_and_leave, daemon=True)
 
     def get_ident_after_waiting() -> int:
-        """Let the other thread wait at its first call, which comes after it found the instance free."""
+        """Return the calling thread's identifier, but let the other thread wait until `may_continue` is set."""
         if threading.get_ident() != main_ident:
             found_instance_free.set()
             may_continue.wait(timeout=10)
         return threading.get_ident()
 
     def let_other_thread_finish() -> None:
+        """Let the waiting thread continue, and wait for its end."""
         may_continue.set()
         other_thread.join(timeout=10)
 

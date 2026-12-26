@@ -140,7 +140,7 @@ class FakeMath(SimpleNamespace):
     signal_handler: Callable[[], None] | None = None
 
     def __setattr__(self, name: str, value: object) -> None:
-        """Set an attribute, after handling the signal if the countdown of replaced functions is at 0."""
+        """Set an attribute; if it replaces a function and `n_functions_until_signal` is 0, handle the signal first."""
         if name in REPLACED_NAMES and self.n_functions_until_signal is not None:
             if self.n_functions_until_signal > 0:
                 self.n_functions_until_signal -= 1
@@ -361,6 +361,7 @@ def test_patch_set_installs_everything_when_a_signal_handler_opens_and_closes_a_
     context, context_of_handler = object(), object()
 
     def open_and_close_a_context() -> None:
+        """Add and remove a context of the signal handler."""
         patch_set.add_context(context_of_handler)
         patch_set.remove_context(context_of_handler)
 

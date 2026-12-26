@@ -86,8 +86,10 @@ class FlopCountingContext:
         # - while active: the thread's counter minus the start snapshot. Activating computes that snapshot as
         #   the thread's counter minus the subtotal, so the difference includes the earlier count.
         # - otherwise: the subtotal
-        # The value that is not in use keeps its last content. Clearing it could give a wrong count to another
-        # thread or a signal handler that reads or resumes this context at that moment.
+        # Pausing and resuming clear neither the snapshot nor the subtotal. Clearing one of them could give a wrong
+        # count to another thread or a signal handler that reads or resumes this context at that moment.
+        # For the same reason, `_activate` and `_deactivate` store the new value before they change `_active`, which
+        # decides which value is in use.
         self._cnt_subtotal: FlopCounts = FlopCounts()
         self._cnt_start_snapshot: FlopCounts = FlopCounts()
 
@@ -176,7 +178,8 @@ class FlopCountingContext:
         """
         self._owner_ident = threading.get_ident()
         # Set the depth before the other steps. A signal handler that enters this instance during these steps
-        # then opens a nested block. Otherwise, it would open the outermost one, and undo these steps at its end.
+        # then opens a nested block. Otherwise, the handler would open the outermost block, and closing that block
+        # would undo these steps.
         self._depth = 1
         COUNTING_PATCHES.add_context(self)
         if self._starts_reporting():
@@ -312,9 +315,10 @@ class PauseFlopCounting:
             self._open()
             # Python raises a pending interrupt at the end of a call to a C function, such as get_ident().
             # This call comes last, so that an interrupt that arrived during pause() is raised inside this `try`.
-            # Otherwise it could be raised at the start of __exit__, where no code can handle it.
-            # Don't store the result: if another thread has entered this instance at the same moment, the owner is
-            # no longer this thread, and __exit__ must notice that.
+            # Otherwise it could be raised at the start of __exit__, where nothing can handle it.
+            #
+            # Don't store the result in `_owner_ident`: another thread that entered this instance at the same moment
+            # may have stored its own identifier there, and __exit__ must raise an error in that case.
             threading.get_ident()
         except BaseException:
             # Python doesn't call __exit__ when __enter__ raises, for example at Ctrl-C
@@ -334,7 +338,7 @@ class PauseFlopCounting:
         can handle it yet.
 
         Raises:
-            RuntimeError: If no block is open, or if another thread entered it.
+            RuntimeError: If no block is open, or if another thread entered the open block.
         """
         try:
             if self._owner_ident is None:
