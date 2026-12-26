@@ -26,15 +26,16 @@ if TYPE_CHECKING:
 # ==================================================================================================
 #  Series
 # ==================================================================================================
-# The arm64 and x86 series take the red-orange and the periwinkle blue of the splash image. The two
-# have the same lightness, so neither series stands out by being lighter or darker. The
-# all-architecture aggregate is grey, so that the other two series carry the color.
+# The arm64 and x86 series take the red-orange and the periwinkle blue of the splash image,
+# `images/splash/splash.png`. Both colors have the same lightness, so neither series stands out by
+# being lighter or darker. The all-architecture aggregate is gray, so that the other 2 series stand
+# out from it.
 #
-# The grey has a slight violet tint for readers with protanopia, who see the orange as a darker,
-# greyer color: the tint keeps the grey further away from it than a neutral grey would be.
+# The gray has a slight violet tint for readers with protanopia, who see the orange as a darker,
+# grayer color. They can tell the tinted gray from the orange more easily than a neutral gray.
 #
-# When a color changes, check that every pair stays above ΔE 8 (100 times the distance in OKLab)
-# under simulated protanopia, deuteranopia and tritanopia.
+# When a color changes, check the color difference ΔE of every pair, which is 100 times their
+# distance in OKLab. It must stay above 8 under simulated protanopia, deuteranopia and tritanopia.
 OVERALL_COLOR = "#6C6A75"
 ARM_COLOR = "#E96E46"
 X86_COLOR = "#7E93DD"
