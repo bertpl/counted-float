@@ -26,6 +26,7 @@ _CROSS_THREAD_MESSAGE = (
 _PAUSE_CROSS_THREAD_MESSAGE = (
     "PauseFlopCounting is confined to the thread that entered it; pause each thread separately"
 )
+_PAUSE_NOT_OPEN_MESSAGE = "cannot exit() a PauseFlopCounting outside its 'with' block"
 _PAUSE_REENTRY_MESSAGE = "PauseFlopCounting is already active; use a separate instance per 'with' block"
 
 
@@ -85,6 +86,12 @@ class FlopCountingContext:
         # - while active: the thread's counter minus the start snapshot. Activating computes that snapshot as
         #   the thread's counter minus the subtotal, so the difference includes the earlier count.
         # - otherwise: the subtotal
+        #
+        # Pausing and resuming clear neither the snapshot nor the subtotal. Clearing one of them could give a wrong
+        # count to another thread or a signal handler that reads or resumes this context at that moment.
+        #
+        # For the same reason, `_activate` stores the new snapshot, and `_deactivate` the new subtotal, before they
+        # change `_active`, which decides which of the 2 is in use.
         self._cnt_subtotal: FlopCounts = FlopCounts()
         self._cnt_start_snapshot: FlopCounts = FlopCounts()
 
@@ -172,6 +179,13 @@ class FlopCountingContext:
         counted.
         """
         self._owner_ident = threading.get_ident()
+        # Set the depth before the other steps. A signal handler that enters this instance during these steps
+        # then opens a nested block. Otherwise, the handler would open the outermost block, and closing that block
+        # would undo these steps.
+        self._depth = 1
+        # `_close` makes this call too. It changes nothing here, but if too few stack frames are left for it, it
+        # raises the RecursionError before `math` is patched.
+        THREAD_COUNTER.set_verbosity(self._replaced_verbosity)
         COUNTING_PATCHES.add_context(self)
         if self._starts_reporting():
             # these replacements report the `math` calls that can't be counted, so they are needed
@@ -179,7 +193,6 @@ class FlopCountingContext:
             REPORTING_PATCHES.add_context(self)
         THREAD_COUNTER.set_verbosity(self._verbosity)
         self._activate()
-        self._depth = 1
 
     def _close(self) -> None:
         """Undo the steps of `_open` that have run.
@@ -206,17 +219,17 @@ class FlopCountingContext:
         """Start counting the thread's flops for this context, on top of its earlier count."""
         if not self._active:
             self._cnt_start_snapshot = THREAD_COUNTER.flop_counts() - self._cnt_subtotal
-            self._active = True  # set this before clearing the subtotal, so that an interrupt can't lose it
-            self._cnt_subtotal = FlopCounts()
+            self._active = True
 
     def _deactivate(self) -> None:
         """Stop counting the thread's flops for this context, and store its count so far."""
         if self._active:
-            self._cnt_subtotal = self.flop_counts()
-            # Clear the active flag before the snapshot. Otherwise, after an interrupt between the 2, a second
-            # call would compute the subtotal from the cleared snapshot.
+            # Don't call `self.flop_counts()` here, for 2 reasons:
+            # - Closing would need 1 stack frame more than opening. A context could then open just below the
+            #   recursion limit and fail to close, and `math` would stay patched.
+            # - A subclass can override that method, and its result would be stored as the count.
+            self._cnt_subtotal = THREAD_COUNTER.flop_counts() - self._cnt_start_snapshot
             self._active = False
-            self._cnt_start_snapshot = FlopCounts()
 
     # --------------------------------------------------------------------------
     #  Context manager interface
@@ -231,7 +244,13 @@ class FlopCountingContext:
                 self._open()
             except BaseException:
                 # Python doesn't call __exit__ when __enter__ raises, for example at Ctrl-C
-                self._close()
+                try:
+                    self._close()
+                finally:
+                    # Reset these fields even if `_close` fails, for example at a second Ctrl-C. Otherwise, the next
+                    # block of this instance would count as a nested one, and count nothing.
+                    self._depth = 0
+                    self._owner_ident = None
                 raise
         else:
             self._require_owner_thread()  # another thread can't enter an open instance
@@ -302,14 +321,25 @@ class PauseFlopCounting:
             # before anything changes, so the stored state is still right if the caller catches the error.
             raise RuntimeError(_PAUSE_REENTRY_MESSAGE)
         try:
+            # Set the owner first, so that another thread that enters this instance from now on gets an error.
+            self._owner_ident = threading.get_ident()
             self._open()
             # Python raises a pending interrupt at the end of a call to a C function, such as get_ident().
             # This call comes last, so that an interrupt that arrived during pause() is raised inside this `try`.
-            # Otherwise it could be raised at the start of __exit__, where no code can handle it.
-            self._owner_ident = threading.get_ident()
+            # Otherwise it could be raised at the start of __exit__, where nothing can handle it.
+            #
+            # Don't store the result in `_owner_ident`: another thread that entered this instance at the same moment
+            # may have stored its own identifier there, and __exit__ must raise an error in that case.
+            threading.get_ident()
         except BaseException:
             # Python doesn't call __exit__ when __enter__ raises, for example at Ctrl-C
-            self._close()
+            try:
+                self._close()
+            finally:
+                # Reset these fields even if `_close` fails, for example at a second Ctrl-C. Otherwise, this
+                # instance could never be entered again.
+                self._was_active = False
+                self._owner_ident = None
             raise
         return self
 
@@ -323,8 +353,13 @@ class PauseFlopCounting:
 
         An interrupt that arrives before the `try` statement leaves the thread paused, because no code here
         can handle it yet.
+
+        Raises:
+            RuntimeError: If no block is open, or if another thread was the last to enter this instance.
         """
         try:
+            if self._owner_ident is None:
+                raise RuntimeError(_PAUSE_NOT_OPEN_MESSAGE)
             if threading.get_ident() != self._owner_ident:
                 raise RuntimeError(_PAUSE_CROSS_THREAD_MESSAGE)
             self._close()

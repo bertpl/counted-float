@@ -12,6 +12,8 @@ from concurrent.futures import ThreadPoolExecutor
 from counted_float import CountedFloat, FlopCountingContext, PauseFlopCounting
 from counted_float._core.models import FlopCounts
 
+from .utils import call_in_thread
+
 
 # ==================================================================================================
 #  Exact per-thread attribution
@@ -140,33 +142,14 @@ def test_pause_flop_counting_affects_calling_thread_only():
 # ==================================================================================================
 #  Owner confinement
 # ==================================================================================================
-def _call_in_thread(fn) -> BaseException | None:
-    """Run fn() on a fresh thread; returns the exception it raised, if any."""
-    caught: list[BaseException] = []
-
-    def runner() -> None:
-        try:
-            fn()
-        except BaseException as exc:  # noqa: BLE001 -- test helper: capture anything to re-inspect
-            caught.append(exc)
-
-    t = threading.Thread(target=runner)
-    t.start()
-    t.join()
-    if caught:
-        return caught[0]
-    else:
-        return None
-
-
 def test_open_context_is_confined_to_owner_thread():
     # --- arrange ----------------------
     with FlopCountingContext() as ctx:
         # --- act ----------------------
-        exc_read = _call_in_thread(ctx.flop_counts)
-        exc_pause = _call_in_thread(ctx.pause)
-        exc_enter = _call_in_thread(ctx.__enter__)
-        exc_exit = _call_in_thread(lambda: ctx.__exit__(None, None, None))
+        exc_read = call_in_thread(ctx.flop_counts)
+        exc_pause = call_in_thread(ctx.pause)
+        exc_enter = call_in_thread(ctx.__enter__)
+        exc_exit = call_in_thread(lambda: ctx.__exit__(None, None, None))
 
     # --- assert -----------------------
     for exc in (exc_read, exc_pause, exc_enter, exc_exit):
@@ -182,8 +165,8 @@ def test_paused_context_is_confined_to_owner_thread() -> None:
         ctx.pause()
 
         # --- act ----------------------
-        exc_resume = _call_in_thread(ctx.resume)
-        exc_exit = _call_in_thread(lambda: ctx.__exit__(None, None, None))
+        exc_resume = call_in_thread(ctx.resume)
+        exc_exit = call_in_thread(lambda: ctx.__exit__(None, None, None))
         ctx.resume()
         _ = math.sqrt(CountedFloat(4.0))
 
@@ -208,7 +191,7 @@ def test_closed_context_is_reusable_from_another_thread():
             x = CountedFloat(1.0)
             _ = x * 2.0
 
-    exc = _call_in_thread(reuse)
+    exc = call_in_thread(reuse)
 
     # --- assert -----------------------
     assert exc is None
@@ -223,7 +206,7 @@ def test_closed_context_flop_counts_readable_from_any_thread():
 
     # --- act --------------------------
     observed: dict[str, FlopCounts] = {}
-    exc = _call_in_thread(lambda: observed.update(counts=ctx.flop_counts()))
+    exc = call_in_thread(lambda: observed.update(counts=ctx.flop_counts()))
 
     # --- assert -----------------------
     assert exc is None, "a closed context's counts are frozen and safe to read from any thread"
@@ -236,7 +219,7 @@ def test_pause_flop_counting_exit_confined_to_owner_thread():
     pause.__enter__()
 
     # --- act --------------------------
-    exc = _call_in_thread(lambda: pause.__exit__(None, None, None))
+    exc = call_in_thread(lambda: pause.__exit__(None, None, None))
 
     # --- assert -----------------------
     assert isinstance(exc, RuntimeError), "cross-thread exit of PauseFlopCounting must raise RuntimeError"

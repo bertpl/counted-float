@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Fix the unclear error of `FlopWeights.as_geo_mean` when it estimates missing weights from a weight of 0 or infinity
+- Fix wrong flop counts when another thread or a signal handler uses counting contexts while a context opens, closes, pauses or resumes
+- Fix `math` staying patched after a `RecursionError` while a `FlopCountingContext` closes
+- Fix `get_active_flop_weights` replacing weights that another thread sets at the same moment
 
 ### Security
 

@@ -119,12 +119,17 @@ class MathPatchSet:
     def _add_context_locked(self, context: object) -> None:
         """Install the replacements if no context needs them yet, and then remember the context.
 
-        The context is remembered last, because nothing is installed while another context is remembered. If the
-        installation is interrupted, the next context then still installs all replacements.
+        The context is remembered only after the installation. If the installation is interrupted, no context is
+        remembered, so the next context installs all replacements.
         """
         if not self._contexts:
             self._install_replacements()
         self._contexts[id(context)] = context
+        # A signal handler can open and close a context of its own during the installation. Closing that context
+        # restores `math`, so the replacements must be installed again. This check comes after the context is
+        # remembered, because no handler can restore `math` from then on.
+        if not self._needs_restore:
+            self._install_replacements()
 
     def _remove_context_locked(self, context: object) -> None:
         """Forget the context, and then restore the original functions if no context is left.
