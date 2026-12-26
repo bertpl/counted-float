@@ -5,15 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
-
-### Added
-
-### Changed
-
-### Deprecated
-
-### Removed
+## 2.9.1 (2026-12-26)
 
 ### Fixed
 
@@ -32,8 +24,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fix the flop counts being reset when printing a line at `Verbosity.INFO` raises an `AttributeError`
 - Fix `run_flops_benchmark` crashing when the CPU frequency can't be read
 - Fix the `benchmark` command reporting a missing output folder only after the run
-
-### Security
 
 ## 2.9.0 (2026-12-25)
 
