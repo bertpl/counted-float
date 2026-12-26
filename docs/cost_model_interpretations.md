@@ -6,9 +6,9 @@ Entries are cited as `rule 2 · measurement-fallbacks`, here and in code. Slugs 
 
 ## fma-stays-as-written
 
-**Tension.** Bit-exactness admits one direction of the fused multiply-add and not the other. Fusing `x*y + z` changes values (one rounding where the source has two), but *unfusing* a written `fma(x, 1.0, z)` is bit-exact — it computes exactly `x + z` — and real compilers diverge on it at `-O2` (clang rewrites to a plain add, gcc keeps the fused instruction). So does a written `math.fma` with degenerate constants unfuse?
+**Tension.** Bit-exactness admits one direction of the fused multiply-add and not the other. Fusing `x*y + z` changes values (one rounding where the source has two), but *unfusing* a written `fma(x, 1.0, z)` is bit-exact — it computes exactly `x + z` — and real compilers diverge on it at `-O2` (clang rewrites to a plain add, gcc keeps the fused instruction). Folding a constant product that is exact, as in `fma(2.0, 3.0, z)`, is bit-exact too, yet both compilers keep the fused instruction there. So does a written `math.fma` with constant multiplicands unfuse?
 
-**Interpretation.** The written form decides both directions: operators never fuse, and a `math.fma` call never unfuses — once an fma survives, constant operand values are not inspected. The one prior question is whether an fma survives at all: with *both* multiplicands plain, no fused instruction remains — the constant product folds at compile time, leaving an ADD (or nothing, when the product is exactly `-0.0`). That is ordinary rule-1 constant folding, not an unfusing.
+**Interpretation.** The written form decides both directions: operators never fuse, and a `math.fma` call never unfuses — constant operand values are not inspected, not even when both multiplicands are plain.
 
 **Why.** `math.fma` is special in exactly one way: it has no operator spelling, so writing the call is unambiguous author intent asking for the fused instruction. Pricing the author's written arithmetic — fused stays fused, unfused stays unfused — is fixed for the same reason as the model's compiler having [floating-point contraction](glossary.md#fp-contraction) switched off (`-ffp-contract=off`: the compiler never fuses a written `x*y + z` on its own), and for the same reason: the priced instruction stream comes out identical on every architecture and toolchain.
 

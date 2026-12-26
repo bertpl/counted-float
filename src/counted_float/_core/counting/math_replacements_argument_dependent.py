@@ -1,7 +1,7 @@
 """Each function in this module replaces a `math` function whose flops depend on its arguments.
 
-- `math.log`, `math.pow` and `math.fma` count fewer or cheaper flops for some constant arguments. A
-  constant argument is one that is not a `CountedFloat`.
+- `math.log` and `math.pow` count fewer or cheaper flops for some constant arguments. A constant argument is
+  one that is not a `CountedFloat`.
 - `math.hypot`, `math.dist`, `math.prod`, `math.fsum` and `math.sumprod` count flops by the length of their
   inputs.
 
@@ -14,8 +14,6 @@ the reasons, and explains the terms in the docstrings below.
 
 from __future__ import annotations
 
-import math
-from math import copysign as _copysign  # a FlopCountingContext replaces math.copysign, so this keeps the original
 from typing import TYPE_CHECKING
 
 from . import math_originals
@@ -39,6 +37,7 @@ _NO_BASE = object()
 def math_log(  # noqa: C901 -- branches mirror the per-log-variant counting rules
     x: float,
     base: float = _NO_BASE,  # ty: ignore[invalid-parameter-default] -- sentinel mirrors math.log's omittable base
+    /,
 ) -> float | CountedFloat:
     """Return `math.log(x)` or `math.log(x, base)`, counted by the kind of base.
 
@@ -104,7 +103,7 @@ def math_log(  # noqa: C901 -- branches mirror the per-log-variant counting rule
     return float.__new__(CountedFloat, result)
 
 
-def math_pow(x: float, y: float) -> float | CountedFloat:
+def math_pow(x: float, y: float, /) -> float | CountedFloat:
     """Return `math.pow(x, y)`, counted like `x ** y`; see `CountedFloat.__pow__` and `CountedFloat.__rpow__`.
 
     A negative finite x with a fractional y raises a ValueError, where `x ** y` returns a complex number.
@@ -128,38 +127,6 @@ def math_pow(x: float, y: float) -> float | CountedFloat:
         return float.__new__(CountedFloat, result)
     else:
         return math_originals.pow(x, y)
-
-
-def math_fma(x: float, y: float, z: float) -> float | CountedFloat:
-    """Return `math.fma(x, y, z)`, counted as FMA.
-
-    When x and y are both constants, the compiled port knows their product and only adds z. This counts ADD,
-    or nothing if the product is -0.0, because adding -0.0 never changes z.
-
-    No other constant makes the call cheaper, because the author of the code asked for 1 fused operation
-    (rule 1 - fma-stays-as-written). This function is the only way to count FMA: `x*y + z` always counts MUL +
-    ADD, even though a compiler may fuse the 2 operations.
-    """
-    if type(x) is CountedFloat or type(y) is CountedFloat or type(z) is CountedFloat:
-        # fma(inf, 0.0, z) raises an error, for example
-        result = math_originals.fma(x, y, z)
-        if type(x) is CountedFloat or type(y) is CountedFloat:
-            try:
-                _TLS.flop_counts.FMA += 1
-            except AttributeError:  # first counted op on this thread
-                _create_thread_state().FMA += 1
-        else:
-            product = x * y
-            if product == 0.0 and _copysign(1.0, product) < 0.0:
-                # adding the constant -0.0 counts nothing, as in `CountedFloat.__add__`
-                return float.__new__(CountedFloat, result)
-            try:
-                _TLS.flop_counts.ADD += 1
-            except AttributeError:  # first counted op on this thread
-                _create_thread_state().ADD += 1
-        return float.__new__(CountedFloat, result)
-    else:
-        return math_originals.fma(x, y, z)
 
 
 def math_hypot(*coordinates: float) -> float | CountedFloat:
@@ -186,7 +153,7 @@ def math_hypot(*coordinates: float) -> float | CountedFloat:
     return float.__new__(CountedFloat, result)
 
 
-def math_dist(p: Iterable[float], q: Iterable[float]) -> float | CountedFloat:
+def math_dist(p: Iterable[float], q: Iterable[float], /) -> float | CountedFloat:
     """Return `math.dist(p, q)`, counted by the number of dimensions.
 
     - 1: SUB + ABS, because the result is `|p[0] - q[0]|`
@@ -216,7 +183,7 @@ def math_dist(p: Iterable[float], q: Iterable[float]) -> float | CountedFloat:
     return float.__new__(CountedFloat, result)
 
 
-def math_prod(iterable: Iterable[float], /, *, start: float = 1) -> float | CountedFloat:
+def math_prod(iterable: Iterable[float], /, *, start: float = 1) -> float | complex | CountedFloat:
     """Return `math.prod(iterable, start=start)`, counted as n - 1 MUL for n elements.
 
     The compiled port starts with the first element, so it needs 1 multiplication less than there are
@@ -236,8 +203,10 @@ def math_prod(iterable: Iterable[float], /, *, start: float = 1) -> float | Coun
         plain_start = float(start)
     else:
         plain_start = start
-    # an element that is not a real number raises an error
+    # an element that is not a number raises an error
     result = math_originals.prod(plain_values, start=plain_start)
+    if isinstance(result, complex):
+        return result  # a complex result is outside the cost model, so it counts nothing
     opens_with_multiply = type(start) is CountedFloat or start != 1
     if opens_with_multiply:
         n_muls = len(values)
@@ -251,7 +220,7 @@ def math_prod(iterable: Iterable[float], /, *, start: float = 1) -> float | Coun
     return float.__new__(CountedFloat, result)
 
 
-def math_fsum(seq: Iterable[float]) -> float | CountedFloat:
+def math_fsum(seq: Iterable[float], /) -> float | CountedFloat:
     """Return `math.fsum(seq)`, counted as n - 1 ADD for n elements.
 
     The original function also does extra work to compensate for rounding errors. That work is not counted,
@@ -262,14 +231,16 @@ def math_fsum(seq: Iterable[float]) -> float | CountedFloat:
     result = math_originals.fsum(values)
     if not any(type(v) is CountedFloat for v in values):
         return result
-    try:
-        _TLS.flop_counts.ADD += len(values) - 1
-    except AttributeError:  # first counted op on this thread
-        _create_thread_state().ADD += len(values) - 1
+    n_adds = len(values) - 1
+    if n_adds:
+        try:
+            _TLS.flop_counts.ADD += n_adds
+        except AttributeError:  # first counted op on this thread
+            _create_thread_state().ADD += n_adds
     return float.__new__(CountedFloat, result)
 
 
-def math_sumprod(p: Iterable[float], q: Iterable[float], /) -> float | CountedFloat:
+def math_sumprod(p: Iterable[float], q: Iterable[float], /) -> float | complex | CountedFloat:
     """Return `math.sumprod(p, q)`, counted as SUMPROD, plus SUMPROD_XELEM for each element after the second.
 
     These 2 flop types price the extended-precision algorithm of the original function
@@ -285,8 +256,10 @@ def math_sumprod(p: Iterable[float], q: Iterable[float], /) -> float | CountedFl
         return math_originals.sumprod(p_values, q_values)
     p_plain = [float(v) if type(v) is CountedFloat else v for v in p_values]
     q_plain = [float(v) if type(v) is CountedFloat else v for v in q_values]
-    # unequal lengths raise an error, and so does an element that is not a real number
+    # unequal lengths raise an error, and so does an element that is not a number
     result = math_originals.sumprod(p_plain, q_plain)
+    if isinstance(result, complex):
+        return result  # a complex result is outside the cost model, so it counts nothing
     n = len(p_values)
     try:
         cnt: CountsTarget = _TLS.flop_counts
@@ -301,7 +274,6 @@ def math_sumprod(p: Iterable[float], q: Iterable[float], /) -> float | CountedFl
 # ==================================================================================================
 #  Table of the replacements
 # ==================================================================================================
-# This table holds only functions that this Python version has, so a loop over the table needs no version check.
 ARGUMENT_DEPENDENT_REPLACEMENTS: dict[str, Callable[..., object]] = {
     "log": math_log,
     "pow": math_pow,
@@ -311,5 +283,3 @@ ARGUMENT_DEPENDENT_REPLACEMENTS: dict[str, Callable[..., object]] = {
     "fsum": math_fsum,
     "sumprod": math_sumprod,
 }
-if hasattr(math, "fma"):
-    ARGUMENT_DEPENDENT_REPLACEMENTS["fma"] = math_fma

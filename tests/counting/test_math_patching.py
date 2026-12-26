@@ -1,4 +1,5 @@
 import gc
+import inspect
 import math
 import subprocess
 import sys
@@ -547,6 +548,28 @@ def test_math_function_does_not_count_an_object_that_fakes_its_class(thread_coun
     assert result == expected
     assert type(result) is type(expected)
     assert thread_counter.total_count() == 0
+
+
+@pytest.mark.parametrize("fname", PATCHED_FUNCTION_NAMES)
+def test_replacement_accepts_the_same_keywords_as_the_original(fname: str) -> None:
+    """A call with keywords that raises a TypeError outside a context raises one inside a context too."""
+    # --- arrange ----------------------
+    signature = inspect.signature(COUNTING_PATCHES.replacements[fname])
+    names = [name for name, parameter in signature.parameters.items() if parameter.kind is not parameter.VAR_KEYWORD]
+    keywords = dict.fromkeys(names, 0.5)
+
+    def raises_type_error(call: Callable[..., object]) -> bool:
+        try:
+            call(**keywords)
+        except TypeError:
+            return True
+        else:
+            return False
+
+    # --- act / assert -----------------
+    # binding the arguments checks only the signature, because the replacement could also raise a TypeError for
+    # their values
+    assert raises_type_error(signature.bind) == raises_type_error(STDLIB_MATH_FUNCTIONS[fname])
 
 
 @pytest.mark.parametrize(

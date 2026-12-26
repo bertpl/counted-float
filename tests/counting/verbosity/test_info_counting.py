@@ -38,6 +38,17 @@ def test_off_logs_nothing(logged_lines):
     assert logged_lines() == []
 
 
+@pytest.mark.parametrize("fname", ["fsum", "prod"])
+def test_a_call_that_counts_nothing_logs_nothing(logged_lines, fname: str) -> None:
+    """The sum and the product of 1 element need no operation, so they log no line with a count of 0."""
+    # --- act --------------------------
+    with FlopCountingContext(verbosity=Verbosity.INFO):
+        _ = getattr(math, fname)([CountedFloat(3.0)])
+
+    # --- assert -----------------------
+    assert logged_lines() == []
+
+
 def test_logged_lines_locate_the_user_expression_not_the_library(logged_lines):
     # --- arrange ----------------------
     x = CountedFloat(3.0)

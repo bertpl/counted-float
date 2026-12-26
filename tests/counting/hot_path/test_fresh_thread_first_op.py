@@ -232,14 +232,11 @@ def test_patch_args_cover_every_registered_patch() -> None:
     assert set(PATCHED_FUNCTION_NAMES) <= set(_PATCH_ARGS)
 
 
-# These cases cover the patch code paths that test_math_patch_first_op_on_fresh_thread misses, because it
-# uses one argument tuple per function: math.log's 2-argument runtime-base form, and math.fma's
-# constant-product (z-only) branch.
+# This case covers the patch code path that test_math_patch_first_op_on_fresh_thread misses, because it
+# uses one argument tuple per function: math.log's 2-argument runtime-base form.
 _ALT_PATCH_CASES: list[tuple[str, Callable[[], object]]] = [
     ("log_runtime_base", lambda: math.log(CF(8.0), CF(2.0))),
 ]
-if hasattr(math, "fma"):
-    _ALT_PATCH_CASES.append(("fma_constant_product", lambda: math.fma(2.0, 3.0, CF(4.0))))
 
 
 @pytest.mark.parametrize(("case_id", "call"), _ALT_PATCH_CASES, ids=[c[0] for c in _ALT_PATCH_CASES])

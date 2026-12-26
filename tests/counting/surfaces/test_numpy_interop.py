@@ -7,6 +7,7 @@ correctly regardless of which side it sits on. ndarrays and numpy scalar dtypes 
 subclass `float` raise `TypeError` instead of silently producing uncounted results.
 """
 
+import math
 import operator
 from collections.abc import Callable
 
@@ -145,3 +146,29 @@ def test_mixing_with_a_non_double_numpy_scalar_raises(scalar_type: type):
         counted * scalar
     with pytest.raises(TypeError):
         scalar * counted
+
+
+# ==================================================================================================
+#  np.complex128 scalars: a complex result is returned bare, and counts nothing
+# ==================================================================================================
+@pytest.mark.parametrize(
+    "call",
+    [
+        pytest.param(lambda x, z: math.prod([x, z]), id="prod"),
+        pytest.param(lambda x, z: math.sumprod([x, 1.0], [z, 2.0]), id="sumprod"),
+    ],
+)
+def test_product_functions_return_a_numpy_complex_result_uncounted(call: Callable[[float, object], object]) -> None:
+    """`math.prod` and `math.sumprod` return the same value for a `CountedFloat` as for a plain float."""
+    # --- arrange ----------------------
+    numpy_complex = np.complex128(1.0 + 2.0j)
+    expected = call(3.0, numpy_complex)
+
+    # --- act --------------------------
+    with FlopCountingContext() as fcc:
+        result = call(CountedFloat(3.0), numpy_complex)
+
+    # --- assert -----------------------
+    assert result == expected
+    assert type(result) is type(expected)
+    assert fcc.flop_counts().total_count() == 0
